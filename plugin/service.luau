@@ -13,7 +13,7 @@ local function replace(path, text)
 end
 local function save()
     if not replace(file,noctalia.json.encode({scene=scene, enabled=enabled, favorite=legacy})) then
-        noctalia.notifyError("asciispace","не удалось сохранить сцену")
+        noctalia.notifyError("asciispace","Could not save the scene")
     end
 end
 local function restore()
@@ -48,11 +48,12 @@ local function apply()
         return
     end
     if stopping then publish(); return end
-    local text=string.format("%d %d %d %d %d %d %d %d %s",scene.shape-1,scene.color-1,scene.size,
-        if scene.breathe then 1 else 0,if scene.shimmer then 1 else 0,scene.snow,scene.speed,scene.fps,scene.bg:sub(2))
+    local text=string.format("%d %d %d %d %d %d %d %d %s %d %s %s",scene.shape-1,scene.color-1,scene.size,
+        if scene.breathe then 1 else 0,if scene.shimmer then 1 else 0,scene.snow,scene.speed,scene.fps,scene.bg:sub(2),
+        scene.detail or 3, scenes.ink(scene):sub(2), scenes.glow(scene):sub(2))
     if not replace(dir.."/scene",text) then
         enabled=false
-        noctalia.notifyError("asciispace","не удалось записать параметры")
+        noctalia.notifyError("asciispace","Could not write settings")
         apply()
         return
     end
@@ -69,13 +70,13 @@ local function apply()
                 elseif enabled then
                     enabled=false
                     publish()
-                    noctalia.notifyError("asciispace","рендерер завершился, вернул обычные обои")
+                    noctalia.notifyError("asciispace","Renderer stopped. Restored the system wallpaper.")
                 end
             end
         end)
         if not running then
             enabled=false
-            noctalia.notifyError("asciispace","не удалось запустить рендерер")
+            noctalia.notifyError("asciispace","Could not start the renderer")
         end
     end
     publish()

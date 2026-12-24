@@ -7,45 +7,29 @@
 struct scene {
     int shape, palette, size, breathe, shimmer, snow, speed, fps;
     unsigned background;
+    int detail;
+    unsigned char colors[2][3];
 };
-static struct scene scene = {0,0,90,1,1,32,100,12,0x010101};
-
-// Imported files are reduced to a single 38,400-byte luminance map by the panel.
-static unsigned char imported[ROWS*COLS*4];
-static int load_picture(void) {
-    FILE *f=fopen("image.gray","rb");
-    if(!f) return 0;
-    unsigned char gray[ROWS*COLS];
-    size_t n=fread(gray,1,sizeof(gray),f);
-    fclose(f);
-    if(n!=sizeof(gray)) return 0;
-    static const char ramp[]="  .,:-+x*oX0MH8#@";
-    for(int y=0;y<ROWS;y++) for(int x=0;x<COLS;x++){
-        int i=y*COLS+x;
-        unsigned char *cell=&imported[i*4];
-        int sum=0;
-        for(int v=-3;v<=3;v++) for(int u=-4;u<=4;u++){
-            if((unsigned)(x+u)<COLS && (unsigned)(y+v)<ROWS)
-                sum+=gray[i+u+v*COLS];
-        }
-        cell[0]=ramp[gray[i]*(sizeof(ramp)-1)/256];
-        cell[1]=gray[i];
-        cell[2]=gray[i]*.72;
-        cell[3]=sum/63;
-    }
-    return 1;
-}
+static struct scene scene;
+static int load_picture(void);
 
 static int parse(const char *s) {
-    struct scene a;
-    if (sscanf(s,"%d %d %d %d %d %d %d %d %6x",&a.shape,&a.palette,&a.size,
-               &a.breathe,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background)!=9 ||
+    struct scene a={.detail=3};
+    unsigned ink,glow;
+    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x",&a.shape,&a.palette,&a.size,
+               &a.breathe,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow);
+    if ((n!=9 && n!=12) || a.detail<1 || a.detail>4 ||
         (unsigned)a.shape>sizeof(grids)/sizeof(*grids) ||
         (unsigned)a.palette>=sizeof(palettes)/sizeof(*palettes) ||
-        a.size<40 || a.size>100 || (unsigned)a.breathe>1 || (unsigned)a.shimmer>1 ||
+        a.size<25 || a.size>(a.shape==6?200:100) || (unsigned)a.breathe>1 || (unsigned)a.shimmer>1 ||
         (unsigned)a.snow>240 || a.speed<25 || a.speed>200 || a.fps<4 || a.fps>120)
         return 0;
     if(a.shape==6 && !load_picture()) return 0;
+    memcpy(a.colors,palettes[a.palette],sizeof(a.colors));
+    if(n==12) for(int c=0;c<3;c++){
+        a.colors[0][c]=ink>>(16-8*c);
+        a.colors[1][c]=glow>>(16-8*c);
+    }
     scene=a;
     return 1;
 }
@@ -59,6 +43,8 @@ static int byte(int n) { return n<0?0:n>255?255:n; }
 static uint32_t rgb(int r,int g,int b) {
     return (byte(r)<<16)|(byte(g)<<8)|byte(b);
 }
+#include "picture.h"
+
 static int animated(void) { return scene.breathe || scene.shimmer || scene.snow; }
 
 static void glyph(uint32_t *dst,int w,int h,int x,int y,int size,unsigned ch,uint32_t color) {
@@ -73,17 +59,18 @@ static void glyph(uint32_t *dst,int w,int h,int x,int y,int size,unsigned ch,uin
 }
 
 static void backdrop(uint32_t *dst,int w,int h,double t) {
-    const unsigned char (*pal)[3]=palettes[scene.palette];
+    const unsigned char (*pal)[3]=scene.colors;
     const unsigned bg=scene.background;
     const int base[3]={bg>>16,(bg>>8)&255,bg&255};
     const double time=t*scene.speed*.01;
     const int light=(base[0]*3+base[1]*6+base[2])>1440;
     const double phase=scene.breathe ? sin(time*.83) : 0;
+    for(int i=0;i<w*h;i++) dst[i]=bg;
+    if(scene.shape==6){draw_picture(dst,w,h,time,phase);return;}
     const double pitch=fmin(w/210.,h/120./1.5)*scene.size*.01;
     const double spacing=pitch*(1+.021*phase);
     const int size=spacing>=10.8?2:1;
-    const unsigned char *grid=scene.shape==6 ? imported : grids[scene.shape];
-    for(int i=0;i<w*h;i++) dst[i]=bg;
+    const unsigned char *grid=grids[scene.shape];
 
     // Project the text grid without allocating a scaled image. At smaller sizes
     // use a coarser sampling stride so neighbouring letters remain separate.
@@ -110,7 +97,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
             unsigned fg[3], glow[3];
             for(int c=0;c<3;c++){
                 glow[c]=byte(base[c]+halo*(pal[1][c]-(int)base[c])+(light?-1:1)*cell[2]*.14*shine);
-                fg[c]=glow[c]+((light?pal[1][c]/3:pal[0][c])-(int)glow[c])*fmin(1.,shine+.16);
+                fg[c]=glow[c]+(pal[0][c]-(int)glow[c])*fmin(1.,shine+.16);
             }
             if(cell[2] || cell[3]){
                 uint32_t color=rgb(glow[0],glow[1],glow[2]);
@@ -146,16 +133,14 @@ static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
         backdrop(dst,w,h,t);
         if(cache){cache->count=0; cache->valid=still;}
     }
-    const unsigned char (*pal)[3]=palettes[scene.palette];
+    const unsigned char (*pal)[3]=scene.colors;
     const unsigned bg=scene.background;
-    const int base[3]={bg>>16,(bg>>8)&255,bg&255};
-    const int light=(base[0]*3+base[1]*6+base[2])>1440;
     const double time=t*scene.speed*.01;
     for(int i=0;i<scene.snow;i++){
         double z=unit(i+812);
         int x=w*unit(i+22)+sin(time*.61+5*i)*h*.018;
         int y=fmod(unit(i+93)+time*(.023+.066*z),1.)*(h+20)-10;
-        int a=(light?-1:1)*(56+z*168);
+        int a=56+z*168;
         int size=1+(z>.92 && h>=900);
         if(x<0 || y<0 || x+5*size>w || y+7*size>h) continue;
         if(still && cache){
@@ -165,6 +150,6 @@ static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
                 memcpy(f->pixels+j*5*size,dst+f->pos+j*w,5*size*sizeof(*dst));
         }
         glyph(dst,w,h,x,y,size,".*+:x'/;"[hash(i)%8],
-              rgb(base[0]+a*pal[0][0]/255,base[1]+a*pal[0][1]/255,base[2]+a*pal[0][2]/255));
+              blend(bg,pal[0],a));
     }
 }

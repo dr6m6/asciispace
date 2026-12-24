@@ -11,6 +11,12 @@ chmod 700 "$XDG_RUNTIME_DIR"
 touch "$XDG_STATE_HOME/noctalia/.setup-complete"
 ln -s "$root/plugin" "$XDG_DATA_HOME/noctalia/plugins/asciispace"
 cat > "$XDG_CONFIG_HOME/noctalia/config.toml" <<'TOML'
+[bar]
+order = ["default"]
+[bar.default]
+start = ["dr6m6/asciispace:asciispace"]
+center = []
+end = []
 [plugins]
 enabled = ["dr6m6/asciispace"]
 auto_update = "none"
@@ -43,11 +49,11 @@ shellpid=$!
 sleep 2
 noctalia msg plugins list | grep asciispace
 grim "$HOME/static.png"
-noctalia msg wallpaper-set "$HOME/static.png"
+mkdir -p "$HOME/photos"
+cp "$HOME/static.png" "$HOME/photos/test image.png"
+for i in {1..9}; do ln "$HOME/static.png" "$HOME/photos/photo $i.png"; done
+noctalia msg wallpaper-set "$HOME/photos/test image.png"
 sleep .5
-noctalia msg panel-open dr6m6/asciispace:studio
-sleep .6
-grim "$HOME/panel.png"
 click(){
     swaymsg seat seat0 cursor set "$1" "$2" >/dev/null
     sleep .1
@@ -56,13 +62,41 @@ click(){
     swaymsg seat seat0 cursor release button1 >/dev/null
     sleep .4
 }
+click 122 17
+sleep .4
+grim "$HOME/panel.png"
 click 1234 269
 grim "$HOME/active.png"
-click 1220 431
+click 1110 360
+sleep .5
+grep -q '"imageVersion":1' "$session"
+click 800 360
+grim "$HOME/files.png"
+click 1050 747
+grim "$HOME/page.png"
+click 770 400
 sleep .6
-grep -q '"shape":7' "$XDG_STATE_HOME/noctalia/plugins/data/dr6m6/asciispace/session.json"
+grep -q '"shape":7' "$session"
+grep -q '"imageVersion":2' "$session"
+swaymsg seat seat0 cursor set 300 500 >/dev/null
+sleep .3
 grim "$HOME/import.png"
-click 1191 739
+click 1110 360
+sleep .5
+grep -q '"imageVersion":3' "$session"
+click 1180 495
+grep -q '"detail":4' "$session"
+grep -q '"size":100' "$session"
+click 780 450
+grim "$HOME/color.png"
+click 937 328
+click 1110 811
+grep -q '"ink":"#' "$session"
+click 955 450
+click 878 378
+click 1110 811
+grep -q '"glow":"#' "$session"
+click 1191 737
 grim "$HOME/fps.png"
 click 1216 312
 grim "$HOME/browse.png"
@@ -74,7 +108,9 @@ from pathlib import Path
 root=Path(sys.argv[1])
 saved=json.loads((root/"templates.json").read_text())["items"]
 assert [s["scene"]["shape"] for s in saved]==[7,3]
-assert saved[1]["name"]=="моя" and saved[0]["scene"]["fps"]==120
+assert saved[1]["name"]=="My scene" and saved[0]["scene"]["fps"]==120
+assert saved[0]["scene"]["detail"]==4
+assert (root/"image.gray").read_bytes().startswith(b"P5\n1280 720\n255\n")
 assert (root/"image.gray").read_bytes()==(root/"template-2.gray").read_bytes()
 PYTEST
 click 1235 386
@@ -102,7 +138,7 @@ if cmp -s "$HOME/frame.png" "$HOME/next.png"; then exit 1; fi
 ps -C asciispace -o pid,pcpu,rss,args | grep "$HOME"
 noctalia msg panel-open dr6m6/asciispace:studio
 sleep .5
-click 1100 784
+click 1100 739
 sleep .45
 grim "$HOME/picker.png"
 grep -q '"enabled":false' "$session"
@@ -116,4 +152,4 @@ sleep 2
 cat "$session"
 grep -q '"enabled":false' "$session"
 if ps -C asciispace -o args |grep -q "$HOME"; then exit 1; fi
-echo "ok: controls, import, presets, animation, switch off, wallpaper change"
+echo "ok: bar widget, file picker, colors, detail, controls, import, presets, animation, switch off, wallpaper change"

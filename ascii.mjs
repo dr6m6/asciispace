@@ -2,7 +2,7 @@ import {W,H,blur,random,noiseTable} from './art.mjs'
 import {silhouette} from './silhouettes.mjs'
 import {glyphs} from './glyphs.mjs'
 
-const {min,floor,exp} = Math
+const {min,floor} = Math
 export const colors = {
   wine: [[255,222,230],[134,24,44]],
   ice: [[219,245,255],[34,106,210]],
@@ -28,7 +28,6 @@ export function typeset(mask,seed,cols) {
       const p = floor(y+H/2)*W+floor(x+W/2)
       const n = noise(x/68,y/55)
       const f = far[p]
-      const radial = exp(-((x/462)**2+(y/372)**2))
       let cover = 0
       for(let v=0;v<4;v++)for(let u=0;u<4;u++){
         cover += mask[floor((j+(v+.5)/4)*dy)*W+floor((i+(u+.5)/4)*dx)]/16
@@ -37,9 +36,6 @@ export function typeset(mask,seed,cols) {
       if(cover>0) {
         const edge = 1-near[p]
         light = (.59+.56*edge+.24*n+.22*rand())*Math.sqrt(cover)
-      } else {
-        if(rand()<radial*(.022+f*.42+near[p]*.22)) light+=rand()**3*.47
-        if(light<.025) light=0
       }
       const level = min(ramp.length-1, floor(light*ramp.length))
       line += light===0 ? ' ' : pick(ramp[level],rand)

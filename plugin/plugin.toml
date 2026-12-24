@@ -1,10 +1,10 @@
 id = "dr6m6/asciispace"
 name = "asciispace"
-version = "0.1.0"
+version = "0.2.0"
 author = "dr6m6"
 plugin_api = 25
 icon = "sparkles"
-description = "живые ascii-обои, снег и избранные сцены"
+description = "Live ASCII wallpapers, images and snow"
 
 [[service]]
 id = "engine"
@@ -21,3 +21,7 @@ width = 624
 height = 602
 placement = "floating"
 position = "center"
+
+[[widget]]
+id = "asciispace"
+entry = "widget.luau"
