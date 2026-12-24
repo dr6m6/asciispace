@@ -1,205 +1,113 @@
 # asciispace
 
-живые ascii-обои для noctalia 5.2.1, plugin api 25, wayland. проверено на niri и в изолированном sway. один рисунок на все экраны.
+Live ASCII wallpapers for [Noctalia](https://github.com/noctalia-dev/noctalia) on Wayland. Animate a moth, a crescent moon or four other built-in shapes. You can also turn a local image into a field of characters and adjust the glow, contrast and snowfall while you watch.
 
-## управление
+![A lilac moth drawn with ASCII characters and falling snow on a dark background](docs/screenshots/moth.png)
 
-английское меню открывается из плитки центра управления и виджета верхней панели. для панели добавь виджет asciispace (`dr6m6/asciispace:asciispace`) в настройках бара noctalia. левый клик открывает студию, правый переключает обои. переключатель вверху студии включает обои или возвращает системный фон. при смене пути к статичному фону в самой noctalia сервис тоже выключает анимацию, обычно за 1,2 секунды. повторный выбор того же файла не меняет путь.
+[Installation](#installation) · [Studio](#studio) · [Gallery](#gallery) · [Static exports](docs/generators.md) · [Development](docs/development.md)
 
-слева видно превью даже при выключенных обоях. **fit** показывает всю композицию, **100%** показывает центральный фрагмент сетки. панель масштабируется настройкой ui scale в noctalia. справа четыре вкладки.
+## Installation
 
-- **image** управляет цветами, силой свечения, масштабом и детализацией. **invert image** меняет светлые и тёмные участки импортированного изображения местами, сохраняя палитру и снег.
-- **motion** включает движение фигуры. rift расходится вдоль разлома, moth машет крыльями, star вращается, quill изгибается, moon покачивается по орбите, thorn шевелит шипами. **speed** задаёт темп движения, дыхания и мерцания. **fps limit** действует на всю сцену. в старых сценах движение фигур выключено.
-- **snow** управляет снегом, его количеством, цветом и скоростью падения.
-- **palettes** сохраняет только три цвета — текст, свечение и фон. **apply** применяет их к текущей сцене. звёздочка также закрепляет набор для новых изображений и фигур. повторный клик снимает закрепление. у шаблонов остаются свои цвета. можно удалить любой набор или вернуть встроенные кнопкой **restore defaults**.
+Tested with **Noctalia 5.2.1** (plugin API 25) on niri and headless Sway. The renderer needs Linux and a Wayland compositor with layer-shell and viewporter support. All displays share one scene.
 
-**choose image** открывает последнюю папку или папку обоев. вставь путь в верхнее поле и нажми enter. поддерживаются абсолютные и относительные пути, `~/`, локальные `file://`, png, jpeg и webp. для навигации есть история, переход вверх, кликабельные части пути, домашняя папка, закладки gtk, диски и скрытые файлы. **list** открывает список без миниатюр. для перехода на конкретную страницу введи её номер и нажми enter.
+Keep **Node.js 22.2+** and **FFmpeg** on Noctalia's PATH for the file browser and image imports. The build uses Node.js to generate glyph tables. No npm packages are required.
 
-**use wallpaper** берёт активное статичное изображение noctalia. при импорте **scale** сбрасывается на 100%, картинка вписывается целиком с сохранением пропорций. доступно 25–200%, увеличение обрезает края относительно центра. встроенные фигуры ограничены 100%. отключи **breathe**, чтобы зафиксировать масштаб.
-
-**detail** появляется при выборе изображения. на экране 1920×1080 при масштабе 100% и формате 16:9 сетка будет такой
-
-| режим | ячейка в пикселях | столбцы × строки |
-|---|---|---|
-| coarse | 12×18 | 160×60 |
-| classic | 6×9 | 320×120 |
-| fine (по умолчанию) | 4×6 | 480×180 |
-| ultra | 3×4 | 640×270 |
-
-**text**, **glow**, **background** и **snow color** открывают редактор цвета. ползунки rgb, поле hex и серая шкала сразу обновляют превью. **picker** открывает системный выбор цвета, **reset** возвращает цвет на момент открытия редактора. **glow level** меняет силу свечения на встроенных фигурах и импортированных картинках. 0% выключает свечение, 100% сохраняет исходную силу, 200% удваивает её. шаблоны сохраняют оба параметра. у старых сцен без этих настроек снег серебристый (`#F4F7FF`), свечение 100%. для неподвижной сцены выключи движение фигуры, снег, дыхание и мерцание.
-
-в **templates** можно сохранить сцену под своим именем. три первых варианта доступны сразу в панели, весь список разбит на страницы по пять. для удаления нажми корзину и подтверди действие. удаление шаблона оставляет текущую сцену на экране. встроенные варианты можно вернуть кнопкой внизу списка. прежний слот отображается как **my scene**. последние параметры и состояние переключателя сохраняются автоматически.
-
-студия использует [компоненты noctalia](https://docs.noctalia.dev/noctalia/v5.2.0/plugins/development/declarative-ui/). превью рисует тот же движок с сеткой экрана. он усредняет пиксели для миниатюры и передаёт локальный bmp через каталог сеанса wayland. у анимированного превью свой отсчёт времени, до 10 кадров/с между правками. при перетаскивании ползунка обрабатывается последнее значение без очереди промежуточных кадров.
-
-в [обзоре niri](https://github.com/niri-wm/niri/wiki/Overview) фон уменьшается вместе с рабочим столом. при уменьшении вдвое знак fine занимает всего 2×3 пикселя. из-за смешивания пикселей меняется видимая фактура. чёрная область вокруг рабочих столов задаётся в niri через `backdrop-color`.
-
-чтобы уложиться в [лимит обработчика noctalia](https://github.com/noctalia-dev/noctalia/blob/8240b170dbbbf47b231170a795b24ae9ac7923f6/src/scripting/script_runtime.cpp#L42), отдельный процесс node.js читает и сортирует папку. панель получает по 12 элементов в сетке или по 80 в списке. ffmpeg готовит миниатюры по две одновременно и сохраняет их в `$XDG_CACHE_HOME/asciispace/thumbs` (обычно `~/.cache/asciispace/thumbs`). в изолированном sway папка с 1025 именами открылась примерно за 0,1 с до появления доступных элементов. прежний обработчик превысил лимит 25 мс. замер на жёстких ссылках на png 1920×1080, без ожидания декодирования всех миниатюр.
-
-[ffmpeg](https://ffmpeg.org/ffmpeg-scaler.html) один раз при импорте уменьшает или увеличивает исходник фильтром lanczos до карты яркости pgm в пределах 1280×720. размер карты до 900 киб плюс заголовок. исходник остаётся на месте. у каждого сохранённого шаблона своя карта. старые карты 320×120 читаются, для полной детализации нужно заново выбрать исходник. рендерер вычисляет оттенки внутри знаков по карте, шрифты режимов fine и ultra рассчитаны на маленькие ячейки.
+### Build
 
 ```sh
-noctalia msg panel-open dr6m6/asciispace:studio
-noctalia msg plugin dr6m6/asciispace:engine all on
-noctalia msg plugin dr6m6/asciispace:engine all off
+git clone https://github.com/dr6m6/asciispace.git
+cd asciispace
 ```
 
-## производительность
-
-лимит от 5 до 120 кадров/с. фактическая частота зависит от монитора и разрешения композитора на следующий кадр. при неподвижной фигуре и включённом снеге рендерер восстанавливает только участки под снежинками. символы встроенных фигур ограничены их контуром. падающий снег рисуется отдельно.
-
-замер после сборки на виртуальном экране sway 1920×1080 при 144 гц
+With Nix on x86-64 Linux, use the included development shell.
 
 ```sh
-nix shell --inputs-from . nixpkgs#sway-unwrapped --command python3 tests/bench.py
+nix develop --command make -j3
 ```
 
-скрипт даёт каждому режиму 0,8 секунды на прогрев, затем 6 секунд считает отправленные кадры, процессорное время потока рендерера и его rss в миб. процессор измеряется в процентах одного ядра. нагрузка на композитор и gpu сюда не входит. для другого режима экрана укажи переменную TEST_HZ, для более длинного прогона — SECONDS_PER_CASE.
-
-### эксперимент с видео
-
-плагин пока импортирует только картинки. в отдельной тестовой сборке сравнили воспроизведение одного 10-секундного синтетического клипа в sway 1920×1080 при 120 гц. [mpv](https://mpv.io/manual/stable/#options-hwdec) работал с выключенным звуком, без пользовательского конфига и с подтверждённым nvdec или программным декодированием. источник можно воспроизвести командой
+On other Linux setups, install a C compiler with GNU C11 support, GNU Make, pkg-config, Wayland client development files, wayland-scanner and wayland-protocols. Then run the following command.
 
 ```sh
-ffmpeg -f lavfi -i testsrc2=size=1920x1080:rate=30:duration=10 -an -c:v libx264 -threads 4 -preset fast -crf 20 -pix_fmt yuv420p build/motion.mp4
+make -j3 WAYLAND_PROTOCOLS="$(pkg-config --variable=pkgdatadir wayland-protocols)"
 ```
 
-| воспроизведение | fps | % ядра | rss, миб |
-|---|---:|---:|---:|
-| mpv gpu, nvdec | 29,8 | 2,0 | 344 |
-| mpv wlshm, программное | 29,8 | 32,0 | 182 |
-| карты яркости 640×360, fine | 30 | 9,3 | 11 |
-| карты яркости 640×360, ultra | 30 | 12,5 | 11 |
-| сжатая сетка 480×180 | 30 | 1,5 | 11,2 |
-| та же сетка с пропуском кадров | 15 | 0,7 | 11,3 |
+### Enable the plugin
 
-для сетки [ffmpeg](https://ffmpeg.org/ffmpeg-formats.html#rawvideo) заранее уменьшил каждый кадр до 480×180 с фильтром area. каждый байт задаёт яркость и выбор символа. кадры сжаты по одному через zstd уровня 1. проигрыватель подставлял готовые ячейки 4×6 из таблицы на 256 значений. размер сетки 2 294 446 байт, исходный h.264 занимает 10 094 138 байт. такой режим теряет цвет исходника и мелкие границы внутри символов. на детальных и шумных клипах сжатие может быть хуже.
-
-замер по /proc за 6 секунд после прогрева 1,3 секунды. учтены все потоки процесса проигрывателя. cpu приведён в процентах одного ядра, rss включает разделяемые страницы. затраты на разовую конвертацию, композитор, видеопамять и энергопотребление не измерялись. результат относится только к этому ролику и тестовой системе. в прототипе отключены дополнительные эффекты.
-
-### обои из мастерской steam
-
-для проверки взяли [monochrome abstract wallpaper](https://steamcommunity.com/sharedfiles/filedetails/?id=3383461588) от pennies. автор указывает [исходник gam-ol](https://pixabay.com/videos/ornament-wall-modern-monochrome-84206/). проверен весь видеоряд из 450 кадров при 30 кадрах/с. дополнительные часы и сам движок wallpaper engine в тест не входили.
-
-исходник 3840×2160 занимает 13,97 мб. для сравнения сделана копия 1920×1080 (lanczos, libx264, preset fast, crf 20) размером 2,93 мб. из копии сделали карты яркости 640×360 для fine и сжатую сетку 480×180. сетка из 256 уровней яркости, упакованная через zstd по кадрам, занимает 21,76 мб. на этом ролике она в 7,4 раза больше видео 1080p. при 15 кадрах/с проигрывается каждый второй кадр того же файла.
-
-вывод для всех режимов в виртуальном sway 1920×1080, 120 гц, gles2. среднее двух прогонов в прямом и обратном порядке. в каждом 1,3 секунды прогрева и 7 секунд измерений. оба столбца cpu и их сумма приведены в процентах одного ядра. rss только для процесса проигрывателя, включая разделяемые страницы.
-
-| режим | кадры/с | проигрыватель | sway | сумма | rss, миб |
-|---|---:|---:|---:|---:|---:|
-| mpv nvdec 1080p | 30,0 | 1,86 | 1,43 | 3,29 | 344 |
-| mpv nvdec 4k | 29,9 | 2,00 | 1,43 | 3,43 | 458 |
-| mpv wlshm 1080p | 29,8 | 26,98 | 9,35 | 36,33 | 183 |
-| карты яркости fine | 30,0 | 9,14 | 9,93 | 19,07 | 11 |
-| сетка 256 уровней | 30,0 | 1,57 | 9,21 | 10,78 | 11 |
-| сетка 256 уровней | 15,0 | 0,86 | 4,79 | 5,65 | 11 |
-| сетка 12 уровней | 30,0 | 1,43 | 9,57 | 11,00 | 11 |
-
-в дополнительном тесте яркость заменяли серединой одного из 12 диапазонов перед упаковкой. все 38 880 000 ячеек сохранили те же символы, градаций цвета стало меньше. размер сетки упал до 2,58 мб, но стоимость вывода через общую память осталась примерно той же. размеры сетки относятся к данным прототипа, а не к экспортированным mp4.
-
-в этой конфигурации mpv с nvdec экономнее по суммарному cpu. сетка экономнее по памяти процесса. сравнение с программным воспроизведением показывает преимущество сетки по обоим показателям. виртуальный backend sway сообщал об отсутствии drm fd для обратной связи dma-buf. mpv подтвердил nvdec, счётчик пропусков равен нулю. переносить результаты на niri без замера нельзя. gpu, видеопамять и энергопотребление отдельно не измерялись.
-
-## сборка и проверка
+Run these commands from the repository root in your Noctalia session. The link points to the built plugin, so keep the checkout in place. If you already have an installation at that path, follow [Updating](#updating).
 
 ```sh
-nix develop --command make -j3 check
-nix shell --inputs-from . nixpkgs#sway-unwrapped nixpkgs#grim --command dbus-run-session -- bash tests/headless.sh
-```
-
-для проверки нужны системные noctalia, node.js, python3, ffmpeg, dbus-run-session и шрифты. тест создаёт отдельные каталоги в build, щёлкает по панели виртуального экрана 1920×1080 и проверяет импорт, смену и сохранение сцены, движение и возврат к статике. путь к последнему запуску лежит в build/last.
-
-на новом компьютере после сборки подключи каталог plugin как локальный плагин noctalia. если каталог назначения свободен, подойдёт символьная ссылка.
-
-```sh
-mkdir -p ~/.local/share/noctalia/plugins
-ln -sT "$PWD/plugin" ~/.local/share/noctalia/plugins/asciispace
+plugins="${XDG_DATA_HOME:-$HOME/.local/share}/noctalia/plugins"
+mkdir -p "$plugins"
+ln -sT "$PWD/plugin" "$plugins/asciispace"
 noctalia msg config-reload
 noctalia msg plugins enable dr6m6/asciispace
 ```
 
-добавь плитку dr6m6/asciispace:toggle на одно из шести мест в центре управления. для обновления бинарника сначала выключи обои, выполни сборку и включи их снова. для отключения плагина целиком доступна команда `noctalia msg plugins disable dr6m6/asciispace`.
-
-## как устроена анимация
-
-[интерфейс плагинов noctalia](https://github.com/noctalia-dev/noctalia/tree/8240b170dbbbf47b231170a795b24ae9ac7923f6/docs/user/plugins/development) позволяет отдать поверхность обоев на время работы плагина. для панели и сервиса используется luau. кнопка живёт в собственной панели, исходники оболочки не меняются.
-
-движок на c создаёт поверхность фона без перехвата ввода. на каждом экране до двух буферов xrgb по 4 байта на пиксель с ограничением в 1920×1080 пикселей по площади. на больших мониторах композитор масштабирует рисунок. запросы кадров wayland ограничивают отрисовку, когда композитор приостанавливает показ. без движения процесс ждёт изменений. отключение завершает процесс.
-
-node.js нужен для браузера файлов, сборки таблиц знаков и генератора отдельных картинок. пакеты npm не требуются. кадры вычисляются во время показа. параметры приходят через атомарную запись файла и inotify. [описание протокола layer-shell](https://github.com/noctalia-dev/noctalia/blob/8240b170dbbbf47b231170a795b24ae9ac7923f6/protocols/wlr-layer-shell-unstable-v1.xml) скопировано из исходников установленной noctalia, условия использования сохранены в xml.
-
-## статичные обои
-
-процедурные обои 16:9. нужен node.js 22.2 или новее. ставить пакеты не нужно.
-
-## ascii
+Once **asciispace** shows as enabled in Noctalia, open the studio and turn on the switch in the upper right.
 
 ```sh
-node draw.mjs rift wine 6 1 3840 320 100
-node draw.mjs moth ice 30 12 1920 320 80
-node --test
+noctalia msg panel-open dr6m6/asciispace:studio
 ```
 
-первая команда рисует бордовую фигуру из подборки. вторая создаёт 12 голубых мотыльков. в `out/ascii/` у каждого рисунка есть обои png и текст txt. открой текст моноширинным шрифтом без переноса строк и уменьши масштаб. свечение и цвет есть только в png. для проверки символов на обоях удобен масштаб 100%.
+For quick access, open **Settings → Bar → Widget List → Add Widget**, leave **Named Widget** off and choose **asciispace**. Left-click the sparkle icon to open the studio. Right-click it to toggle the wallpaper. A Control Center shortcut is available too.
 
-| аргумент | по умолчанию | что меняет |
-| --- | --- | --- |
-| форма | moth | rift — излом, moth — мотылёк, nova — звезда, quill — перо, lunar — месяц, thorn — шип |
-| цвет | wine | wine, ice, jade, lilac, amber, silver |
-| номер | 1 | от 0 до 4294967295. определяет изгибы, наклон, нити и знаки |
-| количество | 1 | от 1 до 100 номеров подряд |
-| ширина | 3840 | от 1280 до 7680, кратно 16 |
-| знаков в строке | 384 | от 160 до 640, кратно 8. на знак нужно минимум 3 пикселя по ширине, для чтения лучше 8 и больше |
-| размер фигуры | 100 | от 40 до 100 процентов от исходного размера фигуры |
+## Studio
 
-форму задают кривые безье. генератор меняет их по номеру и оценивает покрытие каждой ячейки. по яркости выбирает знаки, затем рисует их встроенным пиксельным шрифтом. цвет и разрешение можно менять с сохранением того же текста. при одинаковых аргументах файлы перезаписываются.
+The preview works even when the desktop wallpaper is off. **Fit** shows the full composition. **100%** shows the center of the render grid so you can inspect individual characters. The preview runs at up to 10 fps between edits and has its own animation clock.
 
-### шесть примеров
+| Motion | Palettes |
+|:---:|:---:|
+| ![The Motion tab with Flap wings enabled and Speed at 1%](docs/screenshots/motion.png) | ![Three monochrome palettes and two color palettes with swatches](docs/screenshots/palettes.png) |
+
+**Try the moth above.** Select **Dusk** from Quick templates, set Scale to 94% and Glow level to 135%. In **Motion**, turn on Flap wings and Shimmer, turn off Breathe, and set Speed to 1%. Set the frame limit to 24 fps. Under **Snow**, set Amount to 72 and Fall speed to 15%.
+
+- **Image** lets you change text, glow and background colors with RGB sliders, a hex value or the system picker. Glow ranges from 0% to 200%. For imported images, **Invert image** reverses brightness while keeping the palette and snow colors.
+- **Motion** sets the speed of the shape, breathing and shimmer from **1% to 200%** in steps of one percentage point. At 1%, a minute advances the animation by 0.6 seconds. The 5–120 fps limit controls how often the renderer draws the scene.
+- **Snow** has its own switch, color, flake count and **1–200%** fall speed. To freeze the scene, turn off snow, shape motion, breathing and shimmer.
+- **Palettes** saves just the three image colors. Star a palette to reuse it for new imports and shapes. For grayscale, try Mono, Graphite or Paper. You can delete any palette and restore the defaults later.
+- **Templates** saves the entire scene, including the brightness map for an imported image. The first three templates appear below the preview.
+
+### Use a picture
+
+Choose **Use wallpaper** to import Noctalia's current static wallpaper, or **Choose image** to browse PNG, JPEG and WebP files. Paste a file or directory path and press Enter. The browser accepts relative paths, absolute paths, `~/` and local `file://` URLs. It offers back and forward navigation, mounted drives, GTK bookmarks, hidden files and a list view that skips thumbnails.
+
+Images start at 100%, fitted to the screen. Scale ranges from 25% to 200% for pictures and 25% to 100% for shapes. Zooming in crops around the center. Turn off Breathe to hold the scale steady.
+
+| Detail | Cell size | Grid for a 16∶9 picture at 1920 × 1080 and 100% |
+|---|---:|---:|
+| Coarse | 12 × 18 px | 160 × 60 |
+| Classic | 6 × 9 px | 320 × 120 |
+| Fine (default) | 4 × 6 px | 480 × 180 |
+| Ultra | 3 × 4 px | 640 × 270 |
+
+## Gallery
+
+These are cropped screenshots from a Wayland session. Open an image at full size to see the glyphs. The Orbit example uses a PNG from the [bundled generator](docs/generators.md).
+
+| Rift · splitting seam | Moon · drifting crescent | Quill · bending feather |
+|:---:|:---:|:---:|
+| ![Crimson Rift](docs/screenshots/rift.png) | ![Blue Moon and a small star](docs/screenshots/moon.png) | ![Monochrome Quill](docs/screenshots/quill.png) |
+| **Star · rotation** | **Thorn · unfolding spikes** | **Orbit · image import** |
+| ![Amber Star](docs/screenshots/star.png) | ![Green Thorn](docs/screenshots/thorn.png) | ![Fine ASCII detail on a violet ring](docs/screenshots/orbit.png) |
+
+## Updating
+
+Turn off the wallpaper, pull the changes and rebuild from the repository root. Use the same build command as for installation.
 
 ```sh
-node draw.mjs rift wine 6 1 3840 320 100
-node draw.mjs moth lilac 3 1 3840 384 85
-node draw.mjs nova ice 7 1 3840 320 88
-node draw.mjs quill silver 6 1 3840 384 100
-node draw.mjs lunar jade 5 1 3840 320 90
-node draw.mjs thorn amber 6 1 3840 384 82
+noctalia msg plugin dr6m6/asciispace:engine all off
+git pull --ff-only
+nix develop --command make -j3
+noctalia msg plugins disable dr6m6/asciispace
+noctalia msg plugins enable dr6m6/asciispace
 ```
 
-## точечный растр первой версии
+Re-enabling the plugin also refreshes the panel dimensions. This fixes clipped controls after an update if Noctalia has retained the old window size. Turn the wallpaper back on from the studio or run `noctalia msg plugin dr6m6/asciispace:engine all on`.
 
-```sh
-node make.mjs
-node make.mjs veil 30 12 1600
-node make.mjs veil 34
-node --test
-```
+Turning the switch off restores the system wallpaper. Changing the wallpaper path in Noctalia also stops the renderer, usually within 1.2 seconds. Choosing the same path again leaves it running.
 
-первая команда создаёт `out/veil-12-3840-4.png`. вторая рисует 12 эскизов с номерами от 30 до 41. третья повторяет композицию 34 в 4к. последняя запускает проверки.
+In [niri's overview](https://github.com/niri-wm/niri/wiki/Overview), the compositor scales the background along with the workspace. Small glyphs can blend together and look lighter or darker. The scene itself stays the same.
 
-аргументы идут по порядку, с конца их можно опускать.
+## Development
 
-| параметр | по умолчанию | что меняет |
-| --- | --- | --- |
-| серия | veil | veil — паутина, lace — кружево, orbit — кольцо, wave — волна |
-| номер | 12 | целое от 0 до 4294967295. определяет форму, изгибы и свет |
-| количество | 1 | от 1 до 100 последовательных номеров |
-| ширина | 3840 | от 800 до 7680, кратно 16. высота равна 9/16 ширины |
-| шаг точек | 4 | от 2 до 12 в координатах эскиза 1600×900. чем больше, тем крупнее растр |
-
-повторный запуск с теми же параметрами перезапишет одноимённые png. при смене разрешения сохраняется композиция, мелкое зерно рисуется заново. на маленьких эскизах мелкий растр может давать муар. оценивай точки при 100% масштабе.
-
-## как устроено
-
-слои кривых безье и параметрических линий образуют общую поверхность. шум деформирует её, перепады высоты задают свет. две размытые копии дают бордовый ореол. на последнем шаге диагональная сетка превращает свет в точки.
-
-для записи png хватает встроенных [deflate и crc32](https://nodejs.org/api/zlib.html). [sharp](https://sharp.pixelplumbing.com/api-output/#png) тоже умеет сохранять png, но добавил бы нативную зависимость ради одного формата. входных картинок, сетевых запросов и нейросетей здесь нет.
-
-## первая подборка
-
-```sh
-node make.mjs veil 12
-node make.mjs veil 17
-node make.mjs lace 13 2
-node make.mjs orbit 15
-node make.mjs orbit 18
-node make.mjs wave 13 2
-```
+See [build checks and renderer internals](docs/development.md), [performance experiments](docs/benchmarks.md) and [standalone PNG and text exports](docs/generators.md). The [layer-shell protocol](engine/wlr-layer-shell-unstable-v1.xml) includes its original copyright and permission notice.
