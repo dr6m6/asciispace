@@ -1,0 +1,220 @@
+#define _GNU_SOURCE
+#include <errno.h>
+#include <poll.h>
+#include <stdlib.h>
+#include <sys/inotify.h>
+#include <sys/mman.h>
+#include <time.h>
+#include <unistd.h>
+#include <wayland-client.h>
+#include "layer.h"
+#include "viewporter.h"
+#include "render.h"
+
+struct buffer {
+    struct wl_buffer *wl;
+    uint32_t *pixels;
+    int busy;
+};
+struct output {
+    uint32_t id;
+    struct wl_output *out;
+    struct wl_surface *surface;
+    struct zwlr_layer_surface_v1 *layer;
+    struct wp_viewport *viewport;
+    struct wl_callback *frame;
+    struct buffer buf[2];
+    int w,h,dirty;
+    double next;
+};
+static struct output outputs[16];
+static struct wl_compositor *compositor;
+static struct wl_shm *shm;
+static struct zwlr_layer_shell_v1 *shell;
+static struct wp_viewporter *porter;
+static int init,ready;
+
+static double now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC,&t);
+    return t.tv_sec+t.tv_nsec/1e9;
+}
+static void release(void *data,struct wl_buffer *b) {
+    (void)b;
+    ((struct buffer*)data)->busy=0;
+}
+static const struct wl_buffer_listener listener={release};
+
+static void allocate(struct buffer *b,int w,int h) {
+    int length=w*h*4;
+    int fd=memfd_create("asciispace",MFD_CLOEXEC);
+    if(fd<0 || ftruncate(fd,length)) {perror("memfd");exit(1);}
+    b->pixels=mmap(NULL,length,PROT_WRITE|PROT_READ,MAP_SHARED,fd,0);
+    if(b->pixels==MAP_FAILED) {perror("mmap");exit(1);}
+    struct wl_shm_pool *pool=wl_shm_create_pool(shm,fd,length);
+    close(fd);
+    b->wl=wl_shm_pool_create_buffer(pool,0,w,h,w*4,WL_SHM_FORMAT_XRGB8888);
+    wl_shm_pool_destroy(pool);
+    wl_buffer_add_listener(b->wl,&listener,b);
+}
+static void free_buffers(struct output *o) {
+    for(int i=0;i<2;i++){
+        struct buffer *b=&o->buf[i];
+        if(!b->wl) continue;
+        wl_buffer_destroy(b->wl);
+        munmap(b->pixels,o->w*o->h*4);
+        *b=(struct buffer){0};
+    }
+}
+static void frame_done(void *data,struct wl_callback *cb,uint32_t ms) {
+    (void)ms;
+    ((struct output*)data)->frame=NULL;
+    wl_callback_destroy(cb);
+}
+static const struct wl_callback_listener frames={frame_done};
+static void configure(void *data,struct zwlr_layer_surface_v1 *layer,
+                      uint32_t serial,uint32_t width,uint32_t height) {
+    struct output *o=data;
+    zwlr_layer_surface_v1_ack_configure(layer,serial);
+    if(!width || !height || width>32768 || height>32768) exit(1);
+    double scale=fmin(1.,sqrt(1920.*1080/(width*height)));
+    int w=fmax(1,width*scale), h=fmax(1,height*scale);
+    if(w!=o->w || h!=o->h) free_buffers(o);
+    wp_viewport_set_destination(o->viewport,width,height);
+    o->w=w; o->h=h; o->dirty=1;
+}
+static void closed(void *data,struct zwlr_layer_surface_v1 *layer) {
+    (void)layer;
+    struct output *o=data;
+    free_buffers(o);
+    if(o->frame) wl_callback_destroy(o->frame);
+    if(o->layer) zwlr_layer_surface_v1_destroy(o->layer);
+    if(o->viewport) wp_viewport_destroy(o->viewport);
+    if(o->surface) wl_surface_destroy(o->surface);
+    wl_output_destroy(o->out);
+    *o=(struct output){0};
+}
+static const struct zwlr_layer_surface_v1_listener layers={configure,closed};
+static void attach(struct output *o) {
+    o->surface=wl_compositor_create_surface(compositor);
+    o->viewport=wp_viewporter_get_viewport(porter,o->surface);
+    o->layer=zwlr_layer_shell_v1_get_layer_surface(shell,o->surface,o->out,
+                                                  ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND,"asciispace");
+    zwlr_layer_surface_v1_add_listener(o->layer,&layers,o);
+    zwlr_layer_surface_v1_set_anchor(o->layer,15);
+    zwlr_layer_surface_v1_set_exclusive_zone(o->layer,-1);
+    struct wl_region *empty=wl_compositor_create_region(compositor);
+    wl_surface_set_input_region(o->surface,empty);
+    wl_region_destroy(empty);
+    wl_surface_commit(o->surface);
+}
+static void add(void *data,struct wl_registry *reg,uint32_t id,const char *name,uint32_t version) {
+    (void)data;(void)version;
+#define BIND(key,target) if(!strcmp(name,#key)) {target=wl_registry_bind(reg,id,&key##_interface,1);return;}
+    BIND(wl_compositor,compositor)
+    BIND(wl_shm,shm)
+    BIND(zwlr_layer_shell_v1,shell)
+    BIND(wp_viewporter,porter)
+    if(!strcmp(name,"wl_output")) for(unsigned i=0;i<16;i++) if(!outputs[i].out){
+        outputs[i].id=id;
+        outputs[i].out=wl_registry_bind(reg,id,&wl_output_interface,1);
+        if(init) attach(&outputs[i]);
+        break;
+    }
+}
+static void removed(void *data,struct wl_registry *reg,uint32_t id) {
+    (void)data;(void)reg;
+    for(int i=0;i<16;i++) if(outputs[i].id==id && outputs[i].out) closed(&outputs[i],NULL);
+}
+static const struct wl_registry_listener registry_listener={add,removed};
+
+static int update(struct output *o,double time,double start) {
+    if(!o->w || o->frame || (!animated() && !o->dirty)) return -1;
+    struct buffer *b=&o->buf[o->buf[0].busy?1:0];
+    if(b->busy) return -1;
+    if(!o->dirty && o->next>time) return (int)ceil((o->next-time)*1000);
+    if(!b->wl) allocate(b,o->w,o->h);
+    draw(b->pixels,o->w,o->h,time-start);
+    wl_surface_attach(o->surface,b->wl,0,0);
+    wl_surface_damage(o->surface,0,0,INT32_MAX,INT32_MAX);
+    if(animated()){
+        o->frame=wl_surface_frame(o->surface);
+        wl_callback_add_listener(o->frame,&frames,o);
+    }
+    wl_surface_commit(o->surface);
+    b->busy=1; o->dirty=0; o->next=time+1./scene.fps;
+    return -1;
+}
+static int read_scene(void) {
+    FILE *f=fopen("scene","r");
+    if(!f) return 0;
+    char line[256]={0};
+    int valid=fgets(line,sizeof(line),f)!=NULL && parse(line);
+    fclose(f);
+    for(int i=0;i<16;i++) outputs[i].dirty=1;
+    return valid;
+}
+static int run(const char *dir) {
+    if(chdir(dir)) return 1;
+    int watch=inotify_init1(IN_CLOEXEC|IN_NONBLOCK);
+    if(watch<0 || inotify_add_watch(watch,".",IN_MOVED_TO|IN_CLOSE_WRITE|IN_DELETE)<0) return 1;
+    if(!read_scene()) return 1;
+    struct wl_display *d=wl_display_connect(NULL);
+    if(!d) return 1;
+    struct wl_registry *reg=wl_display_get_registry(d);
+    wl_registry_add_listener(reg,&registry_listener,NULL);
+    if(wl_display_roundtrip(d)<0 || !compositor || !shell || !shm || !porter) return 1;
+    init=1;
+    for(int i=0;i<16;i++) if(outputs[i].out) attach(&outputs[i]);
+    struct pollfd pf[]={{wl_display_get_fd(d),POLLIN,0},{watch,POLLIN,0}};
+    double start=now();
+    for(;;){
+        if(wl_display_dispatch_pending(d)<0) return 1;
+        double time=now();
+        int delay=-1, mapped=0;
+        for(int i=0;i<16;i++) if(outputs[i].out){
+            int ms=update(&outputs[i],time,start);
+            if(ms>=0 && (delay<0 || ms<delay)) delay=ms;
+            mapped+=outputs[i].next>0;
+        }
+        pf[0].events=POLLIN;
+        if(wl_display_flush(d)<0){
+            if(errno!=EAGAIN) return 1;
+            pf[0].events|=POLLOUT;
+        }
+        if(!ready && mapped) {puts("ready");ready=1;}
+        int result=poll(pf,2,delay);
+        if(result<0 && errno==EINTR) continue;
+        if(result<0 || pf[0].revents&(POLLHUP|POLLERR)) return 1;
+        if(pf[1].revents&POLLIN){
+            char events[8192] __attribute__((aligned(__alignof__(struct inotify_event))));
+            ssize_t n=read(watch,events,sizeof(events));
+            for(ssize_t p=0;p<n;){
+                struct inotify_event *e=(struct inotify_event*)(events+p);
+                if(e->len && !strcmp(e->name,"scene") && !read_scene()) return 0;
+                p+=sizeof(*e)+e->len;
+            }
+        }
+        if((pf[0].revents&POLLIN) && wl_display_dispatch(d)<0) return 1;
+    }
+}
+
+int main(int argc,char **argv) {
+    setvbuf(stdout,NULL,_IOLBF,0);
+    if(argc==2 && !strcmp(argv[1],"--check")){
+        uint32_t *pixels=calloc(1920*1080,4);
+        if(!pixels || parse("7 1 90 1 1 40 100 12 000000")) return 1;
+        double start=now();
+        for(int i=0;i<120;i++){
+            scene.shape=i/20; scene.palette=i%6;
+            draw(pixels,1920,1080,i/12.);
+        }
+        printf("1080p: %.2f ms/frame\n",(now()-start)*1000/120);
+        free(pixels);
+        return 0;
+    }
+    if(argc!=2) return 2;
+    int code=run(argv[1]);
+    puts("stopped");
+    return code;
+}

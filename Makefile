@@ -1,0 +1,30 @@
+CFLAGS += -std=gnu11 -O3 -Wall -Wextra -Werror -Ibuild $(shell pkg-config --cflags wayland-client)
+LDLIBS += $(shell pkg-config --libs wayland-client) -lm
+all: plugin/asciispace
+
+build:
+	mkdir -p build
+
+build/assets.h: engine/assets.mjs ascii.mjs art.mjs glyphs.mjs silhouettes.mjs | build
+	node $< > $@.tmp && mv $@.tmp $@
+
+build/layer.xml: engine/wlr-layer-shell-unstable-v1.xml | build
+	cp $< $@
+build/xdg.xml: | build
+	cp $(WAYLAND_PROTOCOLS)/stable/xdg-shell/xdg-shell.xml $@
+build/viewporter.xml: | build
+	cp $(WAYLAND_PROTOCOLS)/stable/viewporter/viewporter.xml $@
+build/%.h: build/%.xml
+	wayland-scanner client-header $< $@
+build/%.c: build/%.xml
+	wayland-scanner private-code $< $@
+
+plugin/asciispace: engine/main.c engine/render.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
+	$(CC) $(CFLAGS) $(filter %.c,$^) $(LDLIBS) -o build/asciispace
+	mv build/asciispace $@
+
+check: all
+	node --test
+	noctalia plugins lint plugin
+	plugin/asciispace --check
+.PHONY: all check

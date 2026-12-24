@@ -1,0 +1,23 @@
+id = "dr6m6/asciispace"
+name = "asciispace"
+version = "0.1.0"
+author = "dr6m6"
+plugin_api = 25
+icon = "sparkles"
+description = "живые ascii-обои, снег и избранные сцены"
+
+[[service]]
+id = "engine"
+entry = "service.luau"
+
+[[shortcut]]
+id = "toggle"
+entry = "shortcut.luau"
+
+[[panel]]
+id = "studio"
+entry = "panel.luau"
+width = 624
+height = 602
+placement = "floating"
+position = "center"

@@ -15,7 +15,7 @@ export const colors = {
 const ramp = [" .,'",'.:;','-:+!', '+/x*','xo<V>', 'YXVZK','0AHNM','WB8%#','@#&$']
 const pick = (str,rand) => str[floor(rand()*str.length)]
 
-function typeset(mask,seed,cols) {
+export function typeset(mask,seed,cols) {
   const rand = random(seed+27), noise = noiseTable(rand)
   const rows = cols*3/8, dx = W/cols, dy = H/rows
   const lines = []
