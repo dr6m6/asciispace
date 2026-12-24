@@ -183,6 +183,7 @@ render=function()
             end})
     end
     local picture=s.shape==7
+    s.glowLevel=scenes.glowLevel(s)
     local body={
         ui.row({gap=12,align="center"},{
             ui.label({text="asciispace",fontSize=21,fontWeight="bold",flexGrow=1}),
@@ -215,12 +216,14 @@ render=function()
             choices("detail",scenes.details),
         }))
     end
+    table.insert(body,adjust("Glow level","glowLevel",0,200,1,"%"))
     table.insert(body,adjust("Scale","size",25,if picture then 200 else 100,1,"%"))
     table.insert(body,ui.row({gap=10,align="center"},{
         ui.label({text="Breathe"}),
         ui.toggle({checked=s.breathe,onChange=function(v) edit("breathe",v=="true") end}),
         ui.label({text="Shimmer",flexGrow=1,textAlign="end"}),
         ui.toggle({checked=s.shimmer,onChange=function(v) edit("shimmer",v=="true") end}),
+        color("Snow","snowColor",scenes.snowColor(s)),
         ui.button({text=if s.snow>0 then "Disable snow" else "Enable snow",controlSize="sm",variant="outline",
             onClick=function() edit("snow",if s.snow>0 then 0 else 44) end}),
     }))
@@ -234,7 +237,7 @@ render=function()
             noctalia.runAsync({"noctalia","msg","panel-open","wallpaper"})
         end),
     }))
-    panel.render(ui.column({key="studio",gap=12},body))
+    panel.render(ui.column({key="studio",gap=9},body))
 end
 function onOpen() opened=true;browse(false) end
 function onClose() opened=false end

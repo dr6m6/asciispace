@@ -84,19 +84,27 @@ grim "$HOME/import.png"
 click 1110 360
 sleep .5
 grep -q '"imageVersion":3' "$session"
-click 1180 495
+click 1180 480
 grep -q '"detail":4' "$session"
 grep -q '"size":100' "$session"
-click 780 450
+click 1050 615
+click 1070 320
+click 1110 811
+grep -q '"snowColor":"#' "$session"
+click 780 439
 grim "$HOME/color.png"
 click 937 328
 click 1110 811
 grep -q '"ink":"#' "$session"
-click 955 450
+click 955 439
 click 878 378
 click 1110 811
 grep -q '"glow":"#' "$session"
-click 1191 737
+click 768 525
+grep -q '"glowLevel":0,' "$session"
+click 1191 525
+grep -q '"glowLevel":200,' "$session"
+click 1191 751
 grim "$HOME/fps.png"
 click 1216 312
 grim "$HOME/browse.png"
@@ -109,7 +117,10 @@ root=Path(sys.argv[1])
 saved=json.loads((root/"templates.json").read_text())["items"]
 assert [s["scene"]["shape"] for s in saved]==[7,3]
 assert saved[1]["name"]=="My scene" and saved[0]["scene"]["fps"]==120
-assert saved[0]["scene"]["detail"]==4
+image=saved[0]["scene"]
+assert image["detail"]==4 and image["glowLevel"]==200
+assert image["ink"]!=image["snowColor"] and image["snowColor"]!="#F4F7FF"
+assert (root/"scene").read_text().split()[-4:]==[image[k][1:] for k in ("ink","glow","snowColor")]+["200"]
 assert (root/"image.gray").read_bytes().startswith(b"P5\n1280 720\n255\n")
 assert (root/"image.gray").read_bytes()==(root/"template-2.gray").read_bytes()
 PYTEST
@@ -138,7 +149,7 @@ if cmp -s "$HOME/frame.png" "$HOME/next.png"; then exit 1; fi
 ps -C asciispace -o pid,pcpu,rss,args | grep "$HOME"
 noctalia msg panel-open dr6m6/asciispace:studio
 sleep .5
-click 1100 739
+click 1100 757
 sleep .45
 grim "$HOME/picker.png"
 grep -q '"enabled":false' "$session"

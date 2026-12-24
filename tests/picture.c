@@ -48,6 +48,35 @@ int main(void){
             scene.breathe=0;
         }
     }
+    // Zero strength removes all glow. Only red text and green snow remain.
+    assert(!parse("6 2 100 0 0 20 100 30 000000 3 ff0000 0000ff 00ff00 201"));
+    for(int shape=0;shape<=6;shape++){
+        char text[100];
+        snprintf(text,sizeof(text),"%d 2 100 0 0 110 100 30 000000 3 ff0000 0000ff 00ff00 0",shape);
+        assert(parse(text));
+        draw(pixels,W,H,0,NULL);
+        unsigned snow=0,ink=0;
+        for(int i=0;i<W*H;i++){
+            assert(!(pixels[i]&255));
+            snow+=(pixels[i]&0xff00)!=0;
+            ink+=(pixels[i]&0xff0000)!=0;
+        }
+        assert(snow && ink);
+        scene.colors[0][0]=0;
+        draw(pixels,W,H,0,NULL);
+        for(int i=0;i<W*H;i++){
+            assert(!(pixels[i]&0xff00ff));
+            snow-=(pixels[i]&0xff00)!=0;
+        }
+        assert(snow==0);
+        scene.snow=0;
+        scene.glow_level=200;
+        draw(pixels,W,H,0,NULL);
+        unsigned peak=0;
+        for(int i=0;i<W*H;i++) if((pixels[i]&255)>peak) peak=pixels[i]&255;
+        assert(peak>0);
+        if(shape==6) assert(peak==210);
+    }
     fixture(360,720,0);
     assert(parse("6 1 100 0 0 0 100 30 000000 3 ff0000 0000ff"));
     draw(pixels,W,H,0,NULL);

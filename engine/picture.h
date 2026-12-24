@@ -85,7 +85,7 @@ static void draw_picture(uint32_t *dst,int w,int h,double t,double phase) {
     int pulse[256];
     for(int i=0;i<256;i++){
         ink[i]=blend(scene.background,scene.colors[0],byte(sqrt(i*255.)*1.06));
-        glow[i]=blend(scene.background,scene.colors[1],i*105/255);
+        glow[i]=blend(scene.background,scene.colors[1],i*105*scene.glow_level/25500);
         pulse[i]=scene.shimmer?round(16*sin(t*(1.1+unit(i))+i*2.4)):0;
     }
     for(int j=top;j<rows-top;j++){

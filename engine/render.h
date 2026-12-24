@@ -7,18 +7,19 @@
 struct scene {
     int shape, palette, size, breathe, shimmer, snow, speed, fps;
     unsigned background;
-    int detail;
+    int detail,glow_level;
+    unsigned char snow_color[3];
     unsigned char colors[2][3];
 };
 static struct scene scene;
 static int load_picture(void);
 
 static int parse(const char *s) {
-    struct scene a={.detail=3};
-    unsigned ink,glow;
-    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x",&a.shape,&a.palette,&a.size,
-               &a.breathe,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow);
-    if ((n!=9 && n!=12) || a.detail<1 || a.detail>4 ||
+    struct scene a={.detail=3,.glow_level=100};
+    unsigned ink,glow,snow=0xf4f7ff;
+    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d",&a.shape,&a.palette,&a.size,
+               &a.breathe,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level);
+    if ((n!=9 && n!=12 && n!=14) || (unsigned)a.glow_level>200 || a.detail<1 || a.detail>4 ||
         (unsigned)a.shape>sizeof(grids)/sizeof(*grids) ||
         (unsigned)a.palette>=sizeof(palettes)/sizeof(*palettes) ||
         a.size<25 || a.size>(a.shape==6?200:100) || (unsigned)a.breathe>1 || (unsigned)a.shimmer>1 ||
@@ -26,7 +27,8 @@ static int parse(const char *s) {
         return 0;
     if(a.shape==6 && !load_picture()) return 0;
     memcpy(a.colors,palettes[a.palette],sizeof(a.colors));
-    if(n==12) for(int c=0;c<3;c++){
+    for(int c=0;c<3;c++) a.snow_color[c]=snow>>(16-8*c);
+    if(n>=12) for(int c=0;c<3;c++){
         a.colors[0][c]=ink>>(16-8*c);
         a.colors[1][c]=glow>>(16-8*c);
     }
@@ -63,6 +65,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
     const unsigned bg=scene.background;
     const int base[3]={bg>>16,(bg>>8)&255,bg&255};
     const double time=t*scene.speed*.01;
+    const double strength=scene.glow_level*.01;
     const int light=(base[0]*3+base[1]*6+base[2])>1440;
     const double phase=scene.breathe ? sin(time*.83) : 0;
     for(int i=0;i<w*h;i++) dst[i]=bg;
@@ -87,7 +90,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
             int col=(int)((i+.5)*step+COLS*.5);
             int k=row*COLS+col;
             const unsigned char *cell=&grid[4*k];
-            if(cell[0]==' ' && !cell[2] && !cell[3]) continue;
+            if(cell[0]==' ' && (!scene.glow_level || (!cell[2] && !cell[3]))) continue;
             int x0=(int)(w*.5+i*step*spacing),x1=(int)(w*.5+(i+1)*step*spacing);
             if(x0<0 || x1>w) continue;
             int x=(x0+x1)/2;
@@ -96,14 +99,14 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
             double halo=(cell[2]*.21+cell[3]*.71)/255.*(.9+.12*unit(k+50)+.13*phase);
             unsigned fg[3], glow[3];
             for(int c=0;c<3;c++){
-                glow[c]=byte(base[c]+halo*(pal[1][c]-(int)base[c])+(light?-1:1)*cell[2]*.14*shine);
+                glow[c]=byte(base[c]+strength*(halo*(pal[1][c]-(int)base[c])+(light?-1:1)*cell[2]*.14*shine));
                 fg[c]=glow[c]+(pal[0][c]-(int)glow[c])*fmin(1.,shine+.16);
             }
-            if(cell[2] || cell[3]){
+            if(scene.glow_level && (cell[2] || cell[3])){
                 uint32_t color=rgb(glow[0],glow[1],glow[2]);
                 for(int b=y0;b<y1;b++) for(int a=x0;a<x1;a++) {
                     int grain=(hash(b*w+a)&15)-8;
-                    dst[b*w+a]=halo<.1 ? color : rgb((int)glow[0]+grain,(int)glow[1]+grain,(int)glow[2]+grain);
+                    dst[b*w+a]=halo*strength<.1 ? color : rgb((int)glow[0]+grain,(int)glow[1]+grain,(int)glow[2]+grain);
                 }
             }
             unsigned ch=cell[0];
@@ -133,7 +136,6 @@ static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
         backdrop(dst,w,h,t);
         if(cache){cache->count=0; cache->valid=still;}
     }
-    const unsigned char (*pal)[3]=scene.colors;
     const unsigned bg=scene.background;
     const double time=t*scene.speed*.01;
     for(int i=0;i<scene.snow;i++){
@@ -150,6 +152,6 @@ static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
                 memcpy(f->pixels+j*5*size,dst+f->pos+j*w,5*size*sizeof(*dst));
         }
         glyph(dst,w,h,x,y,size,".*+:x'/;"[hash(i)%8],
-              blend(bg,pal[0],a));
+              blend(bg,scene.snow_color,a));
     }
 }
