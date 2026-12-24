@@ -16,6 +16,14 @@ scenes.presets = {
 local function hex(s)
     return type(s)=="string" and string.match(s,"^#%x%x%x%x%x%x$")~=nil
 end
+scenes.hex=hex
+function scenes.encode(s)
+    return string.format("%d %d %d %d %d %d %d %d %s %d %s %s %s %d %d %d %d",
+        s.shape-1,s.color-1,s.size,if s.breathe then 1 else 0,if s.shimmer then 1 else 0,
+        s.snow,s.speed,s.fps,s.bg:sub(2),s.detail or 3,scenes.ink(s):sub(2),scenes.glow(s):sub(2),
+        scenes.snowColor(s):sub(2),scenes.glowLevel(s),if s.invert then 1 else 0,
+        if s.motion then 1 else 0,s.motionSpeed or s.speed)
+end
 function scenes.valid(s)
     local function between(x,a,b)
         return type(x)=="number" and x%1==0 and x>=a and x<=b
@@ -27,6 +35,9 @@ function scenes.valid(s)
         and hex(s.bg) and (s.ink==nil or hex(s.ink)) and (s.glow==nil or hex(s.glow))
         and (s.snowColor==nil or hex(s.snowColor))
         and (s.glowLevel==nil or between(s.glowLevel,0,200))
+        and (s.invert==nil or type(s.invert)=="boolean")
+        and (s.motion==nil or type(s.motion)=="boolean")
+        and (s.motionSpeed==nil or between(s.motionSpeed,25,200))
         and (s.detail==nil or between(s.detail,1,4))
 end
 return scenes

@@ -10,6 +10,7 @@
 #include "layer.h"
 #include "viewporter.h"
 #include "render.h"
+#include "preview.h"
 
 struct buffer {
     struct wl_buffer *wl;
@@ -155,11 +156,11 @@ static int update(struct output *o,double time,double start) {
     b->busy=1; o->dirty=0;
     return -1;
 }
-static int read_scene(void) {
+static int read_scene(double t) {
     FILE *f=fopen("scene","r");
     if(!f) return 0;
     char line[256]={0};
-    int valid=fgets(line,sizeof(line),f)!=NULL && parse(line);
+    int valid=fgets(line,sizeof(line),f)!=NULL && parse_at(line,t);
     fclose(f);
     for(int i=0;i<16;i++){
         outputs[i].dirty=1;
@@ -171,7 +172,7 @@ static int run(const char *dir) {
     if(chdir(dir)) return 1;
     int watch=inotify_init1(IN_CLOEXEC|IN_NONBLOCK);
     if(watch<0 || inotify_add_watch(watch,".",IN_MOVED_TO|IN_CLOSE_WRITE|IN_DELETE)<0) return 1;
-    if(!read_scene()) return 1;
+    if(!read_scene(0)) return 1;
     struct wl_display *d=wl_display_connect(NULL);
     if(!d) return 1;
     struct wl_registry *reg=wl_display_get_registry(d);
@@ -205,7 +206,7 @@ static int run(const char *dir) {
             ssize_t n=read(watch,events,sizeof(events));
             for(ssize_t p=0;p<n;){
                 struct inotify_event *e=(struct inotify_event*)(events+p);
-                if(e->len && !strcmp(e->name,"scene") && !read_scene()) return 0;
+                if(e->len && !strcmp(e->name,"scene") && !read_scene(now()-start)) return 0;
                 if(stats && e->len && !strcmp(e->name,"sample"))
                     printf("commits %llu\n",commits);
                 p+=sizeof(*e)+e->len;
@@ -217,6 +218,8 @@ static int run(const char *dir) {
 
 int main(int argc,char **argv) {
     setvbuf(stdout,NULL,_IOLBF,0);
+    if(argc==9 && !strcmp(argv[1],"--preview"))
+        return preview(argv[2],argv[3],atoi(argv[4]),atoi(argv[5]),atoi(argv[6]),atof(argv[7]),atof(argv[8]));
     if(argc==2 && !strcmp(argv[1],"--check")){
         uint32_t *pixels=calloc(1920*1080,4);
         if(!pixels || parse("7 1 90 1 1 40 100 12 000000")) return 1;

@@ -19,16 +19,17 @@ build/%.h: build/%.xml
 build/%.c: build/%.xml
 	wayland-scanner private-code $< $@
 
-plugin/asciispace: engine/main.c engine/render.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
+plugin/asciispace: engine/main.c engine/preview.h engine/render.h engine/motion.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
 	$(CC) $(CFLAGS) $(filter %.c,$^) $(LDLIBS) -o build/asciispace
 	mv build/asciispace $@
 
-build/picture-test: tests/picture.c engine/render.h engine/picture.h build/assets.h
+build/%-test: tests/%.c engine/render.h engine/motion.h engine/picture.h build/assets.h
 	$(CC) $(CFLAGS) -Iengine $< -lm -o $@
 
-check: all build/picture-test
+check: all build/picture-test build/motion-test
 	node --test
 	noctalia plugins lint plugin
 	plugin/asciispace --check
 	build/picture-test
+	build/motion-test
 .PHONY: all check

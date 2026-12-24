@@ -7,19 +7,23 @@
 struct scene {
     int shape, palette, size, breathe, shimmer, snow, speed, fps;
     unsigned background;
-    int detail,glow_level;
+    double motion_offset,snow_offset;
+    int detail,glow_level,invert,motion,motion_speed;
     unsigned char snow_color[3];
     unsigned char colors[2][3];
 };
 static struct scene scene;
 static int load_picture(void);
 
-static int parse(const char *s) {
+static int parse_at(const char *s,double t) {
     struct scene a={.detail=3,.glow_level=100};
     unsigned ink,glow,snow=0xf4f7ff;
-    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d",&a.shape,&a.palette,&a.size,
-               &a.breathe,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level);
-    if ((n!=9 && n!=12 && n!=14) || (unsigned)a.glow_level>200 || a.detail<1 || a.detail>4 ||
+    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d",&a.shape,&a.palette,&a.size,
+               &a.breathe,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
+               &a.invert,&a.motion,&a.motion_speed);
+    if(n<17) a.motion_speed=a.speed;
+    if ((n!=9 && n!=12 && n!=14 && n!=17) || (unsigned)a.glow_level>200 || a.detail<1 || a.detail>4 ||
+        (unsigned)a.invert>1 || (unsigned)a.motion>1 || a.motion_speed<25 || a.motion_speed>200 ||
         (unsigned)a.shape>sizeof(grids)/sizeof(*grids) ||
         (unsigned)a.palette>=sizeof(palettes)/sizeof(*palettes) ||
         a.size<25 || a.size>(a.shape==6?200:100) || (unsigned)a.breathe>1 || (unsigned)a.shimmer>1 ||
@@ -32,9 +36,16 @@ static int parse(const char *s) {
         a.colors[0][c]=ink>>(16-8*c);
         a.colors[1][c]=glow>>(16-8*c);
     }
+    // A speed edit affects future movement only. Keep both clocks continuous.
+    if(scene.speed){
+        a.motion_offset=scene.motion_offset+t*(scene.motion_speed-a.motion_speed)*.01;
+        a.snow_offset=scene.snow_offset+t*(scene.speed-a.speed)*.01;
+    }
     scene=a;
     return 1;
 }
+
+static int parse(const char *s) { return parse_at(s,0); }
 
 static uint32_t hash(uint32_t x) {
     x ^= x>>16; x*=0x7feb352dU; x^=x>>15; x*=0x846ca68bU;
@@ -46,8 +57,12 @@ static uint32_t rgb(int r,int g,int b) {
     return (byte(r)<<16)|(byte(g)<<8)|byte(b);
 }
 #include "picture.h"
+#include "motion.h"
 
-static int animated(void) { return scene.breathe || scene.shimmer || scene.snow; }
+static int moving_backdrop(void) {
+    return scene.breathe || scene.shimmer || (scene.shape!=6 && scene.motion);
+}
+static int animated(void) { return moving_backdrop() || scene.snow; }
 
 static void glyph(uint32_t *dst,int w,int h,int x,int y,int size,unsigned ch,uint32_t color) {
     if (x<0 || y<0 || x+5*size>w || y+7*size>h) return;
@@ -64,7 +79,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
     const unsigned char (*pal)[3]=scene.colors;
     const unsigned bg=scene.background;
     const int base[3]={bg>>16,(bg>>8)&255,bg&255};
-    const double time=t*scene.speed*.01;
+    const double time=scene.motion_offset+t*scene.motion_speed*.01;
     const double strength=scene.glow_level*.01;
     const int light=(base[0]*3+base[1]*6+base[2])>1440;
     const double phase=scene.breathe ? sin(time*.83) : 0;
@@ -74,6 +89,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
     const double spacing=pitch*(1+.021*phase);
     const int size=spacing>=10.8?2:1;
     const unsigned char *grid=grids[scene.shape];
+    const struct pose pose=pose_at(time);
 
     // Project the text grid without allocating a scaled image. At smaller sizes
     // use a coarser sampling stride so neighbouring letters remain separate.
@@ -90,6 +106,11 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
             int col=(int)((i+.5)*step+COLS*.5);
             int k=row*COLS+col;
             const unsigned char *cell=&grid[4*k];
+            unsigned char sample[4];
+            if(scene.motion){
+                if(!moving_cell(&pose,grid,(i+.5)*step,v*1.5,sample)) continue;
+                cell=sample;
+            }
             if(cell[0]==' ' && (!scene.glow_level || (!cell[2] && !cell[3]))) continue;
             int x0=(int)(w*.5+i*step*spacing),x1=(int)(w*.5+(i+1)*step*spacing);
             if(x0<0 || x1>w) continue;
@@ -124,7 +145,7 @@ struct flake { int pos,size; uint32_t pixels[10*14]; };
 struct snow_cache { int valid,count; struct flake flakes[240]; };
 
 static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
-    const int still=!scene.breathe && !scene.shimmer;
+    const int still=!moving_backdrop();
     if(still && cache && cache->valid){
         while(cache->count){
             struct flake *f=&cache->flakes[--cache->count];
@@ -137,7 +158,7 @@ static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
         if(cache){cache->count=0; cache->valid=still;}
     }
     const unsigned bg=scene.background;
-    const double time=t*scene.speed*.01;
+    const double time=scene.snow_offset+t*scene.speed*.01;
     for(int i=0;i<scene.snow;i++){
         double z=unit(i+812);
         int x=w*unit(i+22)+sin(time*.61+5*i)*h*.018;

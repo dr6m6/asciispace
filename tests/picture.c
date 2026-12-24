@@ -24,6 +24,14 @@ int main(void){
     assert(!animated());
     assert(!parse("6 2 201 0 0 0 100 30 000000 3 ff0000 0000ff"));
     assert(!parse("6 2 100 0 0 0 100 30 000000 5 ff0000 0000ff"));
+    assert(parse("6 2 100 0 0 0 100 30 010203 3 ff0000 0000ff 00ff00 100 1 0 100"));
+    draw(pixels,W,H,0,NULL);
+    for(int i=0;i<W*H;i++) assert(pixels[i]==0x010203);
+    memset(picture.gray,0,sizeof picture.gray);
+    draw(pixels,W,H,0,NULL);
+    for(int i=0;i<W*H;i++) assert(pixels[i]==0xff0000 || pixels[i]==0x01026a);
+    assert(parse("6 2 100 0 0 0 100 30 000000 3 ff0000 0000ff"));
+    assert(!scene.invert);
     unsigned previous=0;
     for(int d=1;d<=4;d++){
         scene.detail=d;

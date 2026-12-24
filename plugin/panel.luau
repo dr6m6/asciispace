@@ -5,6 +5,19 @@ local opened=false
 local files=require("./files.luau")
 local selecting=false
 local render
+local preview=require("./preview.luau")
+local palettes=require("./palettes.luau")
+local tab="Image"
+local editing
+local function sync()
+    s=table.clone(state.get("scene") or s)
+    s.glowLevel=scenes.glowLevel(s)
+    s.motionSpeed=s.motionSpeed or s.speed
+    s.detail=s.detail or 3
+end
+local function submit()
+    state.set("edit",table.clone(s))
+end
 local function wallpaper()
     local outputs=noctalia.outputs()
     local first=outputs[1] and outputs[1].name or ""
@@ -26,6 +39,7 @@ local function import(path)
         return
     end
     pending=true
+    render()
     local temp=dir.."/incoming.gray"
     local ok=noctalia.runAsync({"ffmpeg","-v","error","-nostdin","-y","-protocol_whitelist","file",
         "-f","image2","-pattern_type","none","-i",path,"-frames:v","1","-vf",
@@ -37,19 +51,27 @@ local function import(path)
             return
         end
         pending=false
+        if selecting then files.close() end
         selecting=false
+        editing=nil
+        tab="Image"
+        if opened then preview.start(render) end
         s.shape=7
         s.size=100
         s.detail=s.detail or 3
         s.imageVersion=(s.imageVersion or 0)+1
-        state.set("edit",table.clone(s))
+        palettes.apply(s,palettes.get().preferred)
+        submit()
     end)
     if not ok then failure("failed to start ffmpeg") end
 end
 local function edit(key,value)
-    if key=="shape" then s.size=math.min(s.size,100) end
+    if key=="shape" then
+        s.size=math.min(s.size,100)
+        if s.shape~=value then palettes.apply(s,palettes.get().preferred) end
+    end
     s[key]=value
-    state.set("edit",table.clone(s))
+    submit()
 end
 local function button(text,action,selected)
     return ui.button({text=text,onClick=action,variant=if selected then "primary" else "outline",
@@ -65,13 +87,16 @@ local function choices(key,names)
     end
     return ui.row({gap=5,flexGrow=1},items)
 end
-local function adjust(title,key,minimum,maximum,step,suffix)
+local function slider(title,value,minimum,maximum,step,suffix,change)
     return ui.row({gap=10,align="center"},{
         ui.row({minWidth=94},{ui.label({text=title})}),
-        ui.slider({min=minimum,max=maximum,step=step,value=s[key],flexGrow=1,
-            onChange=function(v) edit(key,math.floor(tonumber(v)+.5)) end}),
-        ui.row({minWidth=54,justify="end"},{ui.label({text=tostring(s[key])..suffix})}),
+        ui.slider({min=minimum,max=maximum,step=step,value=value,flexGrow=1,
+            onChange=function(v) change(math.floor(tonumber(v)+.5)) end}),
+        ui.row({minWidth=54,justify="end"},{ui.label({text=tostring(value)..suffix})}),
     })
+end
+local function adjust(title,key,minimum,maximum,step,suffix)
+    return slider(title,s[key],minimum,maximum,step,suffix,function(v) edit(key,v) end)
 end
 local browsing=false
 local confirm=nil
@@ -81,8 +106,11 @@ local page=1
 local perPage=5
 local function browse(value)
     page=1
+    if selecting then files.close() end
     selecting=false
+    editing=nil
     browsing=value
+    if value then preview.stop() else preview.start(render);preview.change(s) end
     confirm=nil
     render()
 end
@@ -158,89 +186,274 @@ local function catalog(lib)
     panel.render(ui.column({key="templates",gap=14},body))
 end
 
-render=function()
-    if not opened then return end
-    s=table.clone(state.get("scene") or s)
-    local active=state.get("active")==true
-    local lib=state.get("library") or {items={},hidden=0}
-    if selecting then files.view(function() browse(false) end,import,render);return end
-    if browsing then catalog(lib);return end
-    local presets={}
+local function title(text)
+    return ui.label({text=text,fontWeight="bold",fontSize=16,flexGrow=1})
+end
+local function toggle(text,checked,change)
+    return ui.row({align="center",gap=10,height=32},{
+        ui.label({text=text,flexGrow=1}),
+        ui.toggle({checked=checked==true,onChange=function(v) change(v=="true") end}),
+    })
+end
+local function swatch(hex)
+    return ui.box({fill=hex,width=25,height=25,radius=5,border="on_surface/0.4",borderWidth=1})
+end
+local colors={ink=scenes.ink,glow=scenes.glow,bg=function(v) return v.bg end,snowColor=scenes.snowColor}
+local function color(name,key)
+    local hex=colors[key](s)
+    return ui.row({gap=12,align="center",height=40,onClick=function()
+        editing={name=name,key=key,original=hex}
+        render()
+    end},{
+        swatch(hex),ui.label({text=name,flexGrow=1}),label(hex),ui.glyph({name="chevron-right",size=17}),
+    })
+end
+local function editor()
+    local key=editing.key
+    local hex=colors[key](s)
+    local function apply(v)
+        if v:sub(1,1)~="#" then v="#"..v end
+        if scenes.hex(v) then edit(key,v:upper()) end
+    end
+    local rows={
+        ui.row({gap=10,align="center"},{
+            title(editing.name),ui.button({text="Reset",controlSize="sm",variant="outline",
+                onClick=function() edit(key,editing.original) end}),
+            ui.button({text="Done",controlSize="sm",variant="primary",
+                onClick=function() editing=nil;render() end}),
+        }),
+        ui.box({height=66,fill=hex,radius=6,border="on_surface/0.3",borderWidth=1}),
+        ui.row({gap=8,align="center"},{
+            title(hex),
+            ui.input({key="hex-"..key,placeholder="Paste hex",width=134,controlSize="sm",onChange=apply}),
+            ui.button({text="Picker",glyph="palette",variant="outline",controlSize="sm",onClick=function()
+                noctalia.openColorPicker(hex,function(v) if v then apply(v) end end)
+            end}),
+        }),
+    }
+    for i,name in ipairs({"Red","Green","Blue"}) do
+        local pos=2*i
+        local value=tonumber(hex:sub(pos,pos+1),16)
+        table.insert(rows,slider(name,value,0,255,1,"",function(v)
+            local current=colors[key](s)
+            edit(key,current:sub(1,pos-1)..string.format("%02X",v)..current:sub(pos+2))
+        end))
+    end
+    local grays={}
+    for i=0,9 do
+        local gray="#"..string.rep(string.format("%02X",math.floor(255*i/9)),3)
+        table.insert(grays,ui.box({fill=gray,height=30,flexGrow=1,radius=4,tooltip=gray,
+            border="on_surface/0.3",borderWidth=1,onClick=function() apply(gray) end}))
+    end
+    table.insert(rows,ui.row({gap=6},grays))
+    return ui.column({key="editor",gap=18},rows)
+end
+
+local paletteName=""
+local palettePage=1
+local paletteRev=0
+local deleting
+local function paletteList()
+    local data=palettes.get()
+    local pages=math.max(1,math.ceil(#data.items/5))
+    palettePage=math.min(pages,palettePage)
+    local function add()
+        if palettes.add(s,paletteName) then
+            paletteName=""
+            palettePage=1
+            paletteRev+=1
+            deleting=nil
+            render()
+        end
+    end
+    local body={
+        ui.row({gap=8},{
+            ui.input({key="palette"..paletteRev,value=paletteName,placeholder="Palette name",flexGrow=1,
+                controlSize="sm",onChange=function(v) paletteName=v end,onSubmit=function(v) paletteName=v;add() end}),
+            ui.button({text="Save colors",controlSize="sm",variant="primary",onClick=add}),
+        }),
+        label("Star a palette for new images and shapes."),
+    }
+    for index=(palettePage-1)*5+1,math.min(palettePage*5,#data.items) do
+        local p=data.items[index]
+        local function apply()
+            palettes.apply(s,index)
+            submit()
+        end
+        local row={
+            ui.row({gap=6,align="center",flexGrow=1,onClick=apply,tooltip=p.name},{
+                swatch(p.ink),swatch(p.glow),swatch(p.bg),
+                ui.label({text=p.name,maxWidth=113,maxLines=1}),
+            }),
+        }
+        if deleting==index then
+            table.insert(row,ui.button({text="Cancel",controlSize="sm",variant="outline",
+                onClick=function() deleting=nil;render() end}))
+            table.insert(row,ui.button({text="Delete",controlSize="sm",variant="destructive",
+                onClick=function() palettes.remove(index);deleting=nil;render() end}))
+        else
+            table.insert(row,ui.button({glyph="star",controlSize="sm",tooltip="Use for new images and shapes",
+                variant=if data.preferred==index then "primary" else "outline",
+                onClick=function()
+                    if palettes.prefer(index) and palettes.get().preferred==index then apply() end
+                    render()
+                end}))
+            table.insert(row,ui.button({text="Apply",variant="outline",controlSize="sm",onClick=apply}))
+            table.insert(row,ui.button({glyph="trash",controlSize="sm",tooltip="Delete palette",
+                onClick=function() deleting=index;render() end}))
+        end
+        table.insert(body,ui.row({gap=6,height=42,align="center"},row))
+    end
+    local function move(n)
+        deleting=nil
+        palettePage+=n
+        render()
+    end
+    table.insert(body,ui.row({gap=6,align="center"},{
+        ui.button({text="Restore defaults",variant="outline",controlSize="sm",flexGrow=1,
+            onClick=function() palettes.restore();render() end}),
+        ui.button({glyph="chevron-left",enabled=palettePage>1,controlSize="sm",onClick=function() move(-1) end}),
+        label(palettePage.." / "..pages),
+        ui.button({glyph="chevron-right",enabled=palettePage<pages,controlSize="sm",onClick=function() move(1) end}),
+    }))
+    return ui.column({key="palettes",gap=12},body)
+end
+
+local snowCount=44
+local motions={"Split","Flap wings","Spin","Bend","Orbit","Unfurl"}
+local function settings()
+    if editing then return editor() end
+    if tab=="Palettes" then return paletteList() end
+    local picture=s.shape==7
+    local body={}
+    local function add(node) table.insert(body,node) end
+    if tab=="Snow" then
+        add(toggle("Snow",s.snow>0,function(on)
+            if not on then snowCount=s.snow end
+            edit("snow",if on then snowCount else 0)
+        end))
+        add(adjust("Amount","snow",0,240,1,""))
+        add(adjust("Fall speed","speed",25,200,5,"%"))
+        add(color("Snow color","snowColor"))
+    elseif tab=="Motion" then
+        if not picture then
+            add(toggle(motions[s.shape],s.motion,function(v) edit("motion",v) end))
+        end
+        add(toggle("Breathe",s.breathe,function(v) edit("breathe",v) end))
+        add(toggle("Shimmer",s.shimmer,function(v) edit("shimmer",v) end))
+        add(adjust("Speed","motionSpeed",25,200,5,"%"))
+        add(ui.separator({color="on_surface/0.18"}))
+        add(adjust("FPS limit","fps",5,120,1,""))
+        add(label("Frame limit applies to the whole wallpaper."))
+    else
+        add(ui.column({gap=3},{
+            color("Text","ink"),color("Glow","glow"),color("Background","bg"),
+        }))
+        add(ui.separator({color="on_surface/0.18"}))
+        add(adjust("Glow level","glowLevel",0,200,1,"%"))
+        add(adjust("Scale","size",25,if picture then 200 else 100,1,"%"))
+        if picture then
+            add(toggle("Invert image",s.invert,function(v) edit("invert",v) end))
+            add(label("Detail"))
+            add(choices("detail",scenes.details))
+        end
+    end
+    return ui.column({key=tab,gap=15},body)
+end
+
+local function source()
+    local shapes={}
+    for i,name in ipairs(scenes.names) do
+        if i%3==1 then table.insert(shapes,{}) end
+        table.insert(shapes[#shapes],button(name,function() edit("shape",i) end,s.shape==i))
+    end
+    local quick={}
+    local lib=state.get("library") or {items={}}
     for i,item in ipairs(lib.items) do
         if i>3 then break end
         local name=item.name
-        if utf8.len(name)>10 then name=name:sub(1,utf8.offset(name,10)-1).."…" end
-        table.insert(presets,button(name,function() choose(item.id) end))
+        if utf8.len(name)>11 then name=name:sub(1,utf8.offset(name,11)-1).."…" end
+        table.insert(quick,ui.button({text=name,variant="outline",tooltip=item.name,enabled=not pending,
+            controlSize="sm",fontSize=13,flexGrow=1,onClick=function() choose(item.id) end}))
     end
-    table.insert(presets,ui.button({text="Templates",glyph="folders",variant="secondary",controlSize="sm",
-        onClick=function() browse(true) end}))
-    local function color(title,key,hex)
-        return ui.button({text=title.."  "..hex,glyph="palette",variant="outline",
-            controlSize="sm",flexGrow=1,onClick=function()
-                noctalia.openColorPicker(hex,function(value)
-                    if value then edit(key,value) end
-                end)
-            end})
-    end
-    local picture=s.shape==7
-    s.glowLevel=scenes.glowLevel(s)
     local body={
-        ui.row({gap=12,align="center"},{
-            ui.label({text="asciispace",fontSize=21,fontWeight="bold",flexGrow=1}),
-            label(if active then "On" else "Off"),
-            ui.toggle({checked=active,onChange=function(v) state.set("switch",v=="true") end}),
+        ui.row({gap=6,height=32,align="center"},{
+            title(if s.shape==7 then "Image" else scenes.names[s.shape]),
+            ui.button({text="Fit",variant=if not preview.crop then "primary" else "outline",controlSize="sm",
+                onClick=function() preview.crop=false;preview.change(s);render() end}),
+            ui.button({text="100%",variant=if preview.crop then "primary" else "outline",controlSize="sm",
+                onClick=function() preview.crop=true;preview.change(s);render() end}),
         }),
-        ui.row({gap=6},presets),
-        ui.row({gap=8},{
-            ui.button({key="choose",enabled=true,text="Choose image",glyph="folder",
-                variant=if picture then "primary" else "secondary",flexGrow=1,
+        ui.row({key="preview",height=225},{preview.view()}),
+        ui.row({key="import",gap=8,height=38},{
+            ui.button({text=if pending then "Importing…" else "Choose image",glyph="folder",
+                enabled=not pending,variant=if s.shape==7 then "primary" else "secondary",flexGrow=1,
                 onClick=function()
+                    preview.stop()
                     files.start(wallpaper())
                     selecting=true
                     render()
                 end}),
-            ui.button({key="current",enabled=true,text="Use current wallpaper",glyph="photo",variant="outline",flexGrow=1,
-                onClick=function() import(wallpaper()) end}),
+            ui.button({text="Use wallpaper",tooltip="Use current system wallpaper",glyph="photo",enabled=not pending,variant="outline",
+                flexGrow=1,onClick=function() import(wallpaper()) end}),
         }),
-        choices("shape",scenes.names),
-        ui.row({gap=6},{
-            color("Text","ink",scenes.ink(s)),
-            color("Glow","glow",scenes.glow(s)),
-            color("Background","bg",s.bg),
-        }),
+        label("Built-in shapes"),
+        ui.row({key="shapes1",gap=6,height=32},shapes[1]),
+        ui.row({key="shapes2",gap=6,height=32},shapes[2]),
     }
-    if picture then
-        s.detail=s.detail or 3
-        table.insert(body,ui.row({align="center",gap=10},{
-            ui.row({minWidth=94},{ui.label({text="Detail"})}),
-            choices("detail",scenes.details),
-        }))
+    if #quick>0 then
+        table.insert(body,label("Quick templates"))
+        table.insert(body,ui.row({key="quick",gap=6,height=32},quick))
     end
-    table.insert(body,adjust("Glow level","glowLevel",0,200,1,"%"))
-    table.insert(body,adjust("Scale","size",25,if picture then 200 else 100,1,"%"))
-    table.insert(body,ui.row({gap=10,align="center"},{
-        ui.label({text="Breathe"}),
-        ui.toggle({checked=s.breathe,onChange=function(v) edit("breathe",v=="true") end}),
-        ui.label({text="Shimmer",flexGrow=1,textAlign="end"}),
-        ui.toggle({checked=s.shimmer,onChange=function(v) edit("shimmer",v=="true") end}),
-        color("Snow","snowColor",scenes.snowColor(s)),
-        ui.button({text=if s.snow>0 then "Disable snow" else "Enable snow",controlSize="sm",variant="outline",
-            onClick=function() edit("snow",if s.snow>0 then 0 else 44) end}),
-    }))
-    table.insert(body,adjust("Snow","snow",0,160,2,""))
-    table.insert(body,adjust("Speed","speed",30,200,5,"%"))
-    table.insert(body,adjust("FPS limit","fps",5,120,1,""))
-    table.insert(body,ui.row({gap=8},{
-        button("System wallpapers",function()
-            state.set("switch",false)
-            panel.close()
-            noctalia.runAsync({"noctalia","msg","panel-open","wallpaper"})
-        end),
-    }))
-    panel.render(ui.column({key="studio",gap=9},body))
+    return ui.column({width=400,gap=13},body)
 end
-function onOpen() opened=true;browse(false) end
-function onClose() opened=false end
-state.watch("scene",render)
+render=function()
+    if not opened then return end
+    if selecting then files.view(function() browse(false) end,import,render);return end
+    if browsing then catalog(state.get("library") or {items={},hidden=0});return end
+    local active=state.get("active")==true
+    local tabs={}
+    for _,name in ipairs({"Image","Motion","Snow","Palettes"}) do
+        table.insert(tabs,button(name,function() tab=name;editing=nil;deleting=nil;render() end,tab==name))
+    end
+    panel.render(ui.column({key="studio",gap=18},{
+        ui.row({gap=12,align="center"},{
+            ui.label({text="asciispace",fontSize=21,fontWeight="bold",flexGrow=1}),
+            ui.button({text="Templates",glyph="folders",variant="outline",controlSize="sm",
+                enabled=not pending,onClick=function() browse(true) end}),
+            label(if active then "On" else "Off"),
+            ui.toggle({checked=active,onChange=function(v) state.set("switch",v=="true") end}),
+        }),
+        ui.separator({color="on_surface/0.18"}),
+        ui.row({gap=28,align="start"},{
+            source(),
+            ui.column({flexGrow=1,gap=18},{
+                ui.row({gap=5},tabs),
+                settings(),
+            }),
+        }),
+    }))
+end
+function onOpen()
+    opened=true
+    deleting=nil
+    sync()
+    browse(false)
+end
+function onClose()
+    opened=false
+    -- Noctalia restores its last tree before onOpen, so drop temporary paths.
+    panel.render(ui.column({},{}))
+    preview.stop()
+    if selecting then files.close();selecting=false end
+end
+function onFrameTick(delta)
+    if opened and not selecting and not browsing then preview.tick(s,delta) end
+end
+state.watch("scene",function()
+    sync()
+    if opened and not selecting and not browsing then preview.change(s) end
+    render()
+end)
 state.watch("active",render)
 state.watch("library",render)

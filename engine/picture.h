@@ -108,6 +108,7 @@ static void draw_picture(uint32_t *dst,int w,int h,double t,double phase) {
             const unsigned char *src=picture.gray;
             int u=sy[(y1-y)/4],v=sy[(y1-y)*3/4];
             int lum=(src[u+a]+src[v+a]+src[u+b]+src[v+b]+2)/4;
+            if(scene.invert) lum=255-lum;
             if(lum<8) continue;
             unsigned seed=hash(j*cols+i);
             int flicker=pulse[seed&255];
@@ -126,6 +127,7 @@ static void draw_picture(uint32_t *dst,int w,int h,double t,double phase) {
                     unsigned bit=s->bit[dx];
                     // Sample the original edges inside the letter as well.
                     int p=src[sy[dy]+s->sx[dx]];
+                    if(scene.invert) p=255-p;
                     dst[(y+dy)*w+x+dx]=(mask&bit)?ink[(value+p*3)/4]:glow[p];
                 }
             }

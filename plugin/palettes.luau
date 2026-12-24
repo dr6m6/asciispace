@@ -1,0 +1,74 @@
+local scenes=require("./scenes.luau")
+local palettes={}
+local file=noctalia.pluginDataDir().."/palettes.json"
+local defaults={
+    {name="Mono",ink="#FFFFFF",glow="#777777",bg="#000000"},
+    {name="Graphite",ink="#000000",glow="#000000",bg="#292929"},
+    {name="Paper",ink="#151515",glow="#858585",bg="#F4F4F4"},
+    {name="Dusk",ink="#F8E6FF",glow="#8136DC",bg="#090410"},
+    {name="Frost",ink="#DBF5FF",glow="#226AD2",bg="#020308"},
+}
+local data={items=table.clone(defaults)}
+local function valid(d)
+    if type(d)~="table" or type(d.items)~="table" then return false end
+    for _,p in ipairs(d.items) do
+        if type(p)~="table" or type(p.name)~="string" or not scenes.hex(p.ink)
+            or not scenes.hex(p.glow) or not scenes.hex(p.bg) then return false end
+    end
+    return d.preferred==nil or type(d.preferred)=="number" and d.items[d.preferred]~=nil
+end
+local raw=noctalia.readFile(file)
+local readable=true
+if raw then
+    local ok,d=pcall(noctalia.json.decode,raw)
+    if ok and valid(d) then data=d else readable=false end
+end
+local function save(items,preferred)
+    local nextData={items=items,preferred=preferred}
+    if not readable or not noctalia.writeFile(file..".tmp",noctalia.json.encode(nextData))
+        or not noctalia.renameFile(file..".tmp",file) then
+        noctalia.notifyError("asciispace","Could not save palettes")
+        return false
+    end
+    data=nextData
+    return true
+end
+function palettes.get() return data end
+function palettes.apply(s,index)
+    local p=data.items[index]
+    if p then s.ink,s.glow,s.bg=p.ink,p.glow,p.bg end
+end
+function palettes.prefer(index)
+    return save(data.items,if index==data.preferred then nil else index)
+end
+function palettes.add(s,name)
+    name=name:gsub("%c"," "):match("^%s*(.-)%s*$")
+    if (utf8.len(name) or 100)>32 then
+        noctalia.notifyError("asciispace","Use up to 32 characters for the name")
+        return false
+    end
+    local items=table.clone(data.items)
+    if name=="" then name="Palette "..(#items+1) end
+    table.insert(items,1,{name=name,ink=scenes.ink(s),glow=scenes.glow(s),bg=s.bg})
+    return save(items,data.preferred and data.preferred+1)
+end
+function palettes.remove(index)
+    local items=table.clone(data.items)
+    table.remove(items,index)
+    local preferred=data.preferred
+    if preferred==index then preferred=nil
+    elseif preferred and preferred>index then preferred-=1 end
+    return save(items,preferred)
+end
+function palettes.restore()
+    local items=table.clone(data.items)
+    for _,p in ipairs(defaults) do
+        local found=false
+        for _,q in ipairs(items) do
+            if p.name==q.name and p.ink==q.ink and p.glow==q.glow and p.bg==q.bg then found=true;break end
+        end
+        if not found then table.insert(items,p) end
+    end
+    return save(items,data.preferred)
+end
+return palettes

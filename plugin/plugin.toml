@@ -1,6 +1,6 @@
 id = "dr6m6/asciispace"
 name = "asciispace"
-version = "0.2.1"
+version = "0.3.0"
 author = "dr6m6"
 plugin_api = 25
 icon = "sparkles"
@@ -17,8 +17,8 @@ entry = "shortcut.luau"
 [[panel]]
 id = "studio"
 entry = "panel.luau"
-width = 624
-height = 602
+width = 920
+height = 640
 placement = "floating"
 position = "center"
 

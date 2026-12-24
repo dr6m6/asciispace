@@ -48,10 +48,7 @@ local function apply()
         return
     end
     if stopping then publish(); return end
-    local text=string.format("%d %d %d %d %d %d %d %d %s %d %s %s %s %d",scene.shape-1,scene.color-1,scene.size,
-        if scene.breathe then 1 else 0,if scene.shimmer then 1 else 0,scene.snow,scene.speed,scene.fps,scene.bg:sub(2),
-        scene.detail or 3, scenes.ink(scene):sub(2), scenes.glow(scene):sub(2),
-        scenes.snowColor(scene):sub(2), scenes.glowLevel(scene))
+    local text=scenes.encode(scene)
     if not replace(dir.."/scene",text) then
         enabled=false
         noctalia.notifyError("asciispace","Could not write settings")

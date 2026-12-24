@@ -51,7 +51,7 @@ noctalia msg plugins list | grep asciispace
 grim "$HOME/static.png"
 mkdir -p "$HOME/photos"
 cp "$HOME/static.png" "$HOME/photos/test image.png"
-for i in {1..9}; do ln "$HOME/static.png" "$HOME/photos/photo $i.png"; done
+for i in {1..12}; do ln "$HOME/static.png" "$HOME/photos/photo $i.png"; done
 noctalia msg wallpaper-set "$HOME/photos/test image.png"
 sleep .5
 click(){
@@ -60,55 +60,85 @@ click(){
     swaymsg seat seat0 cursor press button1 >/dev/null
     sleep .08
     swaymsg seat seat0 cursor release button1 >/dev/null
-    sleep .4
+    sleep .28
+}
+drag(){
+    python3 tests/pointer.py "$1" "$2"
 }
 click 122 17
-sleep .4
+sleep .45
 grim "$HOME/panel.png"
-click 1234 269
+# The preview is available without enabling the desktop renderer.
+preview(){
+    grim -g '516,350 396x220' "$HOME/$1.png"
+}
+preview before
+sleep .55
+preview after
+! cmp -s "$HOME/before.png" "$HOME/after.png" || exit 1
+grep -q '"enabled":false' "$session"
+click 1385 250
 grim "$HOME/active.png"
-click 1110 360
-sleep .5
+click 810 604
+sleep .45
 grep -q '"imageVersion":1' "$session"
-click 800 360
+click 615 603
+sleep .65
 grim "$HOME/files.png"
-click 1050 747
+click 1373 301
+grim "$HOME/list.png"
+click 1373 301
+click 1390 786
 grim "$HOME/page.png"
-click 770 400
-sleep .6
+click 792 386
+sleep .4
 grep -q '"shape":7' "$session"
 grep -q '"imageVersion":2' "$session"
-swaymsg seat seat0 cursor set 300 500 >/dev/null
-sleep .3
 grim "$HOME/import.png"
-click 1110 360
-sleep .5
+click 810 605
+sleep .4
 grep -q '"imageVersion":3' "$session"
-click 1180 480
+click 1350 715
 grep -q '"detail":4' "$session"
 grep -q '"size":100' "$session"
-click 1050 615
-click 1070 320
-click 1110 811
+click 1385 632
+grep -q '"invert":true' "$session"
+click 880 320
+preview detail
+click 828 320
+preview fit
+! cmp -s "$HOME/detail.png" "$HOME/fit.png" || exit 1
+click 1230 320
+click 1386 370
+grep -q '"snow":0,' "$session"
+click 1386 370
+grep -q '"snow":44,' "$session"
+click 1300 472
+click 995 525
+click 1110 556
 grep -q '"snowColor":"#' "$session"
-click 780 439
+click 1000 318
+click 995 372
 grim "$HOME/color.png"
-click 937 328
-click 1110 811
+click 1080 556
+click 1377 370
 grep -q '"ink":"#' "$session"
-click 955 439
-click 878 378
-click 1110 811
+click 995 415
+click 1100 612
+click 1377 370
 grep -q '"glow":"#' "$session"
-click 768 525
+drag 529 1020
 grep -q '"glowLevel":0,' "$session"
-click 1191 525
+drag 529 1370
 grep -q '"glowLevel":200,' "$session"
-click 1191 751
-grim "$HOME/fps.png"
-click 1216 312
+click 1110 318
+grim "$HOME/motion.png"
+# Image motion has no shape-specific toggle.
+drag 535 1370
+grep -q '"fps":120' "$session"
+click 1264 251
 grim "$HOME/browse.png"
-click 1150 337
+click 1324 304
 grim "$HOME/saved.png"
 python3 - "$dir" <<'PYTEST'
 import json,sys
@@ -118,40 +148,63 @@ saved=json.loads((root/"templates.json").read_text())["items"]
 assert [s["scene"]["shape"] for s in saved]==[7,3]
 assert saved[1]["name"]=="My scene" and saved[0]["scene"]["fps"]==120
 image=saved[0]["scene"]
-assert image["detail"]==4 and image["glowLevel"]==200
+assert image["detail"]==4 and image["glowLevel"]==200 and image["invert"]
 assert image["ink"]!=image["snowColor"] and image["snowColor"]!="#F4F7FF"
-assert (root/"scene").read_text().split()[-4:]==[image[k][1:] for k in ("ink","glow","snowColor")]+["200"]
+assert image["speed"]!=image["motionSpeed"]==80
+assert (root/"scene").read_text().split()[-7:]==[image[k][1:] for k in ("ink","glow","snowColor")]+["200","1","0","80"]
 assert (root/"image.gray").read_bytes().startswith(b"P5\n1280 720\n255\n")
 assert (root/"image.gray").read_bytes()==(root/"template-2.gray").read_bytes()
 PYTEST
-click 1235 386
+click 1383 367
 grim "$HOME/confirm.png"
 test -f "$dir/template-2.gray"
-click 1197 386
+click 1347 367
 grim "$HOME/deleted.png"
 test ! -e "$dir/template-2.gray"
-click 1235 449
-click 1197 449
+click 1383 430
+click 1347 430
 grim "$HOME/hidden.png"
 grep -q '"1":true' "$dir/templates.json"
-click 932 575
+click 940 555
 grep -q '"hidden":{}' "$dir/templates.json"
-click 1160 386
+click 1325 367
 grep -q '"fps":29' "$session"
-click 876 312
+click 710 809
 grep -q '"shape":1' "$session"
+click 1350 318
+click 1284 450
+grep -q '"preferred":1' "$dir/palettes.json"
+click 715 686
+grep -q '"shape":2' "$session"
+grep -q '"ink":"#FFFFFF"' "$session"
+click 1350 368
+grim "$HOME/palettes.png"
+grep -q '"preferred":2' "$dir/palettes.json"
+click 1390 450
+click 1364 450
+grep -q '"preferred":1' "$dir/palettes.json"
+click 1390 450
+click 1364 450
+if grep -q '"Mono"' "$dir/palettes.json"; then exit 1; fi
+click 1040 660
+grep -q '"Mono"' "$dir/palettes.json"
+click 1110 318
+click 1385 369
+drag 513 1370
+grep -q '"motion":true' "$session"
+grep -q '"motionSpeed":200' "$session"
+grim "$HOME/moth.png"
 noctalia msg panel-close
-sleep 1
+sleep .6
+test -z "$(find "$XDG_RUNTIME_DIR" -name 'asciispace-*.bmp' -print -quit)"
 grim "$HOME/frame.png"
 sleep 1
 grim "$HOME/next.png"
 if cmp -s "$HOME/frame.png" "$HOME/next.png"; then exit 1; fi
 ps -C asciispace -o pid,pcpu,rss,args | grep "$HOME"
 noctalia msg panel-open dr6m6/asciispace:studio
-sleep .5
-click 1100 757
-sleep .45
-grim "$HOME/picker.png"
+sleep .55
+click 1386 250
 grep -q '"enabled":false' "$session"
 noctalia msg panel-close
 sleep .5
@@ -163,4 +216,5 @@ sleep 2
 cat "$session"
 grep -q '"enabled":false' "$session"
 if ps -C asciispace -o args |grep -q "$HOME"; then exit 1; fi
-echo "ok: bar widget, file picker, colors, detail, controls, import, presets, animation, switch off, wallpaper change"
+if grep -E "ui tree: image failed|ERR.*(plugin-panel|asciispace)" "$HOME/noctalia.log"; then exit 1; fi
+echo "ok: widget, preview, files, inversion, colors, detail, snow, templates, palettes, motion, switch off, wallpaper change"

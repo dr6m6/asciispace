@@ -1,0 +1,56 @@
+#include <assert.h>
+#include "render.h"
+
+enum { W=1280,H=720 };
+static uint32_t first[W*H],second[W*H];
+
+static int span(const uint32_t *pixels) {
+    int left=W,right=0;
+    for(int i=0;i<W*H;i++) if(pixels[i]){
+        if(i%W<left) left=i%W;
+        if(i%W>right) right=i%W;
+    }
+    return right-left;
+}
+
+int main(void){
+    const char *legacy="1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0";
+    assert(parse(legacy) && !animated() && !scene.invert && scene.motion_speed==75);
+    assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 0 1"));
+    assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 1 2 100"));
+    assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 1 1 24"));
+    assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 2 1 100"));
+    assert(parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 1 1 100"));
+    assert(scene.invert && scene.motion && scene.motion_speed==100);
+    for(int shape=0;shape<6;shape++){
+        struct snow_cache cache={0};
+        scene.shape=shape;
+        scene.speed=75;
+        scene.motion_speed=100;
+        scene.motion=1;
+        assert(animated());
+        draw(first,W,H,0,&cache);
+        draw(second,W,H,.8,&cache);
+        assert(!cache.valid && memcmp(first,second,sizeof(first)));
+        if(shape==1) assert(span(second)<span(first)*.75);
+        scene.speed=25;
+        scene.motion_speed=200;
+        draw(first,W,H,.4,&cache);
+        assert(!memcmp(first,second,sizeof(first)));
+        draw(first,361,641,2,NULL);
+        scene.motion=0;
+        assert(!animated());
+        draw(first,W,H,0,NULL);
+        draw(second,W,H,2,NULL);
+        assert(!memcmp(first,second,sizeof(first)));
+    }
+    scene.shape=6;
+    scene.motion=1;
+    assert(!animated());
+    assert(parse("2 1 100 1 1 120 80 15 000000 3 ffffff 777777 ffffff 0 0 1 125"));
+    draw(first,W,H,60,NULL);
+    assert(parse_at("2 1 100 1 1 120 150 15 000000 3 ffffff 777777 ffffff 0 0 1 50",60));
+    draw(second,W,H,60,NULL);
+    assert(!memcmp(first,second,sizeof first));
+    puts("ok: six moving silhouettes, wing span, independent speed, idle frames");
+}
