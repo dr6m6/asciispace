@@ -43,7 +43,7 @@ static int parse(const char *s) {
         (unsigned)a.shape>sizeof(grids)/sizeof(*grids) ||
         (unsigned)a.palette>=sizeof(palettes)/sizeof(*palettes) ||
         a.size<40 || a.size>100 || (unsigned)a.breathe>1 || (unsigned)a.shimmer>1 ||
-        (unsigned)a.snow>240 || a.speed<25 || a.speed>200 || a.fps<4 || a.fps>30)
+        (unsigned)a.snow>240 || a.speed<25 || a.speed>200 || a.fps<4 || a.fps>120)
         return 0;
     if(a.shape==6 && !load_picture()) return 0;
     scene=a;
@@ -72,7 +72,7 @@ static void glyph(uint32_t *dst,int w,int h,int x,int y,int size,unsigned ch,uin
     }
 }
 
-static void draw(uint32_t *dst,int w,int h,double t) {
+static void backdrop(uint32_t *dst,int w,int h,double t) {
     const unsigned char (*pal)[3]=palettes[scene.palette];
     const unsigned bg=scene.background;
     const int base[3]={bg>>16,(bg>>8)&255,bg&255};
@@ -126,12 +126,45 @@ static void draw(uint32_t *dst,int w,int h,double t) {
             }
         }
     }
+}
+
+// Only save pixels under moving glyphs. Rewind in reverse order when
+// flakes overlap. Each Wayland buffer keeps its own history until release.
+struct flake { int pos,size; uint32_t pixels[10*14]; };
+struct snow_cache { int valid,count; struct flake flakes[240]; };
+
+static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
+    const int still=!scene.breathe && !scene.shimmer;
+    if(still && cache && cache->valid){
+        while(cache->count){
+            struct flake *f=&cache->flakes[--cache->count];
+            int width=5*f->size;
+            for(int j=0;j<7*f->size;j++)
+                memcpy(dst+f->pos+j*w,f->pixels+j*width,width*sizeof(*dst));
+        }
+    } else {
+        backdrop(dst,w,h,t);
+        if(cache){cache->count=0; cache->valid=still;}
+    }
+    const unsigned char (*pal)[3]=palettes[scene.palette];
+    const unsigned bg=scene.background;
+    const int base[3]={bg>>16,(bg>>8)&255,bg&255};
+    const int light=(base[0]*3+base[1]*6+base[2])>1440;
+    const double time=t*scene.speed*.01;
     for(int i=0;i<scene.snow;i++){
         double z=unit(i+812);
         int x=w*unit(i+22)+sin(time*.61+5*i)*h*.018;
         int y=fmod(unit(i+93)+time*(.023+.066*z),1.)*(h+20)-10;
         int a=(light?-1:1)*(56+z*168);
-        glyph(dst,w,h,x,y,1+(z>.92 && h>=900),".*+:x'/;"[hash(i)%8],
+        int size=1+(z>.92 && h>=900);
+        if(x<0 || y<0 || x+5*size>w || y+7*size>h) continue;
+        if(still && cache){
+            struct flake *f=&cache->flakes[cache->count++];
+            f->pos=y*w+x; f->size=size;
+            for(int j=0;j<7*size;j++)
+                memcpy(f->pixels+j*5*size,dst+f->pos+j*w,5*size*sizeof(*dst));
+        }
+        glyph(dst,w,h,x,y,size,".*+:x'/;"[hash(i)%8],
               rgb(base[0]+a*pal[0][0]/255,base[1]+a*pal[0][1]/255,base[2]+a*pal[0][2]/255));
     }
 }

@@ -3,7 +3,8 @@ local state = noctalia.state
 local dir = noctalia.pluginDataDir()
 local file = dir .. "/session.json"
 local scene = scenes.presets[1]
-local favorite = nil
+local library = require("./library.luau")
+local legacy=nil
 local enabled, running, stopping = false, false, false
 local hidden = {}
 
@@ -11,7 +12,7 @@ local function replace(path, text)
     return noctalia.writeFile(path .. ".tmp",text) and noctalia.renameFile(path .. ".tmp",path)
 end
 local function save()
-    if not replace(file,noctalia.json.encode({scene=scene, enabled=enabled, favorite=favorite})) then
+    if not replace(file,noctalia.json.encode({scene=scene, enabled=enabled, favorite=legacy})) then
         noctalia.notifyError("asciispace","не удалось сохранить сцену")
     end
 end
@@ -33,7 +34,6 @@ end
 local function publish()
     state.set("scene",scene)
     state.set("active",enabled)
-    state.set("saved",favorite or false)
     noctalia.setUpdateInterval(if enabled then 1200 else 60000)
     save()
 end
@@ -88,7 +88,13 @@ state.watch("edit",function(value)
     if scenes.valid(value) then scene=value; apply() end
 end)
 state.watch("store",function(value)
-    if scenes.valid(value) then favorite=value; publish() end
+    if type(value)=="table" then library.add(value.name,value.scene) end
+end)
+state.watch("remove",library.remove)
+state.watch("restore",library.restore)
+state.watch("load",function(id)
+    local value=library.load(id)
+    if scenes.valid(value) then scene=value; apply() end
 end)
 function onIpc(event,payload)
     if event=="toggle" then enabled=not enabled
@@ -121,10 +127,13 @@ end
 local data=noctalia.readFile(file)
 if data then
     local ok,s=pcall(noctalia.json.decode,data)
-    if ok and type(s)=="table" and scenes.valid(s.scene) then
-        scene=s.scene
-        enabled=s.enabled==true
-        if scenes.valid(s.favorite) then favorite=s.favorite end
+    if ok and type(s)=="table" then
+        if scenes.valid(s.scene) then
+            scene=s.scene
+            enabled=s.enabled==true
+        end
+        if scenes.valid(s.favorite) then legacy=s.favorite end
     end
 end
+if library.init(legacy) then legacy=nil end
 apply()

@@ -30,3 +30,13 @@ test('all silhouettes have a dark margin and respond to scale and seed', () => {
     assert.ok(mask.some((v,i)=>v!==other[i]))
   }
 })
+
+test('empty mask produces no background threads, only isolated dust', async () => {
+  const {typeset}=await import('./ascii.mjs')
+  const {lines}=typeset(new Uint8Array(W*H),6,320)
+  const density=lines.join('').replaceAll(' ','').length
+  assert.ok(density < 450)
+  for(let col=0;col<320;col++){
+    assert.ok(lines.filter(row=>row[col]!==' ').length<12)
+  }
+})

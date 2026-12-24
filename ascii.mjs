@@ -2,8 +2,7 @@ import {W,H,blur,random,noiseTable} from './art.mjs'
 import {silhouette} from './silhouettes.mjs'
 import {glyphs} from './glyphs.mjs'
 
-const {min,max,abs,floor,exp} = Math
-const sat = x => min(1,max(0,x))
+const {min,floor,exp} = Math
 export const colors = {
   wine: [[255,222,230],[134,24,44]],
   ice: [[219,245,255],[34,106,210]],
@@ -20,9 +19,6 @@ export function typeset(mask,seed,cols) {
   const rows = cols*3/8, dx = W/cols, dy = H/rows
   const lines = []
   const values = new Float32Array(cols*rows)
-  const threads = Array.from({length:24}, () => [
-    (rand()-.5)*760, rand()*.32, (rand()-.5)*390, rand()**2, rand()*100
-  ])
   const near = blur(Float32Array.from(mask),9)
   const far = blur(Float32Array.from(mask),46)
   for(let j=0;j<rows;j++){
@@ -42,11 +38,6 @@ export function typeset(mask,seed,cols) {
         const edge = 1-near[p]
         light = (.59+.56*edge+.24*n+.22*rand())*Math.sqrt(cover)
       } else {
-        for(const [offset,slope,center,alpha,phase] of threads){
-          const d = x-offset*(1+(y+280)*slope/270)-3*noise(y/80,phase)
-          if(abs(d)<9) light += alpha*sat(1-abs(d)/9)*sat(1-abs(y-center)/530)*.57
-        }
-        light *= .4+.6*rand()
         if(rand()<radial*(.022+f*.42+near[p]*.22)) light+=rand()**3*.47
         if(light<.025) light=0
       }

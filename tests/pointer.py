@@ -27,4 +27,4 @@ while True:
         request(4,1,struct.pack("=IIIII",1,960,540,1920,1080))
         request(4,4,b"")
         break
-time.sleep(30)
+time.sleep(60)

@@ -12,7 +12,7 @@ function scenes.valid(s)
     end
     return type(s)=="table" and between(s.shape,1,7) and between(s.color,1,6)
         and between(s.size,40,100) and between(s.snow,0,240)
-        and between(s.speed,25,200) and between(s.fps,4,30)
+        and between(s.speed,25,200) and between(s.fps,4,120)
         and type(s.shimmer)=="boolean" and type(s.breathe)=="boolean"
         and type(s.bg)=="string" and string.match(s.bg,"^#%x%x%x%x%x%x$")~=nil
 end

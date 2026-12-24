@@ -67,18 +67,106 @@ local function adjust(title,key,minimum,maximum,step,suffix)
         ui.row({minWidth=54,justify="end"},{ui.label({text=tostring(s[key])..suffix})}),
     })
 end
-local function render()
+local browsing=false
+local confirm=nil
+local draft=""
+local revision=0
+local page=1
+local perPage=5
+local render
+local function browse(value)
+    page=1
+    browsing=value
+    confirm=nil
+    render()
+end
+local function choose(id)
+    state.set("load",id)
+    browse(false)
+end
+local function saveTemplate()
+    state.set("store",{name=draft,scene=s})
+    draft=""
+    revision+=1
+    page=1
+    confirm=nil
+    render()
+end
+local function catalog(lib)
+    local rows={}
+    local pages=math.max(1,math.ceil(#lib.items/perPage))
+    page=math.min(page,pages)
+    for i=(page-1)*perPage+1,math.min(#lib.items,page*perPage) do
+        local item=lib.items[i]
+        local scene=item.scene
+        local desc=(scenes.names[scene.shape] or "картинка").." · "..scenes.colors[scene.color].." · "..scene.fps.." fps"
+        local buttons={
+            ui.column({gap=3,flexGrow=1},{
+                ui.label({text=item.name,fontWeight="bold",maxWidth=265,maxLines=1}),
+                label(desc),
+            }),
+        }
+        if confirm==item.id then
+            table.insert(buttons,ui.button({text="отмена",controlSize="sm",variant="outline",
+                onClick=function() confirm=nil;render() end}))
+            table.insert(buttons,ui.button({text="удалить",variant="destructive",controlSize="sm",
+                onClick=function() confirm=nil;state.set("remove",item.id) end}))
+        else
+            table.insert(buttons,ui.button({text="выбрать",controlSize="sm",variant="outline",
+                onClick=function() choose(item.id) end}))
+            table.insert(buttons,ui.button({glyph="trash",controlSize="sm",tooltip="удалить шаблон",
+                onClick=function() confirm=item.id;render() end}))
+        end
+        table.insert(rows,ui.row({gap=8,padding=7,align="center"},buttons))
+    end
+    if #rows==0 then table.insert(rows,label("пока нет шаблонов")) end
+    local body={
+        ui.row({align="center",gap=12},{
+            ui.button({text="назад",glyph="arrow-left",variant="ghost",onClick=function() browse(false) end}),
+            ui.label({text="шаблоны",fontSize=20,fontWeight="bold",flexGrow=1}),
+            label(tostring(#lib.items)),
+        }),
+        ui.row({gap=8},{
+            ui.input({key="name"..revision,value=draft,placeholder="название новой сцены",flexGrow=1,
+                onChange=function(v) draft=v end,onSubmit=function(v) draft=v;saveTemplate() end}),
+            ui.button({text="сохранить текущую",glyph="plus",variant="primary",onClick=saveTemplate}),
+        }),
+        ui.column({gap=5},rows),
+    }
+    if pages>1 then
+        local function move(delta)
+            page=math.clamp(page+delta,1,pages)
+            confirm=nil
+            render()
+        end
+        table.insert(body,ui.row({gap=12,align="center",justify="center"},{
+            ui.button({text="предыдущие",variant="outline",enabled=page>1,onClick=function() move(-1) end}),
+            label(page.." / "..pages),
+            ui.button({text="дальше",variant="outline",enabled=page<pages,onClick=function() move(1) end}),
+        }))
+    end
+    if lib.hidden>0 then
+        table.insert(body,ui.button({text="вернуть встроенные шаблоны",variant="outline",
+            onClick=function() state.set("restore",true) end}))
+    end
+    panel.render(ui.column({gap=14},body))
+end
+
+render=function()
     if not opened then return end
     s=table.clone(state.get("scene") or s)
     local active=state.get("active")==true
+    local lib=state.get("library") or {items={},hidden=0}
+    if browsing then catalog(lib);return end
     local presets={}
-    for i,scene in ipairs(scenes.presets) do
-        table.insert(presets,button(scene.name,function() state.set("edit",scene) end))
+    for i,item in ipairs(lib.items) do
+        if i>3 then break end
+        local name=item.name
+        if utf8.len(name)>10 then name=name:sub(1,utf8.offset(name,10)-1).."…" end
+        table.insert(presets,button(name,function() choose(item.id) end))
     end
-    local favorite=state.get("saved")
-    if favorite then table.insert(presets,button("моя",function() state.set("edit",favorite) end)) end
-    table.insert(presets,ui.button({glyph="star",tooltip="сохранить в «моя»",controlSize="sm",
-        onClick=function() state.set("store",s) end}))
+    table.insert(presets,ui.button({text="шаблоны",glyph="folders",variant="secondary",controlSize="sm",
+        onClick=function() browse(true) end}))
     panel.render(ui.column({gap=11}, {
         ui.row({gap=12,align="center"},{
             ui.label({text="asciispace",fontSize=21,fontWeight="bold",flexGrow=1}),
@@ -107,7 +195,7 @@ local function render()
         adjust("размер","size",40,100,2,"%"),
         adjust("снег","snow",0,160,2,""),
         adjust("скорость","speed",30,200,5,"%"),
-        adjust("кадры/с","fps",5,30,1,""),
+        adjust("лимит fps","fps",5,120,1,""),
         ui.row({gap=8},{
             button(if s.snow>0 then "убрать снег" else "добавить снег",function() edit("snow",if s.snow>0 then 0 else 44) end),
             button("обычные обои",function()
@@ -118,8 +206,8 @@ local function render()
         }),
     }))
 end
-function onOpen() opened=true;render() end
+function onOpen() opened=true;browse(false) end
 function onClose() opened=false end
 state.watch("scene",render)
 state.watch("active",render)
-state.watch("saved",render)
+state.watch("library",render)

@@ -34,6 +34,10 @@ export GIT_ALLOW_PROTOCOL=file
 python3 tests/pointer.py &
 pointer=$!
 sleep .3
+dir="$XDG_STATE_HOME/noctalia/plugins/data/dr6m6/asciispace"
+mkdir -p "$dir"
+session="$dir/session.json"
+echo '{"favorite":{"bg":"#020308","breathe":true,"color":4,"fps":29,"shape":3,"shimmer":true,"size":94,"snow":44,"speed":80}}' > "$session"
 noctalia >"$HOME/noctalia.log" 2>&1 &
 shellpid=$!
 sleep 2
@@ -58,20 +62,38 @@ click 1220 431
 sleep .6
 grep -q '"shape":7' "$XDG_STATE_HOME/noctalia/plugins/data/dr6m6/asciispace/session.json"
 grim "$HOME/import.png"
-click 811 386
-click 1240 312
-grim "$HOME/changed.png"
-click 730 312
-noctalia msg panel-close
-session="$XDG_STATE_HOME/noctalia/plugins/data/dr6m6/asciispace/session.json"
-cat "$session"
-grep -q '"enabled":true' "$session"
-python3 - "$session" <<'PYTEST'
+click 1191 739
+grim "$HOME/fps.png"
+click 1216 312
+grim "$HOME/browse.png"
+click 1150 337
+grim "$HOME/saved.png"
+python3 - "$dir" <<'PYTEST'
 import json,sys
-data=json.load(open(sys.argv[1]))
-assert data["favorite"]["shape"] == 2 and data["scene"]["shape"] == 1
+from pathlib import Path
+root=Path(sys.argv[1])
+saved=json.loads((root/"templates.json").read_text())["items"]
+assert [s["scene"]["shape"] for s in saved]==[7,3]
+assert saved[1]["name"]=="моя" and saved[0]["scene"]["fps"]==120
+assert (root/"image.gray").read_bytes()==(root/"template-2.gray").read_bytes()
 PYTEST
-test "$(wc -c < "$(dirname "$session")/image.gray")" -eq 38400
+click 1235 386
+grim "$HOME/confirm.png"
+test -f "$dir/template-2.gray"
+click 1197 386
+grim "$HOME/deleted.png"
+test ! -e "$dir/template-2.gray"
+click 1235 449
+click 1197 449
+grim "$HOME/hidden.png"
+grep -q '"1":true' "$dir/templates.json"
+click 932 575
+grep -q '"hidden":{}' "$dir/templates.json"
+click 1160 386
+grep -q '"fps":29' "$session"
+click 876 312
+grep -q '"shape":1' "$session"
+noctalia msg panel-close
 sleep 1
 grim "$HOME/frame.png"
 sleep 1

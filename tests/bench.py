@@ -1,0 +1,57 @@
+"""Measure the standalone renderer in a disposable, headless Wayland session."""
+from pathlib import Path
+import os, json, subprocess, tempfile, time
+
+root = Path.cwd()
+seconds = float(os.environ.get("SECONDS_PER_CASE","6"))
+hz = int(os.environ.get("TEST_HZ","144"))
+scenes = [("static",0,0,0,120),("snow",0,0,44,60),("motion",1,1,0,60)]
+scenes.extend(("frost",1,1,44,fps) for fps in [15,30,60,90,120])
+scenes.append(("blizzard",1,1,160,120))
+
+def measure(home, name,breathe,shimmer,snow,fps):
+    scene=home/"scene"
+    scene.write_text(f"0 5 94 {breathe} {shimmer} {snow} 80 {fps} 020308")
+    with subprocess.Popen([root/"plugin/asciispace", home],stdout=subprocess.PIPE,text=True) as proc:
+        try:
+            assert proc.stdout.readline().strip()=="ready"
+            def sample():
+                (home/"sample").write_text("1")
+                count=int(proc.stdout.readline().split()[1])
+                cpu=int(Path(f"/proc/{proc.pid}/schedstat").read_text().split()[0])
+                return time.monotonic(),count,cpu
+            time.sleep(.8)
+            start,initial,before=sample()
+            time.sleep(seconds)
+            finish,final,after=sample()
+            rss=int(next(s.split()[1] for s in Path(f"/proc/{proc.pid}/status").read_text().splitlines() if s.startswith("VmRSS:")))
+            scene.write_text("off")
+            proc.wait(timeout=3)
+            dt=finish-start
+            count=final-initial
+            assert proc.returncode==0
+        finally:
+            if proc.poll() is None: proc.kill()
+    cpu=(after-before)/1e9*100/dt
+    print(f"{name:10} {fps:3d} {count/dt:6.1f} {cpu:6.2f} {rss/1024:5.2f}",flush=True)
+
+with tempfile.TemporaryDirectory(dir=root/"build") as tmp:
+    home=Path(tmp)
+    for var in ["WAYLAND_DISPLAY","DISPLAY","SWAYSOCK","NIRI_SOCKET","DBUS_SESSION_BUS_ADDRESS"]:
+        os.environ.pop(var,None)
+    os.environ.update(HOME=tmp,XDG_RUNTIME_DIR=tmp,WLR_BACKENDS="headless",WLR_RENDERER="pixman",
+                      WLR_LIBINPUT_NO_DEVICES="1",ASCIISPACE_STATS="1")
+    cfg=home/"sway.conf"
+    cfg.write_text(f"xwayland disable\noutput HEADLESS-1 mode --custom 1920x1080@{hz}Hz\n")
+    with subprocess.Popen(["sway","-c",cfg]) as wm:
+        try:
+            time.sleep(.8)
+            os.environ["WAYLAND_DISPLAY"]=next(p.name for p in home.glob("wayland-*") if p.is_socket())
+            os.environ["SWAYSOCK"]=str(next(home.glob("sway-ipc*.sock")))
+            mode=json.loads(subprocess.check_output(["swaymsg","-t","get_outputs","-r"]))[0]["current_mode"]
+            print(mode,seconds,"seconds per case",flush=True)
+            assert mode["width"]==1920 and mode["height"]==1080
+            print("scene      cap   fps   cpu%   MiB")
+            for case in scenes: measure(home,*case)
+        finally:
+            wm.terminate()

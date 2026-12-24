@@ -15,6 +15,7 @@ struct buffer {
     struct wl_buffer *wl;
     uint32_t *pixels;
     int busy;
+    struct snow_cache *cache;
 };
 struct output {
     uint32_t id;
@@ -33,6 +34,7 @@ static struct wl_shm *shm;
 static struct zwlr_layer_shell_v1 *shell;
 static struct wp_viewporter *porter;
 static int init,ready;
+static unsigned long long commits;
 
 static double now(void) {
     struct timespec t;
@@ -49,6 +51,7 @@ static void allocate(struct buffer *b,int w,int h) {
     int length=w*h*4;
     int fd=memfd_create("asciispace",MFD_CLOEXEC);
     if(fd<0 || ftruncate(fd,length)) {perror("memfd");exit(1);}
+    b->cache=calloc(1,sizeof(*b->cache));
     b->pixels=mmap(NULL,length,PROT_WRITE|PROT_READ,MAP_SHARED,fd,0);
     if(b->pixels==MAP_FAILED) {perror("mmap");exit(1);}
     struct wl_shm_pool *pool=wl_shm_create_pool(shm,fd,length);
@@ -62,6 +65,7 @@ static void free_buffers(struct output *o) {
         struct buffer *b=&o->buf[i];
         if(!b->wl) continue;
         wl_buffer_destroy(b->wl);
+        free(b->cache);
         munmap(b->pixels,o->w*o->h*4);
         *b=(struct buffer){0};
     }
@@ -134,7 +138,7 @@ static int update(struct output *o,double time,double start) {
     if(b->busy) return -1;
     if(!o->dirty && o->next>time) return (int)ceil((o->next-time)*1000);
     if(!b->wl) allocate(b,o->w,o->h);
-    draw(b->pixels,o->w,o->h,time-start);
+    draw(b->pixels,o->w,o->h,time-start,b->cache);
     wl_surface_attach(o->surface,b->wl,0,0);
     wl_surface_damage(o->surface,0,0,INT32_MAX,INT32_MAX);
     if(animated()){
@@ -142,7 +146,13 @@ static int update(struct output *o,double time,double start) {
         wl_callback_add_listener(o->frame,&frames,o);
     }
     wl_surface_commit(o->surface);
-    b->busy=1; o->dirty=0; o->next=time+1./scene.fps;
+    commits++;
+    // Keep an absolute deadline. Reset after a pause instead of catching up
+    // on missed frames. The compositor must still signal frame_done.
+    double period=1./scene.fps;
+    if(o->dirty || o->next+period<=time) o->next=time;
+    o->next+=period;
+    b->busy=1; o->dirty=0;
     return -1;
 }
 static int read_scene(void) {
@@ -151,7 +161,10 @@ static int read_scene(void) {
     char line[256]={0};
     int valid=fgets(line,sizeof(line),f)!=NULL && parse(line);
     fclose(f);
-    for(int i=0;i<16;i++) outputs[i].dirty=1;
+    for(int i=0;i<16;i++){
+        outputs[i].dirty=1;
+        for(int j=0;j<2;j++) if(outputs[i].buf[j].cache) outputs[i].buf[j].cache->valid=0;
+    }
     return valid;
 }
 static int run(const char *dir) {
@@ -168,6 +181,7 @@ static int run(const char *dir) {
     for(int i=0;i<16;i++) if(outputs[i].out) attach(&outputs[i]);
     struct pollfd pf[]={{wl_display_get_fd(d),POLLIN,0},{watch,POLLIN,0}};
     double start=now();
+    int stats=getenv("ASCIISPACE_STATS")!=NULL;
     for(;;){
         if(wl_display_dispatch_pending(d)<0) return 1;
         double time=now();
@@ -192,6 +206,8 @@ static int run(const char *dir) {
             for(ssize_t p=0;p<n;){
                 struct inotify_event *e=(struct inotify_event*)(events+p);
                 if(e->len && !strcmp(e->name,"scene") && !read_scene()) return 0;
+                if(stats && e->len && !strcmp(e->name,"sample"))
+                    printf("commits %llu\n",commits);
                 p+=sizeof(*e)+e->len;
             }
         }
@@ -204,12 +220,26 @@ int main(int argc,char **argv) {
     if(argc==2 && !strcmp(argv[1],"--check")){
         uint32_t *pixels=calloc(1920*1080,4);
         if(!pixels || parse("7 1 90 1 1 40 100 12 000000")) return 1;
+        if(!parse("0 1 90 1 1 40 100 120 000000") ||
+            parse("0 1 90 1 1 40 100 121 000000")) return 1;
         double start=now();
         for(int i=0;i<120;i++){
             scene.shape=i/20; scene.palette=i%6;
-            draw(pixels,1920,1080,i/12.);
+            draw(pixels,1920,1080,i/12.,NULL);
         }
         printf("1080p: %.2f ms/frame\n",(now()-start)*1000/120);
+        // An incremental frame must be identical to a full redraw.
+        struct snow_cache cache={0};
+        scene.breathe=scene.shimmer=0;
+        scene.snow=240;
+        uint32_t *full=calloc(1920*1080,4);
+        if(!full) return 1;
+        for(int i=0;i<40;i++){
+            draw(pixels,1920,1080,i*.7,&cache);
+            draw(full,1920,1080,i*.7,NULL);
+            if(memcmp(pixels,full,1920*1080*4)) return 1;
+        }
+        free(full);
         free(pixels);
         return 0;
     }
