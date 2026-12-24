@@ -113,6 +113,8 @@ click 1386 370
 grep -q '"snow":0,' "$session"
 click 1386 370
 grep -q '"snow":44,' "$session"
+drag 472 1020
+grep -q '"speed":1[,}]' "$session"
 click 1300 472
 click 995 525
 click 1110 556
@@ -190,6 +192,9 @@ click 1040 660
 grep -q '"Mono"' "$dir/palettes.json"
 click 1110 318
 click 1385 369
+drag 513 1020
+grep -q '"motionSpeed":1[,}]' "$session"
+grep -q ' 0 1 1$' "$dir/scene"
 drag 513 1370
 grep -q '"motion":true' "$session"
 grep -q '"motionSpeed":200' "$session"

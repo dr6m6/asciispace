@@ -30,14 +30,14 @@ function scenes.valid(s)
     end
     return type(s)=="table" and between(s.shape,1,7) and between(s.color,1,6)
         and between(s.size,25,if s.shape==7 then 200 else 100) and between(s.snow,0,240)
-        and between(s.speed,25,200) and between(s.fps,4,120)
+        and between(s.speed,1,200) and between(s.fps,4,120)
         and type(s.shimmer)=="boolean" and type(s.breathe)=="boolean"
         and hex(s.bg) and (s.ink==nil or hex(s.ink)) and (s.glow==nil or hex(s.glow))
         and (s.snowColor==nil or hex(s.snowColor))
         and (s.glowLevel==nil or between(s.glowLevel,0,200))
         and (s.invert==nil or type(s.invert)=="boolean")
         and (s.motion==nil or type(s.motion)=="boolean")
-        and (s.motionSpeed==nil or between(s.motionSpeed,25,200))
+        and (s.motionSpeed==nil or between(s.motionSpeed,1,200))
         and (s.detail==nil or between(s.detail,1,4))
 end
 return scenes

@@ -18,10 +18,20 @@ int main(void){
     assert(parse(legacy) && !animated() && !scene.invert && scene.motion_speed==75);
     assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 0 1"));
     assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 1 2 100"));
-    assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 1 1 24"));
+    assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 1 1 0"));
+    assert(!parse("1 1 100 0 0 0 0 15 000000 3 ffffff 777777 ffffff 0 1 1 100"));
     assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 2 1 100"));
     assert(parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 1 1 100"));
     assert(scene.invert && scene.motion && scene.motion_speed==100);
+    // A minute at 1% advances the shape, shimmer and flakes by 0.6 seconds.
+    assert(parse("1 1 100 1 1 120 1 15 000000 3 ffffff 777777 ffffff 0 0 1 1"));
+    draw(first,W,H,60,NULL);
+    draw(second,W,H,0,NULL);
+    assert(memcmp(first,second,sizeof first));
+    assert(parse("1 1 100 1 1 120 100 15 000000 3 ffffff 777777 ffffff 0 0 1 100"));
+    draw(second,W,H,.6,NULL);
+    assert(!memcmp(first,second,sizeof first));
+    assert(parse(legacy));
     for(int shape=0;shape<6;shape++){
         struct snow_cache cache={0};
         scene.shape=shape;

@@ -23,11 +23,11 @@ static int parse_at(const char *s,double t) {
                &a.invert,&a.motion,&a.motion_speed);
     if(n<17) a.motion_speed=a.speed;
     if ((n!=9 && n!=12 && n!=14 && n!=17) || (unsigned)a.glow_level>200 || a.detail<1 || a.detail>4 ||
-        (unsigned)a.invert>1 || (unsigned)a.motion>1 || a.motion_speed<25 || a.motion_speed>200 ||
+        (unsigned)a.invert>1 || (unsigned)a.motion>1 || a.motion_speed<1 || a.motion_speed>200 ||
         (unsigned)a.shape>sizeof(grids)/sizeof(*grids) ||
         (unsigned)a.palette>=sizeof(palettes)/sizeof(*palettes) ||
         a.size<25 || a.size>(a.shape==6?200:100) || (unsigned)a.breathe>1 || (unsigned)a.shimmer>1 ||
-        (unsigned)a.snow>240 || a.speed<25 || a.speed>200 || a.fps<4 || a.fps>120)
+        (unsigned)a.snow>240 || a.speed<1 || a.speed>200 || a.fps<4 || a.fps>120)
         return 0;
     if(a.shape==6 && !load_picture()) return 0;
     memcpy(a.colors,palettes[a.palette],sizeof(a.colors));

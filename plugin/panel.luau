@@ -333,7 +333,7 @@ local function settings()
             edit("snow",if on then snowCount else 0)
         end))
         add(adjust("Amount","snow",0,240,1,""))
-        add(adjust("Fall speed","speed",25,200,5,"%"))
+        add(adjust("Fall speed","speed",1,200,1,"%"))
         add(color("Snow color","snowColor"))
     elseif tab=="Motion" then
         if not picture then
@@ -341,7 +341,7 @@ local function settings()
         end
         add(toggle("Breathe",s.breathe,function(v) edit("breathe",v) end))
         add(toggle("Shimmer",s.shimmer,function(v) edit("shimmer",v) end))
-        add(adjust("Speed","motionSpeed",25,200,5,"%"))
+        add(adjust("Speed","motionSpeed",1,200,1,"%"))
         add(ui.separator({color="on_surface/0.18"}))
         add(adjust("FPS limit","fps",5,120,1,""))
         add(label("Frame limit applies to the whole wallpaper."))
