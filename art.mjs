@@ -4,7 +4,7 @@ const sat = x => min(1, max(0, x))
 const smooth = t => t*t*(3-2*t)
 const mix = (a,b,t) => a+(b-a)*t
 
-function random(seed) {
+export function random(seed) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0
     let a = Math.imul(seed ^ seed >>> 15, seed | 1)
@@ -13,7 +13,7 @@ function random(seed) {
   }
 }
 
-function noiseTable(rand) {
+export function noiseTable(rand) {
   const values = Float32Array.from({length:65536}, () => rand()*2-1)
   return (x,y) => {
     const ix = floor(x), iy = floor(y)
@@ -24,7 +24,7 @@ function noiseTable(rand) {
   }
 }
 
-const W = 1600, H = 900, pad = 200
+export const W = 1600, H = 900, pad = 200
 const stride = W+2*pad
 function sample(data, x, y, w) {
   const i = floor(x), j = floor(y), p = j*w+i
@@ -163,7 +163,7 @@ function compose(style, rand, noise) {
 }
 
 // Sliding box filters approximate a Gaussian at two different scales.
-function blur(data,r) {
+export function blur(data,r) {
   let a = data.slice(), b = new Float32Array(data.length)
   function pass(w,h){
     for(let j=0;j<h;j++){
