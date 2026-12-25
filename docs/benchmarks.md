@@ -52,6 +52,18 @@ these samples used an amd ryzen 5 7500f, headless sway with pixman at 1920 × 10
 
 most of the savings come from drawing the real-time system once per second. snow can reuse those pixels between updates. shimmer and breathing still redraw the globe at the configured rate. fps counts submissions. cpu and memory exclude noctalia, the compositor and gpu work. these short samples give an indication of cost on this machine. small differences can vary across runs.
 
+### orbit speed
+
+run the same benchmark with `JUPITER=speed` to compare rates. version 0.9.1 used the same 51% ultra close-up, a 120 fps limit and no secondary effects.
+
+| speed | submitted fps | cpu (% of one core) | rss (mib) |
+|---|---:|---:|---:|
+| 1× | 1.0 | 0.37 | 19.24 |
+| 60× | 4.0 | 1.52 | 19.17 |
+| 300× | 16.0 | 5.89 | 19.20 |
+| 1200× | 30.1 | 10.97 | 19.16 |
+| 3600× | 30.0 | 11.05 | 19.20 |
+
 ## experimental video playback
 
 the plugin imports still images. the following measurements come from a separate prototype that compared video playback approaches. they describe the original test machine and clips. the prototype, video files and external recordings are outside this repository.

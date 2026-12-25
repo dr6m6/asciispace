@@ -20,7 +20,8 @@ struct scene {
     int blur[2*BLUR_RADIUS+1],radius;
     unsigned background;
     double motion_offset,snow_offset;
-    int wide,moons,stars,custom_sky;
+    int wide,moons,stars,custom_sky,orbit_rate;
+    double orbit_at,orbit_utc;
     unsigned char moon_color[3],star_color[3];
     int detail,glow_level,invert,motion,motion_speed;
     unsigned char snow_color[3];
@@ -32,9 +33,12 @@ static int load_picture(void);
 static int parse_at(const char *s,double t) {
     struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220};
     unsigned ink,glow,moon,star,snow=0xf4f7ff;
-    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x",&a.shape,&a.palette,&a.size,
+    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x %d %lf %lf",&a.shape,&a.palette,&a.size,
                &a.breathe,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
-               &a.invert,&a.motion,&a.motion_speed,&a.wide,&a.moons,&a.stars,&moon,&star);
+               &a.invert,&a.motion,&a.motion_speed,&a.wide,&a.moons,&a.stars,&moon,&star,
+               &a.orbit_rate,&a.orbit_at,&a.orbit_utc);
+    if(n==25 && a.orbit_rate>1 && a.orbit_rate<=3600 &&
+       a.orbit_at>=0 && a.orbit_at<1e10 && a.orbit_utc>=0 && a.orbit_utc<1e14) n=22;
     if(n==22 && a.shape==JUPITER && (unsigned)a.wide<=1 && (unsigned)a.moons<=1 &&
        (unsigned)a.stars<=600){
         a.custom_sky=1;
@@ -137,8 +141,15 @@ static int moving_backdrop(void) {
     return scene.breathe || scene.shimmer || (scene.shape!=6 && scene.shape!=JUPITER && scene.motion);
 }
 static int animated(void) { return moving_backdrop() || scene.snow || scene.shape==JUPITER; }
+// Slow orbits need fewer redraws. Snow can reuse a pose between ticks.
+static inline int orbit_fps(void) {
+    int fps=1+scene.orbit_rate/20;
+    return fps<30 ? fps : 30;
+}
 static inline int frame_rate(void) {
-    return scene.shape==JUPITER && !moving_backdrop() && !scene.snow ? 1 : scene.fps;
+    if(scene.shape==JUPITER && !moving_backdrop() && !scene.snow && orbit_fps()<scene.fps)
+        return orbit_fps();
+    return scene.fps;
 }
 
 static void glyph(uint32_t *dst,int w,int h,int x,int y,int size,unsigned ch,uint32_t color) {
@@ -314,7 +325,21 @@ static void draw_at(uint32_t *dst,int w,int h,double t,struct snow_cache *cache,
     }
 }
 
-// Wall time is independent of uptime, templates and the effects clock.
+static inline double now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC,&t);
+    return t.tv_sec+t.tv_nsec/1e9;
+}
+// All outputs share an anchor, including previews launched after a speed edit.
+static time_t orbit_time(double mono) {
+    double elapsed=fmax(0,mono-scene.orbit_at);
+    if(scene.snow && !moving_backdrop())
+        elapsed=floor(elapsed*orbit_fps())/orbit_fps();
+    return (time_t)(scene.orbit_utc+elapsed*scene.orbit_rate);
+}
+
 static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
-    draw_at(dst,w,h,t,cache,scene.shape==JUPITER ? time(NULL) : 0);
+    time_t utc=0;
+    if(scene.shape==JUPITER) utc=scene.orbit_rate ? orbit_time(now()) : time(NULL);
+    draw_at(dst,w,h,t,cache,utc);
 }

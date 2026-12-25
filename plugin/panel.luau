@@ -95,12 +95,12 @@ local function choices(key,names)
     end
     return ui.row({gap=5,flexGrow=1},items)
 end
-local function slider(title,value,minimum,maximum,step,suffix,change)
+local function slider(title,value,minimum,maximum,step,suffix,change,display)
     return ui.row({gap=10,align="center"},{
         ui.row({minWidth=94},{ui.label({text=title})}),
         ui.slider({min=minimum,max=maximum,step=step,value=value,flexGrow=1,
             onChange=function(v) change(math.floor(tonumber(v)+.5)) end}),
-        ui.row({minWidth=54,justify="end"},{ui.label({text=tostring(value)..suffix})}),
+        ui.row({minWidth=54,justify="end"},{ui.label({text=tostring(display or value)..suffix})}),
     })
 end
 local function adjust(title,key,minimum,maximum,step,suffix)
@@ -367,7 +367,18 @@ local function settings()
         add(adjust("Fall speed","speed",1,200,1,"%"))
         add(color("Snow color","snowColor"))
     elseif tab=="Motion" then
-        if not picture and s.shape~=scenes.jupiter then
+        if s.shape==scenes.jupiter then
+            local rates=scenes.orbitSpeeds
+            local rate=s.orbitSpeed or 1
+            add(slider("Orbit speed",table.find(rates,rate),1,#rates,1,"×",function(i)
+                edit("orbitSpeed",rates[i])
+            end,rate))
+            local unit=if rate<60 then rate.." seconds" elseif rate==60 then "1 minute"
+                elseif rate==3600 then "1 hour" else (rate/60).." minutes"
+            add(label(if rate==1 then "Jupiter and its moons follow the system clock."
+                else "1 second = "..unit..". Set 1× to return to now."))
+            add(ui.separator({color="on_surface/0.18"}))
+        elseif not picture then
             add(toggle(scenes.motions[s.shape],s.motion,function(v) edit("motion",v) end))
         end
         add(toggle("Breathe",s.breathe,function(v) edit("breathe",v) end))
@@ -375,7 +386,7 @@ local function settings()
         add(adjust(if s.shape==scenes.jupiter then "FX speed" else "Speed","motionSpeed",1,200,1,"%"))
         add(ui.separator({color="on_surface/0.18"}))
         add(adjust("FPS limit","fps",5,120,1,""))
-        add(label(if s.shape==scenes.jupiter then "Jupiter follows real time. Speed affects breathe and shimmer."
+        add(label(if s.shape==scenes.jupiter then "FX speed controls breathing and shimmer."
             else "Frame limit applies to the whole wallpaper."))
     else
         add(ui.column({gap=3},{

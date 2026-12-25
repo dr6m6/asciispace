@@ -51,6 +51,22 @@ static void check_jupiter(void) {
     assert(!memcmp(first,second,sizeof first));
     draw_at(second,W,H,0,NULL,utc+3600);
     assert(memcmp(first,second,sizeof first));
+    // A one-hour advance is the same pose regardless of rendering uptime.
+    assert(parse("25 5 100 0 0 0 80 120 000000 4 FFFFFF 777777 FFFFFF 121 0 0 65 0 1 220 FFFFFF FFFFFF 3600 42 1422083400"));
+    assert(orbit_time(42)==utc && orbit_time(43)==utc+3600 && frame_rate()==30);
+    draw_at(first,W,H,120,NULL,orbit_time(43));
+    assert(!memcmp(first,second,sizeof first));
+    scene.fps=15;
+    assert(frame_rate()==15);
+    scene.orbit_rate=60;
+    assert(orbit_time(102)==utc+3600 && frame_rate()==4);
+    scene.snow=44;
+    assert(frame_rate()==15 && orbit_time(42.15)==utc && orbit_time(42.25)==utc+15);
+    assert(!parse("25 5 100 0 0 0 80 120 000000 4 FFFFFF 777777 FFFFFF 121 0 0 65 0 1 220 FFFFFF FFFFFF 3601 42 1422083400"));
+    assert(!parse("25 5 100 0 0 0 80 120 000000 4 FFFFFF 777777 FFFFFF 121 0 0 65 0 1 220 FFFFFF FFFFFF 60 nan 1422083400"));
+    assert(parse("25 5 100 0 0 0 80 120 000000 4 FFFFFF 777777 FFFFFF 121 0 0 65 0 1 220 FFFFFF FFFFFF"));
+    assert(!scene.orbit_rate && frame_rate()==1);
+    draw_at(first,W,H,0,NULL,utc);
     scene.moon_color[1]=scene.moon_color[2]=0;
     draw_at(second,W,H,0,NULL,utc);
     int red=0;

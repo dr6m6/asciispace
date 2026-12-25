@@ -91,7 +91,21 @@ local function showLayer()
     noctalia.layer.show("background")
 end
 
+-- Keep the accelerated timeline out of sessions and templates. Selecting
+-- 1× returns to wall time. Other rate changes continue from the current pose.
+local orbit
+local function syncOrbit()
+    local rate=scene.orbitSpeed or 1
+    if scene.shape~=scenes.jupiter or rate==1 then orbit=nil;return end
+    if orbit and orbit.rate==rate then return end
+    local t=os.clock()
+    local utc=if orbit then orbit.utc+(t-orbit.at)*orbit.rate else os.time()
+    orbit={at=t,utc=utc,rate=rate}
+    state.set("orbitClock",orbit)
+end
+
 local function apply(startup)
+    syncOrbit()
     if not enabled then
         if running then
             stopping=not shown
@@ -167,7 +181,7 @@ state.watch("remove",library.remove)
 state.watch("restore",library.restore)
 state.watch("load",function(id)
     local value=library.load(id)
-    if scenes.valid(value) then scene=value; apply() end
+    if scenes.valid(value) then orbit=nil;scene=value;apply() end
 end)
 function onIpc(event,payload)
     if event=="toggle" then enabled=not enabled

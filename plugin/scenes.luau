@@ -24,6 +24,7 @@ function scenes.restore(s)
     end
     return s
 end
+scenes.orbitSpeeds={1,5,10,30,60,120,300,600,1200,1800,3600}
 scenes.details = {"Coarse","Classic","Fine","Ultra"}
 -- The original palette indices remain readable in saved scenes.
 local inks = {"#FFDEE6","#DBF5FF","#D6FFDB","#F8E6FF","#FFF1C7","#F4F7FF"}
@@ -55,6 +56,10 @@ function scenes.encode(s)
         line..=string.format(" %d %d %d %s %s",if s.wide==false then 0 else 1,
             if s.moons==false then 0 else 1,if s.stars==false then 0 else s.starCount or 220,
             scenes.moonColor(s):sub(2),scenes.starColor(s):sub(2))
+        if (s.orbitSpeed or 1)>1 then
+            local orbit=noctalia.state.get("orbitClock")
+            line..=string.format(" %d %.9f %.6f",s.orbitSpeed,orbit.at,orbit.utc)
+        end
     end
     return line
 end
@@ -73,6 +78,7 @@ function scenes.valid(s)
         and (s.motion==nil or type(s.motion)=="boolean")
         and (s.motionSpeed==nil or between(s.motionSpeed,1,200))
         and (s.detail==nil or between(s.detail,1,4))
+        and (s.orbitSpeed==nil or table.find(scenes.orbitSpeeds,s.orbitSpeed)~=nil)
         and (s.wide==nil or type(s.wide)=="boolean")
         and (s.moons==nil or type(s.moons)=="boolean")
         and (s.stars==nil or type(s.stars)=="boolean")

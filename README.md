@@ -134,13 +134,14 @@ switching scenes or importing a picture keeps your colors, glow, scale, detail, 
 
 ### jupiter
 
-choose **cosmos → jupiter** to keep your current palette and scale. the **jupiter** template starts with warm colors and a wide view. the planet and its four galilean moons follow your system clock, even after sleep or loading a template. the changes are subtle over a few seconds. everything runs offline.
+choose **cosmos → jupiter** to keep your current palette and scale. the **jupiter** template starts with warm colors and a wide view. the planet and its four galilean moons start at the current time. at normal speed the changes are subtle over a few seconds. everything runs offline.
 
 - **scene → wide view** compresses distances outside the disc. **close-up** shows the planet in more detail and distant moons can leave the frame. a moon may also pass behind jupiter.
 - **image → scale** resizes the planet and its moons. try 51% with wide view for a small jupiter. stars stay in place across the whole screen.
 - **scene → stars** turns the sky on or off. adjust the amount from 1 to 600. the planet can hide some stars. **moons and shadows** has a separate switch.
 - **moon color** and **star color** follow the text color by default. choose a custom tint for either, or use **follow text color** to link it again.
-- **motion → fx speed** controls breathing and shimmer. for [low cpu use](docs/benchmarks.md#jupiter), leave these and snow off. jupiter then updates once a second at any fps limit.
+- **motion → orbit speed** speeds up the planet and its moons together. try 60× for one minute per second or 3600× for one hour per second. moving between accelerated speeds keeps the current positions. return to 1× to sync with the system clock. templates save the rate and start from the current time.
+- **motion → fx speed** controls breathing and shimmer. for [low cpu use](docs/benchmarks.md#jupiter), leave these and snow off. the renderer then adapts to orbit speed, from one update per second at 1× to at most 30 fps.
 
 moon positions and shadows are approximate. the discs and shadows are enlarged for legibility. the cloud patterns and background stars are decorative.
 
@@ -152,7 +153,7 @@ to match the moth above, pick **dusk** from quick templates. set scale to 94% an
 
 motion speed goes from **1% to 200%** in steps of one percentage point. it also controls breathing and shimmer. the **fps limit** sets how often the renderer draws the scene, from 5 to 120 frames per second.
 
-**snow** has its own color, flake count and fall speed (1–200%). turn off snow, shape motion, breathing and shimmer for a still frame. jupiter always follows real time.
+**snow** has its own color, flake count and fall speed (1–200%). turn off snow, shape motion, breathing and shimmer for a still frame. jupiter keeps moving at the selected orbit speed.
 
 ### switch palettes
 

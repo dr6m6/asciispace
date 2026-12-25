@@ -224,6 +224,34 @@ assert len(scene)==22 and scene[0]=="25" and scene[17:19]==["1","1"]
 assert int(scene[19])==s["starCount"] and scene[20]==s["moonColor"][1:] and scene[21]==scene[10]
 assert "orbitDate" not in s and "hold" not in s
 PYTEST
+# Rate edits share one continuous timeline with the preview, independent of FX.
+click 1110 318
+drag 369 1370
+grep -q '"orbitSpeed":3600' "$session"
+cp "$dir/scene" "$HOME/fast"
+preview fast1
+sleep .45
+preview fast2
+if cmp -s "$HOME/fast1.png" "$HOME/fast2.png"; then exit 1; fi
+click 1160 370
+python3 - "$HOME/fast" "$dir/scene" "${PLUGIN_DIR:-$root/plugin}/plugin.toml" <<'PYTEST'
+import sys
+from pathlib import Path
+fast,current=[Path(p).read_text().splitlines()[0].split() for p in sys.argv[1:3]]
+assert len(current)==25
+# API 25 passes settings to each BMP command instead of opening a stream.
+if "plugin_api = 25" not in Path(sys.argv[3]).read_text():
+    preview,=Path(sys.argv[2]).parent.glob("preview-*")
+    assert current==preview.read_text().split()[1:]
+assert current[:22]==fast[:22]
+rate,at,utc=map(float,fast[22:])
+new_rate,new_at,new_utc=map(float,current[22:])
+assert 1<new_rate<rate==3600
+assert abs(new_utc-utc-(new_at-at)*rate)<.001
+PYTEST
+drag 369 1020
+grep -q '"orbitSpeed":1,' "$session"
+test "$(head -1 "$dir/scene" | wc -w)" -eq 22
 click 1385 250
 sleep .6
 click 860 645

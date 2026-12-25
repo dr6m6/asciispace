@@ -10,8 +10,10 @@ scenes = [("static",0,0,0,120),("snow",0,0,44,60),("motion",1,1,0,60)]
 scenes.extend(("frost",1,1,44,fps) for fps in [15,30,60,90,120])
 scenes.append(("blizzard",1,1,160,120))
 
-def measure(home, name,breathe,shimmer,snow,fps,settings=None):
+def measure(home, name,breathe,shimmer,snow,fps,settings=None,rate=1):
     scene=home/"scene"
+    if rate>1:
+        settings+=f" {rate} {time.monotonic():.9f} {int(time.time())}"
     scene.write_text(settings or f"0 5 94 {breathe} {shimmer} {snow} 80 {fps} 020308")
     with subprocess.Popen([renderer, home],stdout=subprocess.PIPE,text=True) as proc:
         try:
@@ -53,6 +55,10 @@ if os.environ.get("JUPITER"):
             stars=0 if name=="no-stars-51" else 220
             line+=f" 0 1 {stars} FFFFFF FFFFFF"
         scenes.append((name,0,shimmer,snow,cap,line))
+
+    if os.environ["JUPITER"]=="speed":
+        settings=scenes[0][-1]
+        scenes=[(f"orbit-{rate}x",0,0,0,120,settings,rate) for rate in (1,60,300,1200,3600)]
 
 with tempfile.TemporaryDirectory(dir=root/"build") as tmp:
     home=Path(tmp)
