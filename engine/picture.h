@@ -37,6 +37,8 @@ static int load_picture(void) {
     return ok;
 }
 
+// Shared by imported pictures and built-in scenes.
+static const int widths[]={12,6,4,3}, heights[]={18,9,6,4};
 // Pixel fonts for the two densest text grids. Rows are three bits wide.
 // Space, dot, colon, dash, plus, x, o, X, H, 8, #, @.
 static const unsigned char small[][5]={
@@ -50,13 +52,17 @@ static const unsigned char tiny[][4]={
     {5,7,5,5},{7,5,7,7},{5,7,7,5},{7,7,5,7}
 };
 
+static int glyph_index(int lum,unsigned seed) {
+    int index=byte(lum+(int)((seed>>8)&31)-15)*12/256;
+    return index ? index : 1;
+}
+
 static uint32_t blend(unsigned from, const unsigned char to[3],int a) {
     int r=from>>16,g=(from>>8)&255,b=from&255;
     return rgb(r+((to[0]-r)*a)/255,g+((to[1]-g)*a)/255,b+((to[2]-b)*a)/255);
 }
 
 static void draw_picture(uint32_t *dst,int w,int h,double t,double phase) {
-    static const int widths[]={12,6,4,3}, heights[]={18,9,6,4};
     const int level=scene.detail-1, cw=widths[level], ch=heights[level];
     double scale=fmin((double)w/picture.w,(double)h/picture.h)*scene.size*.01;
     int cols=fmax(1,round(picture.w*scale/cw)),rows=fmax(1,round(picture.h*scale/ch));
@@ -113,8 +119,7 @@ static void draw_picture(uint32_t *dst,int w,int h,double t,double phase) {
             unsigned seed=hash(j*cols+i);
             int flicker=pulse[seed&255];
             int value=byte(lum+(flicker*lum)/255);
-            int index=byte(lum+(int)((seed>>8)&31)-15)*12/256;
-            if(!index) index=1;
+            int index=glyph_index(lum,seed);
             if(flicker>14 && index>=9) index=9+seed%3;
             static const char ramp[]=" .:-+xoXH8#@";
             const unsigned char *bits=level==3?tiny[index]:level==2?small[index]:font[(int)ramp[index]];

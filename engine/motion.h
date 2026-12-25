@@ -12,10 +12,10 @@ static struct pose pose_at(double t) {
     };
 }
 
-static int moving_cell(const struct pose *p,const unsigned char *grid,
+static int sample_cell(const struct pose *p,const unsigned char *grid,
                        double x,double y,unsigned char cell[4]) {
     const double t=p->time;
-    switch(scene.shape){
+    if(scene.motion) switch(scene.shape){
     case 0: { // Rift: a travelling fault splits the two sides of the spine.
         double seam=x-.29*y-2*sin(.19*y);
         double gap=2.8*(1-cos(1.7*t-.055*y));

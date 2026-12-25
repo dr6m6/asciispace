@@ -355,9 +355,9 @@ local function settings()
         add(adjust("Scale","size",25,200,1,"%"))
         if picture then
             add(toggle("Invert image",s.invert,function(v) edit("invert",v) end))
-            add(label("Detail"))
-            add(choices("detail",scenes.details))
         end
+        add(label("Detail"))
+        add(choices("detail",scenes.details))
     end
     return ui.column({key=tab,gap=15},body)
 end

@@ -130,7 +130,7 @@ select **live scenes** below the preview. try **luna** for a cratered globe that
 
 **nature** adds northern lights, falling cherry blossoms, a gliding manta ray, a blinking eye and mountain peaks in drifting fog.
 
-switching scenes or importing a picture keeps your colors, glow, scale, snow and motion settings. if the figure is still, turn on the first toggle in **motion**. loading a template restores its saved settings. older templates for retired scenes use luna with the original settings.
+switching scenes or importing a picture keeps your colors, glow, scale, detail, snow and motion settings. if the figure is still, turn on the first toggle in **motion**. loading a template restores its saved settings. older templates for retired scenes use luna with the original settings.
 
 ### slow down the wings
 
@@ -157,6 +157,10 @@ want to keep the whole scene? save a **template**. it includes the brightness ma
 choose **use wallpaper** to import noctalia's current static wallpaper, or **choose image** to browse png, jpeg and webp files. paste a file or directory path and press enter. the browser accepts relative paths, absolute paths, `~/` and local `file://` urls. it offers back and forward navigation, mounted drives, gtk bookmarks, hidden files and a list view that skips thumbnails.
 
 at 100%, pictures fit the screen. scale ranges from 25% to 200% across pictures and shapes. zooming in crops around the center. turn off breathe to hold the scale steady.
+
+### character density
+
+under **image → detail**, choose how tightly characters sit together on any built-in scene or imported picture. **scale** changes the size of the subject independently. try **classic** for the original 5 × 7 letters or **ultra** for the smallest glyphs. switch the preview to **100%** to compare them.
 
 | detail | cell size | grid for a 16∶9 picture at 1920 × 1080 and 100% |
 |---|---:|---:|

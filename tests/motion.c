@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <stdlib.h>
 #include "render.h"
 
 enum { W=1280,H=720 };
@@ -62,6 +63,17 @@ int main(void){
         draw(first,W,H,0,NULL);
         draw(second,W,H,2,NULL);
         assert(!memcmp(first,second,sizeof(first)));
+        // All four grids should re-typeset the same still pose.
+        int width=span(first);
+        for(int d=1;d<=4;d++){
+            scene.detail=d;
+            draw(second,W,H,0,NULL);
+            int current=span(second);
+            assert(current>0 && memcmp(first,second,sizeof first));
+            if(shape==LUNA || shape==1) assert(abs(current-width)<30);
+            memcpy(first,second,sizeof first);
+        }
+        scene.detail=3;
     }
     assert(count==19);
     assert(parse("7 3 200 0 0 0 100 24 000000"));

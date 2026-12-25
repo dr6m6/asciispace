@@ -172,37 +172,33 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
     if(scene.shape==6){draw_picture(dst,w,h,time,phase);return;}
     const double center_y=h*.5-scene.lift;
     const double pitch=fmin(w/210.,h/120./1.5)*scene.size*.01;
-    const double spacing=pitch*(1+.021*phase);
-    const int size=spacing>=10.8?2:1;
+    const int level=scene.detail-1;
+    // The small fonts fill more of each cell, especially at 3x4.
+    const double ink=level==3 ? .64 : level==2 ? .89 : 1.;
+    const double zoom=1+.021*phase;
+    const double cw=widths[level]*zoom,ch=heights[level]*zoom;
     const int procedural=scene.shape>=LUNA;
     const unsigned char *grid=procedural ? scenery(scene.motion ? time : 0) : grids[scene.shape];
     const struct pose pose=pose_at(time);
 
-    // Project the text grid without allocating a scaled image. At smaller sizes
-    // use a coarser sampling stride so neighbouring letters remain separate.
-    const double step=fmax(1.,5.85/pitch);
-    int nx=(int)(COLS/2/step),ny=(int)(ROWS/2/step);
+    // Scale changes the figure, detail changes the sampling grid. Ultra's
+    // 3x4 cells need their own vertical stride to keep circles round.
+    const double dx=widths[level]/pitch,dy=heights[level]/pitch;
+    int nx=fmin(COLS*.5/dx,w*.5/cw),ny=ROWS*.75/dy;
     int left=w,right=0,top=h,bottom=0;
     for(int j=-ny;j<ny;j++){
-        double v=(j+.5)*step;
-        int y=(int)(center_y+v*spacing*1.5);
-        int row=(int)(v+ROWS*.5);
-        int y0=(int)(center_y+j*step*spacing*1.5);
-        int y1=(int)(center_y+(j+1)*step*spacing*1.5);
+        double v=(j+.5)*dy;
+        int y0=(int)(center_y+j*ch);
+        int y1=(int)(center_y+(j+1)*ch);
         if(y0<0 || y1>h) continue;
         for(int i=-nx;i<nx;i++){
-            int col=(int)((i+.5)*step+COLS*.5);
-            int k=row*COLS+col;
-            const unsigned char *cell=&grid[4*k];
-            unsigned char sample[4];
-            if(scene.motion && !procedural){
-                if(!moving_cell(&pose,grid,(i+.5)*step,v*1.5,sample)) continue;
-                cell=sample;
-            }
+            unsigned char cell[4];
+            if(!sample_cell(&pose,grid,(i+.5)*dx,v,cell)) continue;
             if(cell[0]==' ' && (!scene.glow_level || (!cell[2] && !cell[3]))) continue;
-            int x0=(int)(w*.5+i*step*spacing),x1=(int)(w*.5+(i+1)*step*spacing);
-            if(x0<0 || x1>w) continue;
-            int x=(x0+x1)/2;
+            int x0=(int)(w*.5+i*cw),x1=(int)(w*.5+(i+1)*cw);
+            // Clipping can change the number of visible columns while
+            // breathing. Keep the texture tied to the centered grid.
+            unsigned k=((unsigned)j<<16)+(unsigned)i;
             if(scene.radius){
                 if(x0<left) left=x0;
                 if(x1>right) right=x1;
@@ -215,7 +211,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
             unsigned fg[3], glow[3];
             for(int c=0;c<3;c++){
                 glow[c]=byte(base[c]+strength*(halo*(pal[1][c]-(int)base[c])+(light?-1:1)*cell[2]*.14*shine));
-                fg[c]=glow[c]+(pal[0][c]-(int)glow[c])*fmin(1.,shine+.16);
+                fg[c]=glow[c]+(pal[0][c]-(int)glow[c])*fmin(1.,shine+.16)*ink;
             }
             if(scene.glow_level && (cell[2] || cell[3])){
                 uint32_t color=rgb(glow[0],glow[1],glow[2]);
@@ -224,10 +220,21 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
                     dst[b*w+a]=halo*strength<.1 ? color : rgb((int)glow[0]+grain,(int)glow[1]+grain,(int)glow[2]+grain);
                 }
             }
-            unsigned ch=cell[0];
-            if(ch!=' '){
-                if(pulse>.91 && cell[1]>120) ch="@#%&8MX"[hash(k+(unsigned)(time*.38))%7];
-                glyph(dst,w,h,x-2*size,y-3*size,size,ch,rgb(fg[0],fg[1],fg[2]));
+            if(cell[0]==' ') continue;
+            unsigned color=rgb(fg[0],fg[1],fg[2]);
+            int flash=pulse>.91 && cell[1]>120;
+            if(level<2){
+                int size=2-level;
+                unsigned letter=flash ? "@#%&8MX"[hash(k+(unsigned)(time*.38))%7] : cell[0];
+                glyph(dst,w,h,(x0+x1-5*size)/2,(y0+y1-7*size)/2,size,letter,color);
+            } else {
+                unsigned seed=hash(k);
+                int index=flash ? 9+(int)(seed%3) : glyph_index(cell[1],seed);
+                const unsigned char *bits=level==2 ? small[index] : tiny[index];
+                int rows=level==2 ? 5 : 4;
+                for(int b=0;b<rows && y0+b<y1;b++)
+                    for(int a=0;a<3 && x0+a<x1;a++)
+                        if(bits[b]&(4>>a)) dst[(y0+b)*w+x0+a]=color;
             }
         }
     }

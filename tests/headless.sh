@@ -164,8 +164,18 @@ preview still
 sleep .55
 preview frozen
 cmp "$HOME/still.png" "$HOME/frozen.png"
+# Detail changes the resting globe even with the wallpaper switched off.
+click 1000 318
+click 1000 673
+grep -q '"detail":1' "$session"
+preview coarse
+click 1350 673
+grep -q '"detail":4' "$session"
+preview ultra
+if cmp -s "$HOME/coarse.png" "$HOME/ultra.png"; then exit 1; fi
 click 825 735
 grep -q '"shape":13' "$session"
+grep -q '"detail":4' "$session"
 grep -q '"motion":false' "$session"
 grep -q '"size":71' "$session"
 grep -q '"motionSpeed":137' "$session"
