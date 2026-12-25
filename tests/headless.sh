@@ -209,7 +209,7 @@ grep -q '"stars":false' "$session"
 grep -q '"moons":false' "$session"
 click 1385 250
 sleep .5
-grep -q '^25 .* 1 0 0 [0-9A-F]\{6\} [0-9A-F]\{6\}$' "$dir/scene"
+grep -q '^25 .* 7 0 0 [0-9A-F]\{6\} [0-9A-F]\{6\}$' "$dir/scene"
 click 1385 369
 click 1385 485
 python3 - "$dir/scene" "$session" <<'PYTEST'
@@ -217,12 +217,19 @@ import json,sys
 with open(sys.argv[1]) as f:
     scene=f.readline().split()
 s=json.load(open(sys.argv[2]))["scene"]
-assert len(scene)==22 and scene[0]=="25" and scene[17:19]==["1","1"]
+assert len(scene)==22 and scene[0]=="25" and scene[17:19]==["7","1"]
 assert int(scene[19])==s["starCount"] and scene[20]==s["moonColor"][1:] and scene[21]==scene[10]
 assert "orbitDate" not in s and "hold" not in s
 PYTEST
 # Rate edits share one continuous timeline with the preview, independent of FX.
 click 1110 318
+grim "$HOME/star-motion.png"
+click 1385 568
+grep -q '"starTwinkle":false' "$session"
+grep -q '^25 .* 5 1 [0-9]* [0-9A-F]\{6\} [0-9A-F]\{6\}$' "$dir/scene"
+click 1385 614
+grep -q '"starDrift":false' "$session"
+grep -q '^25 .* 1 1 [0-9]* [0-9A-F]\{6\} [0-9A-F]\{6\}$' "$dir/scene"
 drag 369 1370
 grep -q '"orbitSpeed":3600' "$session"
 cp "$dir/scene" "$HOME/fast"

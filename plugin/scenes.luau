@@ -51,7 +51,9 @@ function scenes.encode(s)
         scenes.snowColor(s):sub(2),scenes.glowLevel(s),if s.invert then 1 else 0,
         if s.motion then 1 else 0,s.motionSpeed or s.speed)
     if s.shape==scenes.jupiter then
-        line..=string.format(" 1 %d %d %s %s",
+        -- Bit 0 keeps the wide framing for readers of the old format.
+        local sky=1+(if s.starTwinkle~=false then 2 else 0)+(if s.starDrift~=false then 4 else 0)
+        line..=string.format(" %d %d %d %s %s",sky,
             if s.moons==false then 0 else 1,if s.stars==false then 0 else s.starCount or 220,
             scenes.moonColor(s):sub(2),scenes.starColor(s):sub(2))
         if (s.orbitSpeed or 1)>1 then
@@ -79,6 +81,8 @@ function scenes.valid(s)
         and (s.orbitSpeed==nil or table.find(scenes.orbitSpeeds,s.orbitSpeed)~=nil)
         and (s.moons==nil or type(s.moons)=="boolean")
         and (s.stars==nil or type(s.stars)=="boolean")
+        and (s.starTwinkle==nil or type(s.starTwinkle)=="boolean")
+        and (s.starDrift==nil or type(s.starDrift)=="boolean")
         and (s.starCount==nil or between(s.starCount,1,600))
         and (s.moonColor==nil or hex(s.moonColor))
         and (s.starColor==nil or hex(s.starColor))

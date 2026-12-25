@@ -64,6 +64,20 @@ run the same benchmark with `JUPITER=speed` to compare rates. version 0.9.1 used
 | 1200× | 30.1 | 10.97 | 19.16 |
 | 3600× | 30.0 | 11.05 | 19.20 |
 
+### star effects
+
+run `JUPITER=stars nix shell --inputs-from . nixpkgs#sway-unwrapped --command python3 tests/bench.py` after building the plugin. these six-second samples use the same headless sway setup as above. version 0.10.0 uses wide view, ultra at 38% scale, 1× orbit speed, 89% fx speed and a limit of 120 fps. moons are visible. breathing, planet shimmer and snow are off.
+
+| effects | stars | submitted fps | cpu (% of one core) | rss (mib) |
+|---|---:|---:|---:|---:|
+| still | 276 | 1.0 | 0.10 | 19.19 |
+| twinkle | 276 | 12.0 | 0.27 | 19.32 |
+| drift | 276 | 30.0 | 0.50 | 19.26 |
+| twinkle and drift | 276 | 30.0 | 0.52 | 19.33 |
+| twinkle and drift | 600 | 30.0 | 0.78 | 19.47 |
+
+each row includes the planet. the renderer reuses it between orbit updates. faster orbits and planet effects can make the globe itself the main cost. a separate six-second sample on the active desktop at 73% scale, 1200× orbit speed, 96% fx speed and 276 stars with both effects enabled measured 6.80% of one core and 19.37 mib for the renderer. these numbers exclude the compositor, gpu and shell.
+
 ## experimental video playback
 
 the plugin imports still images. the following measurements come from a separate prototype that compared video playback approaches. they describe the original test machine and clips. the prototype, video files and external recordings are outside this repository.

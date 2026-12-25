@@ -11,6 +11,8 @@ static int supported_shape(int shape) {
     return (unsigned)shape<SHAPE_COUNT && shape!=11 && shape!=14 && !(shape>=17 && shape<=19);
 }
 
+// Bit 0 is reserved for old camera values. Both now use the wide view.
+enum { TWINKLE=2, DRIFT=4, MAX_STARS=600, MAX_FLAKES=240 };
 enum { SLIDE_FPS=60, BLUR_RADIUS=9 };
 static const double slide_duration=.70;
 
@@ -20,7 +22,7 @@ struct scene {
     int blur[2*BLUR_RADIUS+1],radius;
     unsigned background;
     double motion_offset,snow_offset;
-    int moons,stars,custom_sky,orbit_rate;
+    int moons,stars,custom_sky,sky_flags,orbit_rate;
     double orbit_at,orbit_utc;
     unsigned char moon_color[3],star_color[3];
     int detail,glow_level,invert,motion,motion_speed;
@@ -32,16 +34,15 @@ static int load_picture(void);
 
 static int parse_at(const char *s,double t) {
     struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220};
-    int legacy_view;
     unsigned ink,glow,moon,star,snow=0xf4f7ff;
     int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x %d %lf %lf",&a.shape,&a.palette,&a.size,
                &a.breathe,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
-               &a.invert,&a.motion,&a.motion_speed,&legacy_view,&a.moons,&a.stars,&moon,&star,
+               &a.invert,&a.motion,&a.motion_speed,&a.sky_flags,&a.moons,&a.stars,&moon,&star,
                &a.orbit_rate,&a.orbit_at,&a.orbit_utc);
     if(n==25 && a.orbit_rate>1 && a.orbit_rate<=3600 &&
        a.orbit_at>=0 && a.orbit_at<1e10 && a.orbit_utc>=0 && a.orbit_utc<1e14) n=22;
-    if(n==22 && a.shape==JUPITER && (unsigned)legacy_view<=1 && (unsigned)a.moons<=1 &&
-       (unsigned)a.stars<=600){
+    if(n==22 && a.shape==JUPITER && (unsigned)a.sky_flags<=7 && (unsigned)a.moons<=1 &&
+       (unsigned)a.stars<=MAX_STARS){
         a.custom_sky=1;
         for(int c=0;c<3;c++){
             a.moon_color[c]=moon>>(16-8*c);
@@ -55,7 +56,7 @@ static int parse_at(const char *s,double t) {
         !supported_shape(a.shape) ||
         (unsigned)a.palette>=sizeof(palettes)/sizeof(*palettes) ||
         a.size<25 || a.size>200 || (unsigned)a.breathe>1 || (unsigned)a.shimmer>1 ||
-        (unsigned)a.snow>240 || a.speed<1 || a.speed>200 || a.fps<4 || a.fps>120)
+        (unsigned)a.snow>MAX_FLAKES || a.speed<1 || a.speed>200 || a.fps<4 || a.fps>120)
         return 0;
     if(a.shape==6 && !load_picture()) return 0;
     memcpy(a.colors,palettes[a.palette],sizeof(a.colors));
@@ -142,15 +143,22 @@ static int moving_backdrop(void) {
     return scene.breathe || scene.shimmer || (scene.shape!=6 && scene.shape!=JUPITER && scene.motion);
 }
 static int animated(void) { return moving_backdrop() || scene.snow || scene.shape==JUPITER; }
-// Slow orbits need fewer redraws. Snow can reuse a pose between ticks.
+static int moving_stars(void) {
+    return scene.shape==JUPITER && scene.stars && (scene.sky_flags&(TWINKLE|DRIFT));
+}
+// Slow orbits need fewer redraws. Stars and snow can reuse a pose between ticks.
 static inline int orbit_fps(void) {
     int fps=1+scene.orbit_rate/20;
     return fps<30 ? fps : 30;
 }
 static inline int frame_rate(void) {
-    if(scene.shape==JUPITER && !moving_backdrop() && !scene.snow && orbit_fps()<scene.fps)
-        return orbit_fps();
-    return scene.fps;
+    if(scene.shape!=JUPITER || moving_backdrop() || scene.snow) return scene.fps;
+    int fps=orbit_fps();
+    if(moving_stars()){
+        int stars=(scene.sky_flags&DRIFT) ? 30 : 12;
+        if(fps<stars) fps=stars;
+    }
+    return fps<scene.fps ? fps : scene.fps;
 }
 
 static void glyph(uint32_t *dst,int w,int h,int x,int y,int size,unsigned ch,uint32_t color) {
@@ -161,6 +169,31 @@ static void glyph(uint32_t *dst,int w,int h,int x,int y,int size,unsigned ch,uin
             for(int b=0;b<size;b++) for(int a=0;a<size;a++)
                 dst[(y+j*size+b)*w+x+i*size+a]=color;
         }
+    }
+}
+
+// One patch per visible star or flake. Include the extra row and column
+// for subpixel motion. Restore in reverse order to handle overlap.
+struct patch { int pos,width,height; };
+struct patches {
+    int count,used;
+    struct patch rects[MAX_STARS+MAX_FLAKES];
+    uint32_t pixels[MAX_STARS*6*8+MAX_FLAKES*10*14];
+};
+static void save_patch(struct patches *p,const uint32_t *dst,int w,int pos,int width,int height) {
+    if(!p) return;
+    p->rects[p->count++]=(struct patch){pos,width,height};
+    for(int j=0;j<height;j++){
+        memcpy(p->pixels+p->used,dst+pos+j*w,width*sizeof(*dst));
+        p->used+=width;
+    }
+}
+static void restore_patches(struct patches *p,uint32_t *dst,int w) {
+    while(p->count){
+        struct patch r=p->rects[--p->count];
+        p->used-=r.width*r.height;
+        for(int j=0;j<r.height;j++)
+            memcpy(dst+r.pos+j*w,p->pixels+p->used+j*r.width,r.width*sizeof(*dst));
     }
 }
 
@@ -189,7 +222,8 @@ static void blur_figure(uint32_t *dst,int w,int h,int left,int top,int right,int
     }
 }
 
-static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc) {
+struct sky { struct jupiter planet; double center_y,spacing; };
+static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *sky) {
     const unsigned char (*pal)[3]=scene.colors;
     const unsigned bg=scene.background;
     const int base[3]={bg>>16,(bg>>8)&255,bg&255};
@@ -209,9 +243,11 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc) {
     const double motion=scene.motion ? time : 0;
     const int planet_view=scene.shape==JUPITER;
     const unsigned char *grid=NULL;
-    struct jupiter planet_frame={0};
-    if(planet_view) planet_frame=jupiter_at(utc,pitch,widths[level]);
-    else grid=scene.shape>=LUNA ? scenery(motion) : grids[scene.shape];
+    if(planet_view){
+        sky->planet=jupiter_at(utc,pitch,widths[level]);
+        sky->center_y=center_y;
+        sky->spacing=pitch*zoom;
+    } else grid=scene.shape>=LUNA ? scenery(motion) : grids[scene.shape];
     const struct pose pose=pose_at(time);
 
     // Scale changes the figure, detail changes the sampling grid. Ultra's
@@ -231,7 +267,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc) {
             // breathing. Keep the texture tied to the centered grid.
             unsigned k=((unsigned)j<<16)+(unsigned)i;
             if(planet_view){
-                if(!jupiter_cell(&planet_frame,(i+.5)*dx,v,k,cell)) continue;
+                if(!jupiter_cell(&sky->planet,(i+.5)*dx,v,k,cell)) continue;
             } else if(!sample_cell(&pose,grid,(i+.5)*dx,v,cell)) continue;
             if(cell[0]==' ' && (!scene.glow_level || (!cell[2] && !cell[3]))) continue;
             if(scene.radius){
@@ -285,26 +321,31 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc) {
     }
     if(scene.radius && right>left)
         blur_figure(dst,w,h,fmax(0,left-6),top-8,fmin(w,right+6),bottom+8);
-    if(planet_view && scene.stars) draw_stars(dst,w,h,&planet_frame,center_y,pitch*zoom);
 }
 
-// Only save pixels under moving glyphs. Rewind in reverse order when
-// flakes overlap. Each Wayland buffer keeps its own history until release.
-struct flake { int pos,size; uint32_t pixels[10*14]; };
-struct snow_cache { int valid,count; time_t utc; struct flake flakes[240]; };
+// Each output buffer keeps its own backdrop and the positions of any
+// overlays that must be erased before drawing the next frame.
+struct frame_cache { int valid; time_t utc; struct sky sky; struct patches patches; };
 
-static void draw_at(uint32_t *dst,int w,int h,double t,struct snow_cache *cache,time_t utc) {
-    const int still=!moving_backdrop();
-    if(still && cache && cache->valid && cache->utc==utc){
-        while(cache->count){
-            struct flake *f=&cache->flakes[--cache->count];
-            int width=5*f->size;
-            for(int j=0;j<7*f->size;j++)
-                memcpy(dst+f->pos+j*w,f->pixels+j*width,width*sizeof(*dst));
-        }
+static void draw_at(uint32_t *dst,int w,int h,double t,struct frame_cache *cache,time_t utc) {
+    int still=!moving_backdrop();
+    struct sky local={0};
+    struct sky *sky=cache ? &cache->sky : &local;
+    struct patches *patches=still && cache ? &cache->patches : NULL;
+    int reuse=patches && cache->valid && cache->utc==utc;
+    if(reuse){
+        restore_patches(patches,dst,w);
     } else {
-        backdrop(dst,w,h,t,utc);
-        if(cache){cache->count=0; cache->valid=still;cache->utc=utc;}
+        backdrop(dst,w,h,t,utc,sky);
+        if(cache){
+            cache->patches.count=cache->patches.used=0;
+            cache->valid=still;
+            cache->utc=utc;
+        }
+    }
+    if(scene.shape==JUPITER && scene.stars && (!reuse || moving_stars())){
+        double motion=scene.motion_offset+t*scene.motion_speed*.01;
+        draw_stars(dst,w,h,&sky->planet,sky->center_y,sky->spacing,motion,moving_stars() ? patches : NULL);
     }
     const unsigned bg=scene.background;
     const double time=scene.snow_offset+t*scene.speed*.01;
@@ -315,12 +356,7 @@ static void draw_at(uint32_t *dst,int w,int h,double t,struct snow_cache *cache,
         int a=56+z*168;
         int size=1+(z>.92 && h>=900);
         if(x<0 || y<0 || x+5*size>w || y+7*size>h) continue;
-        if(still && cache){
-            struct flake *f=&cache->flakes[cache->count++];
-            f->pos=y*w+x; f->size=size;
-            for(int j=0;j<7*size;j++)
-                memcpy(f->pixels+j*5*size,dst+f->pos+j*w,5*size*sizeof(*dst));
-        }
+        save_patch(patches,dst,w,y*w+x,5*size,7*size);
         glyph(dst,w,h,x,y,size,".*+:x'/;"[hash(i)%8],
               blend(bg,scene.snow_color,a));
     }
@@ -334,12 +370,12 @@ static inline double now(void) {
 // All outputs share an anchor, including previews launched after a speed edit.
 static time_t orbit_time(double mono) {
     double elapsed=fmax(0,mono-scene.orbit_at);
-    if(scene.snow && !moving_backdrop())
+    if((scene.snow || moving_stars()) && !moving_backdrop())
         elapsed=floor(elapsed*orbit_fps())/orbit_fps();
     return (time_t)(scene.orbit_utc+elapsed*scene.orbit_rate);
 }
 
-static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
+static void draw(uint32_t *dst,int w,int h,double t,struct frame_cache *cache) {
     time_t utc=0;
     if(scene.shape==JUPITER) utc=scene.orbit_rate ? orbit_time(now()) : time(NULL);
     draw_at(dst,w,h,t,cache,utc);

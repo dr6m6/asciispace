@@ -94,7 +94,8 @@ function preview.tick(s,delta)
     motion+=delta*s.motionSpeed/100000
     snow+=delta*s.speed/100000
     local fps=math.min(s.fps,10)
-    if s.shape==scenes.jupiter and not (s.breathe or s.shimmer or s.snow>0) then
+    local movingStars=s.stars~=false and (s.starTwinkle~=false or s.starDrift~=false)
+    if s.shape==scenes.jupiter and not (s.breathe or s.shimmer or s.snow>0 or movingStars) then
         fps=math.min(fps,1+math.floor((s.orbitSpeed or 1)/20))
     end
     if not busy and not preview.failed and elapsed-last>=1000/fps then

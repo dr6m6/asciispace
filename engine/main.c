@@ -17,7 +17,7 @@ struct buffer {
     uint32_t *pixels;
     int offset;
     int busy;
-    struct snow_cache *cache;
+    struct frame_cache *cache;
 };
 struct output {
     uint32_t id;
@@ -319,7 +319,7 @@ int main(int argc,char **argv) {
         }
         printf("1080p: %.2f ms/frame\n",(now()-start)*1000/frames);
         // An incremental frame must be identical to a full redraw.
-        struct snow_cache cache={0};
+        struct frame_cache cache={0};
         scene.shape=0;
         scene.motion=scene.breathe=scene.shimmer=0;
         scene.snow=240;

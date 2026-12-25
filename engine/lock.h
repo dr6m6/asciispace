@@ -45,7 +45,7 @@ static int stream_frames(const char *dir,int width,int height,int lift,int deskt
     struct pixels output={.peer=-1,.listener=-1};
     uint32_t *thumb=studio ? malloc(400*225*sizeof(*thumb)) : NULL;
     if(studio && !thumb) return 1;
-    struct snow_cache cache={0};
+    struct frame_cache cache={0};
     int crop=0;
     studio_file=studio;
     if(stream && !open_stream(&output,studio ? 400 : w,studio ? 225 : h)) return 1;

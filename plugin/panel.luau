@@ -245,6 +245,8 @@ local function editor()
         local value=tonumber(hex:sub(pos,pos+1),16)
         table.insert(rows,slider(name,value,0,255,1,"",function(v)
             local current=colors[key](s)
+            -- A slider may echo a programmatic reset. Keep inherited colors linked.
+            if v==tonumber(current:sub(pos,pos+1),16) then return end
             edit(key,current:sub(1,pos-1)..string.format("%02X",v)..current:sub(pos+2))
         end))
     end
@@ -376,11 +378,16 @@ local function settings()
             add(toggle(scenes.motions[s.shape],s.motion,function(v) edit("motion",v) end))
         end
         add(toggle("Breathe",s.breathe,function(v) edit("breathe",v) end))
-        add(toggle("Shimmer",s.shimmer,function(v) edit("shimmer",v) end))
+        add(toggle(if s.shape==scenes.jupiter then "Planet shimmer" else "Shimmer",
+            s.shimmer,function(v) edit("shimmer",v) end))
+        if s.shape==scenes.jupiter and s.stars~=false then
+            add(toggle("Star twinkle",s.starTwinkle~=false,function(v) edit("starTwinkle",v) end))
+            add(toggle("Star drift",s.starDrift~=false,function(v) edit("starDrift",v) end))
+        end
         add(adjust(if s.shape==scenes.jupiter then "FX speed" else "Speed","motionSpeed",1,200,1,"%"))
         add(ui.separator({color="on_surface/0.18"}))
         add(adjust("FPS limit","fps",5,120,1,""))
-        add(label(if s.shape==scenes.jupiter then "FX speed controls breathing and shimmer."
+        add(label(if s.shape==scenes.jupiter then "FX speed controls effects on the planet and stars."
             else "Frame limit applies to the whole wallpaper."))
     else
         add(ui.column({gap=3},{

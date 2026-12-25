@@ -98,7 +98,7 @@ static void check_jupiter(void) {
     scene.stars=0;
     draw_at(first,W,H,0,NULL,utc);
     assert(span(first)<W/3);
-    struct snow_cache cache={0};
+    struct frame_cache cache={0};
     scene.snow=44;
     assert(frame_rate()==120);
     for(int i=0;i<4;i++){
@@ -124,8 +124,61 @@ static void check_jupiter(void) {
     assert(!parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 0 1 601 FFFFFF FFFFFF"));
 }
 
+static void check_stars(void) {
+    const time_t utc=1700000000;
+    struct frame_cache cache={0};
+    assert(!parse("25 5 38 0 0 0 80 120 000000 4 FFFFFF 777777 FFFFFF 84 0 1 89 8 1 276 FFFFFF FFFFFF"));
+    assert(parse("25 5 38 0 0 0 80 120 000000 4 FFFFFF 777777 FFFFFF 84 0 1 89 7 1 276 FFFFFF FFFFFF"));
+    assert(moving_stars() && frame_rate()==30);
+    scene.stars=0;
+    assert(!moving_stars() && frame_rate()==1);
+    scene.stars=MAX_STARS;
+    scene.moons=0;
+    // Even the lower dots of bright drifting glyphs stay behind the globe.
+    scene.star_color[0]=scene.star_color[2]=0;
+    draw_at(first,W,H,3,NULL,utc);
+    for(int y=0;y<H;y++) for(int x=0;x<W;x++){
+        double u=x-W*.5,v=y-H*.5;
+        double a=cos(.37)*u-sin(.37)*v,b=sin(.37)*u+cos(.37)*v;
+        if(sq(a)+sq(b/.935)<sq(24*4*.38)){
+            unsigned pixel=first[y*W+x];
+            assert(pixel==(pixel&255)*0x10101);
+        }
+    }
+    scene.star_color[0]=scene.star_color[2]=255;
+    for(int flags=1;flags<=7;flags+=2){
+        scene.sky_flags=flags;
+        assert(frame_rate()==(flags&DRIFT ? 30 : flags&TWINKLE ? 12 : 1));
+        draw_at(first,W,H,0,NULL,utc);
+        draw_at(second,W,H,3,NULL,utc);
+        int shifted=0,changed=0;
+        for(int i=0;i<W*H;i++){
+            shifted+=!!first[i]!=!!second[i];
+            changed+=first[i]!=second[i];
+        }
+        assert((changed>0)==moving_stars());
+        assert((shifted>0)==!!(flags&DRIFT));
+        // At maximum density check that overlapping snow and stars leave no trails.
+        scene.snow=MAX_FLAKES;
+        cache.valid=0;
+        for(int step=0;step<6;step++){
+            double t=step*.18;
+            draw_at(first,W,H,t,&cache,utc+step/3);
+            draw_at(second,W,H,t,NULL,utc+step/3);
+            assert(!memcmp(first,second,sizeof first));
+        }
+        scene.snow=0;
+    }
+    scene.motion_speed=100;
+    draw_at(first,W,H,2,NULL,utc);
+    scene.motion_speed=200;
+    draw_at(second,W,H,1,NULL,utc);
+    assert(!memcmp(first,second,sizeof first));
+}
+
 int main(void){
     check_jupiter();
+    check_stars();
     const char *legacy="1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0";
     assert(parse(legacy) && !animated() && !scene.invert && scene.motion_speed==75);
     assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 0 1"));
@@ -147,7 +200,7 @@ int main(void){
     int count=0;
     for(int shape=0;shape<SHAPE_COUNT;shape++){
         if(shape==6 || !supported_shape(shape)) continue;
-        struct snow_cache cache={0};
+        struct frame_cache cache={0};
         count++;
         scene.shape=shape;
         scene.speed=75;

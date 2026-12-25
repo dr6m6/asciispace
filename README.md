@@ -137,11 +137,12 @@ switching scenes or importing a picture keeps your colors, glow, scale, detail, 
 choose **cosmos → jupiter** to keep your current palette and scale. the **jupiter** template starts with warm colors and a wide view. the planet and its four galilean moons start at the current time. at normal speed the changes are subtle over a few seconds. everything runs offline.
 
 - the wide view compresses distances outside the disc to keep the moons in view. a moon may pass behind jupiter.
-- **image → scale** resizes the planet and its moons. try 51% for a small jupiter. stars stay in place across the whole screen.
+- **image → scale** resizes the planet and its moons. try 51% for a small jupiter. stars cover the entire screen at every scale.
 - **scene → stars** turns the sky on or off. adjust the amount from 1 to 600. the planet can hide some stars. **moons and shadows** has a separate switch.
 - **moon color** and **star color** follow the text color by default. choose a custom tint for either, or use **follow text color** to link it again.
 - **motion → orbit speed** speeds up the planet and its moons together. try 60× for one minute per second or 3600× for one hour per second. moving between accelerated speeds keeps the current positions. return to 1× to sync with the system clock. templates save the rate and start from the current time.
-- **motion → fx speed** controls breathing and shimmer. for [low cpu use](docs/benchmarks.md#jupiter), leave these and snow off. the renderer then adapts to orbit speed, from one update per second at 1× to at most 30 fps.
+- **motion → star twinkle** varies the brightness of each star. **star drift** moves brighter stars faster to suggest depth. both start enabled and can be switched off independently. enable **scene → stars** to see these controls.
+- **motion → fx speed** controls breathing, planet shimmer and both star effects. changing orbit speed leaves the stars at their own pace. for [low cpu use](docs/benchmarks.md#star-effects), leave breathing, planet shimmer and snow off. at 1×, a still sky then needs one update per second, twinkle up to 12 and drift up to 30.
 
 moon positions and shadows are approximate. the discs and shadows are enlarged for legibility. the cloud patterns and background stars are decorative.
 

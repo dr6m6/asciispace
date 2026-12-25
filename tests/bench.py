@@ -56,6 +56,12 @@ if os.environ.get("JUPITER"):
             line+=f" 1 1 {stars} FFFFFF FFFFFF"
         scenes.append((name,0,shimmer,snow,cap,line))
 
+    if os.environ["JUPITER"]=="stars":
+        scenes=[]
+        for name,flags,amount in [("still",1,276),("twinkle",3,276),("drift",5,276),
+                                  ("both",7,276),("dense",7,600)]:
+            settings=f"25 5 38 0 0 0 80 120 000000 4 FFFFFF 777777 FFFFFF 84 0 1 89 {flags} 1 {amount} FFFFFF FFFFFF"
+            scenes.append((name,0,0,0,120,settings))
     if os.environ["JUPITER"]=="speed":
         settings=scenes[0][-1]
         scenes=[(f"orbit-{rate}x",0,0,0,120,settings,rate) for rate in (1,60,300,1200,3600)]

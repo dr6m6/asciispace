@@ -88,26 +88,60 @@ static int jupiter_cell(const struct jupiter *p,double u,double v,unsigned k,uns
     return 1;
 }
 
-
-// The sky stays in screen coordinates. Only test the sparse star positions
-// for occlusion, so small planets never require a full-screen orbit pass.
-static void draw_stars(uint32_t *dst,int w,int h,const struct jupiter *p,double cy,double spacing) {
+// The field stays in screen coordinates. Brighter stars drift faster.
+static void draw_stars(uint32_t *dst,int w,int h,const struct jupiter *p,double cy,double spacing,double t,struct patches *patches) {
     double radius=p->radius*spacing;
+    // Mask the full glyph, including the fractional edge of a drifting dot.
+    double margin=5/radius;
     const unsigned char *color=scene.custom_sky ? scene.star_color : scene.colors[0];
     for(int i=0;i<scene.stars;i++){
         unsigned seed=4*i+815;
-        int x=unit(seed)*w,y=unit(seed+1)*h;
+        double light=unit(seed+2);
+        double x=floor(unit(seed)*w),y=floor(unit(seed+1)*h);
+        if(scene.sky_flags&DRIFT){
+            double distance=t*(.7+7.5*sq(light));
+            x-=distance;
+            y+=distance*.19;
+            x-=floor(x/w)*w;
+            y-=floor(y/h)*h;
+        }
         double u=(x-w*.5)/radius,v=(y-cy)/radius;
         double a=cos(.37)*u-sin(.37)*v,b=sin(.37)*u+cos(.37)*v;
-        if(sq(a)+sq(b/.935)<=1) continue;
+        if(sq(a)+sq(b/.935)<=sq(1+margin/.935)) continue;
         int hidden=0;
         if(scene.moons) for(int m=0;m<4;m++){
             struct vec pos=p->view.moons[m].pos;
-            if(sq(a-pos.x)+sq(b-pos.y)<sq(fmax(.08,p->min_moon))) hidden=1;
+            if(sq(a-pos.x)+sq(b-pos.y)<sq(fmax(.08,p->min_moon)+margin)) hidden=1;
         }
         if(hidden) continue;
-        double light=unit(seed+2);
+        double pulse=1;
+        if(scene.sky_flags&TWINKLE){
+            double phase=unit(seed+3)*2*M_PI;
+            pulse=.82+.29*sin(t*(.7+light)+phase)+.12*sin(2.4*t+3*phase);
+        }
         unsigned mark=light>.97 ? '+' : light>.92 ? '*' : '.';
-        glyph(dst,w,h,x-2,y-3,1,mark,blend(scene.background,color,40+165*light*light));
+        double alpha=(40+165*light*light)*pulse;
+        int left=(int)x-2,top=(int)y-3;
+        if(!(scene.sky_flags&DRIFT)){
+            if(left<0 || top<0 || left+5>w || top+7>h) continue;
+            save_patch(patches,dst,w,top*w+left,5,7);
+            glyph(dst,w,h,left,top,1,mark,blend(scene.background,color,byte(alpha)));
+            continue;
+        }
+        // Bilinear coverage keeps slow motion smooth below one pixel per frame.
+        if(left<0 || top<0 || left+6>w || top+8>h) continue;
+        save_patch(patches,dst,w,top*w+left,6,8);
+        double fx=x-(int)x,fy=y-(int)y;
+        for(int row=0;row<8;row++){
+            unsigned a=row ? font[mark][row-1]<<1 : 0,b=row<7 ? font[mark][row]<<1 : 0;
+            if(!(a|b)) continue;
+            for(int col=0;col<6;col++){
+                int bit=32>>col;
+                double before=!!(a&bit)*(1-fx)+!!(a&(bit<<1))*fx;
+                double after=!!(b&bit)*(1-fx)+!!(b&(bit<<1))*fx;
+                double mask=before*fy+after*(1-fy);
+                if(mask) dst[(top+row)*w+left+col]=blend(scene.background,color,fmin(255,mask*alpha));
+            }
+        }
     }
 }
