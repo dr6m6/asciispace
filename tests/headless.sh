@@ -108,7 +108,7 @@ preview after
 grep -q '"enabled":false' "$session"
 # Live scenes open in motion, with no secondary effects. A single
 # toggle should leave a still frame and the desktop switch untouched.
-click 800 645
+click 655 645
 click 578 688
 grep -q '"shape":8' "$session"
 grep -q '"motion":true' "$session"
@@ -128,6 +128,12 @@ click 825 735
 grep -q '"shape":13' "$session"
 grep -q '"motion":true' "$session"
 grep -q '"enabled":false' "$session"
+click 760 645
+click 569 688
+grep -q '"shape":14' "$session"
+click 860 645
+click 825 735
+grep -q '"shape":25' "$session"
 click 715 810
 click 1010 318
 click 1385 250
@@ -310,7 +316,11 @@ if cmp -s "$HOME/locked.png" "$HOME/moving.png"; then exit 1; fi
 grim "$HOME/lockscreen.png"
 noctalia msg plugin dr6m6/asciispace:engine all off
 sleep .7
-corner restored
+for attempt in {1..15}; do
+    corner restored
+    if cmp -s "$HOME/inactive.png" "$HOME/restored.png"; then break; fi
+    sleep .2
+done
 cmp "$HOME/inactive.png" "$HOME/restored.png"
 noctalia msg status | grep -q '"locked": true'
 if grep -E "ui tree: image failed|ERR.*(plugin-panel|asciispace)" "$HOME/noctalia.log"; then exit 1; fi

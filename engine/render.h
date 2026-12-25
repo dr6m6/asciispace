@@ -3,7 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 #include "assets.h"
-enum { LUNA=7, SATURN, JELLY, BLOOM, HELIX, TIDE, SHAPE_COUNT };
+enum { LUNA=7, SATURN, JELLY, BLOOM, HELIX, TIDE,
+       ABYSS, TORUS, ECLIPSE, GALAXY, CRYSTAL, SAND, ROSE, AURORA, SAKURA, MANTA, EYE, PEAKS, SHAPE_COUNT };
 
 enum { SLIDE_FPS=60, BLUR_RADIUS=9 };
 static const double slide_duration=.70;

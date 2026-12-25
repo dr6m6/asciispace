@@ -119,5 +119,5 @@ int main(void){
     for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
     assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
     assert(!set_slide(.25,0,0) && !scene.radius);
-    puts("ok: twelve moving scenes, wing span, independent speed, idle frames");
+    puts("ok: 24 moving scenes, wing span, independent speed, idle frames");
 }

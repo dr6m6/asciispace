@@ -9,11 +9,15 @@ local preview=require("./preview.luau")
 local palettes=require("./palettes.luau")
 local tab="Image"
 local editing
-local livePage=scenes.live[s.shape]~=nil
+local collections={"Shapes","Live scenes","Cosmos","Nature"}
+local function collection(shape)
+    return if shape<=7 then 1 else 2+math.floor((shape-8)/6)
+end
+local group=collection(s.shape)
 local function sync()
     local previous=s.shape
     s=table.clone(state.get("scene") or s)
-    if previous~=s.shape then livePage=scenes.live[s.shape]~=nil end
+    if previous~=s.shape then group=collection(s.shape) end
     s.glowLevel=scenes.glowLevel(s)
     s.motionSpeed=s.motionSpeed or s.speed
     s.detail=s.detail or 3
@@ -59,7 +63,7 @@ local function import(path)
         editing=nil
         tab="Image"
         if opened then preview.start(render) end
-        livePage=false
+        group=1
         s.shape=7
         s.size=100
         s.detail=s.detail or 3
@@ -377,7 +381,11 @@ end
 
 local function source()
     local shapes={}
-    local first=if livePage then 8 else 1
+    local tabs={}
+    for i,name in ipairs(collections) do
+        table.insert(tabs,button(name,function() group=i;render() end,group==i))
+    end
+    local first=if group==1 then 1 else 8+6*(group-2)
     for i=first,first+5 do
         local name=scenes.names[i]
         if (i-first)%3==0 then table.insert(shapes,{}) end
@@ -413,10 +421,7 @@ local function source()
             ui.button({text="Use wallpaper",tooltip="Use current system wallpaper",glyph="photo",enabled=not pending,variant="outline",
                 flexGrow=1,onClick=function() import(wallpaper()) end}),
         }),
-        ui.row({gap=6,height=28},{
-            button("Shapes",function() livePage=false;render() end,not livePage),
-            button("Live scenes",function() livePage=true;render() end,livePage),
-        }),
+        ui.row({gap=5,height=28},tabs),
         ui.row({key="shapes1",gap=6,height=32},shapes[1]),
         ui.row({key="shapes2",gap=6,height=32},shapes[2]),
     }

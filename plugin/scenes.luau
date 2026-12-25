@@ -1,6 +1,7 @@
 local scenes = {}
 scenes.names = {"Rift", "Moth", "Star", "Quill", "Moon", "Thorn", "Image",
-    "Luna", "Saturn", "Jelly", "Bloom", "Helix", "Tide"}
+    "Luna", "Saturn", "Jelly", "Bloom", "Helix", "Tide",
+    "Abyss", "Torus", "Eclipse", "Galaxy", "Crystal", "Sand", "Rose", "Aurora", "Sakura", "Manta", "Eye", "Peaks"}
 -- Keep the image slot at 7 so saved templates retain their meaning.
 scenes.live = {
     [8]={motion="Rotate",ink="#F0FAFF",glow="#6D92C4",bg="#03060B",level=105},
@@ -9,6 +10,18 @@ scenes.live = {
     [11]={motion="Open petals",ink="#FFE0EE",glow="#D12067",bg="#0D0309",level=124},
     [12]={motion="Twist",ink="#D3FFED",glow="#0CBE83",bg="#020907",level=121},
     [13]={motion="Ripples",ink="#F9DFFF",glow="#9851F3",bg="#090412",level=136},
+    [14]={motion="Swirl",ink="#FFF2CE",glow="#F0691A",bg="#080403",level=143},
+    [15]={motion="Spin",ink="#D2F6FF",glow="#2B91EB",bg="#020611",level=124},
+    [16]={motion="Move shadow",ink="#FFEADB",glow="#F24118",bg="#0C0302",level=165},
+    [17]={motion="Revolve",ink="#F3E3FF",glow="#9154FB",bg="#070412",level=155},
+    [18]={motion="Rotate",ink="#DEF9FF",glow="#3199EB",bg="#030914",level=118},
+    [19]={motion="Turn over",ink="#FFF6DA",glow="#D78221",bg="#0B0804",level=123},
+    [20]={motion="Open petals",ink="#FFE1E4",glow="#E12241",bg="#0C0206",level=139},
+    [21]={motion="Drift",ink="#D9FFFA",glow="#08D9A6",bg="#020908",level=139},
+    [22]={motion="Fall",ink="#FFE3F0",glow="#DF579D",bg="#0C050A",level=132},
+    [23]={motion="Glide",ink="#DEF6FF",glow="#1585DF",bg="#020917",level=142},
+    [24]={motion="Blink",ink="#E6FFDF",glow="#589E67",bg="#030A09",level=128},
+    [25]={motion="Move fog",ink="#ECF6FF",glow="#608ABA",bg="#030610",level=115},
 }
 scenes.details = {"Coarse","Classic","Fine","Ultra"}
 -- The original palette indices remain readable in saved scenes.

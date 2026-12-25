@@ -130,16 +130,26 @@ static void halo_pass(unsigned char *cells,int source,int dest,int rx,int ry) {
     }
 }
 
+#include "collection.h"
+
 static const unsigned char *scenery(double t) {
     static unsigned char cells[ROWS*COLS*4];
     static double (*const sample[])(double,double,double)={
-        [LUNA]=luna,[SATURN]=saturn,[JELLY]=jelly,[BLOOM]=bloom,[HELIX]=helix,[TIDE]=tide
+        [LUNA]=luna,[SATURN]=saturn,[JELLY]=jelly,[BLOOM]=bloom,[HELIX]=helix,[TIDE]=tide,
+        [ABYSS]=abyss,[ECLIPSE]=eclipse,[GALAXY]=galaxy,[CRYSTAL]=crystal,[SAND]=sand,
+        [ROSE]=rose,[AURORA]=aurora,[MANTA]=manta,[EYE]=eye,[PEAKS]=peaks
     };
+    if(scene.shape==TORUS || scene.shape==SAKURA){
+        memset(strokes,0,sizeof strokes);
+        if(scene.shape==TORUS) torus(t);
+        else sakura(t);
+    }
     static const char ramp[]=".,':-+;!x*/oVXYZAHNMW8%#@&$";
     for(int j=0;j<ROWS;j++) for(int i=0;i<COLS;i++){
         int k=j*COLS+i;
         double x=i+.5-COLS*.5,y=(j+.5-ROWS*.5)*1.5;
-        double v=fabs(x)>111 || fabs(y)>84 ? 0 : sample[scene.shape](x,y,t);
+        double v=sample[scene.shape] ?
+            (fabs(x)>111 || fabs(y)>84 ? 0 : sample[scene.shape](x,y,t)) : strokes[k];
         double value=fade(v*(.86+.28*unit(k)));
         cells[4*k]=value<.045 ? ' ' : ramp[(int)(value*(sizeof ramp-2))];
         cells[4*k+1]=value*255;
