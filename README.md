@@ -65,6 +65,8 @@ for quick access, open **settings → bar → widget list → add widget**, leav
 
 the optional [lock screen widget](https://docs.noctalia.dev/noctalia/v5.2.0/lockscreen/widgets/) follows the studio switch. it shows the active scene, including imported pictures, to anyone who can see your locked screen. animation runs at up to 24 fps. switching off the wallpaper reveals noctalia's usual lock background.
 
+**upgrading from 0.3.x?** follow [updating](#updating) first. noctalia 5.2.1 can show version 0.4.0 in `plugins list` while the running shell still has the old widget list. if you see the previous wallpaper after `config-reload`, disable and re-enable the plugin, then turn the scene back on.
+
 in your existing `[lockscreen_widgets]` section, put `"asciispace"` **first** in `widget_order`. keep the other ids, including your login box and clock. the editor saves overrides in `~/.local/state/noctalia/settings.toml`, which takes precedence over `~/.config/noctalia/*.toml`.
 
 add this placement for a 1920 × 1080 display. replace both connector names and adjust the dimensions and center to match your logical output size. for additional displays, use separate widget ids.
@@ -137,7 +139,7 @@ noctalia msg plugins disable dr6m6/asciispace
 noctalia msg plugins enable dr6m6/asciispace
 ```
 
-re-enabling the plugin also refreshes the panel dimensions. this fixes clipped controls after an update if noctalia has retained the old window size. turn the wallpaper back on from the studio or run `noctalia msg plugin dr6m6/asciispace:engine all on`.
+wait for `noctalia msg plugins list` to show asciispace as enabled. re-enabling registers new widgets and refreshes the panel dimensions. turn the wallpaper back on from the studio or run `noctalia msg plugin dr6m6/asciispace:engine all on`.
 
 turning the switch off restores the system wallpaper. changing the wallpaper path in noctalia also stops the renderer, usually within 1.2 seconds. choosing the same path again leaves it running.
 
