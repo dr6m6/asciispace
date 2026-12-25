@@ -10,11 +10,11 @@ scenes = [("static",0,0,0,120),("snow",0,0,44,60),("motion",1,1,0,60)]
 scenes.extend(("frost",1,1,44,fps) for fps in [15,30,60,90,120])
 scenes.append(("blizzard",1,1,160,120))
 
-def measure(home, name,breathe,shimmer,snow,fps,settings=None,rate=1):
+def measure(home, name,motion,shimmer,snow,fps,settings=None,rate=1):
     scene=home/"scene"
     if rate>1:
         settings+=f" {rate} {time.monotonic():.9f} {int(time.time())}"
-    scene.write_text(settings or f"0 5 94 {breathe} {shimmer} {snow} 80 {fps} 020308")
+    scene.write_text(settings or f"0 5 94 0 {shimmer} {snow} 80 {fps} 020308 3 F4F7FF 7181A0 F4F7FF 100 0 {motion} 80")
     with subprocess.Popen([renderer, home],stdout=subprocess.PIPE,text=True) as proc:
         try:
             assert proc.stdout.readline().strip()=="ready"

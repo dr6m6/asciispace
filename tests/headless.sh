@@ -189,7 +189,7 @@ click 715 730
 grep -q '"shape":26' "$session"
 grep -q '"motion":false' "$session"
 grep -q '"detail":4' "$session"
-if grep -q '"wide"' "$session"; then exit 1; fi
+if grep -Eq '"(wide|breathe)"' "$session"; then exit 1; fi
 grim "$HOME/jupiter.png"
 click 1190 534
 grep -q '"starCount":' "$session"
@@ -224,10 +224,10 @@ PYTEST
 # Rate edits share one continuous timeline with the preview, independent of FX.
 click 1110 318
 grim "$HOME/star-motion.png"
-click 1385 568
+click 1385 522
 grep -q '"starTwinkle":false' "$session"
 grep -q '^25 .* 5 1 [0-9]* [0-9A-F]\{6\} [0-9A-F]\{6\}$' "$dir/scene"
-click 1385 614
+click 1385 568
 grep -q '"starDrift":false' "$session"
 grep -q '^25 .* 1 1 [0-9]* [0-9A-F]\{6\} [0-9A-F]\{6\}$' "$dir/scene"
 drag 369 1370
@@ -321,7 +321,7 @@ grep -q '"glowLevel":200,' "$session"
 click 1110 318
 grim "$HOME/motion.png"
 # Image motion has no shape-specific toggle.
-drag 535 1370
+drag 489 1370
 grep -q '"fps":120' "$session"
 # Picking a scene changes only its ID. Reimport also advances imageVersion.
 cp "$session" "$HOME/custom.json"
@@ -390,7 +390,7 @@ grep -q '"hidden":{}' "$dir/templates.json"
 click 1325 367
 # Retired framing is discarded on load.
 grep -q '"fps":29' "$session"
-if grep -q '"wide"' "$session"; then exit 1; fi
+if grep -Eq '"(wide|breathe)"' "$session"; then exit 1; fi
 click 710 809
 grep -q '"shape":1' "$session"
 click 1350 318
@@ -412,10 +412,10 @@ click 1040 660
 grep -q '"Mono"' "$dir/palettes.json"
 click 1110 318
 click 1385 369
-drag 513 1020
+drag 467 1020
 grep -q '"motionSpeed":1[,}]' "$session"
 grep -q ' 0 1 1$' "$dir/scene"
-drag 513 1370
+drag 467 1370
 grep -q '"motion":true' "$session"
 grep -q '"motionSpeed":200' "$session"
 grim "$HOME/moth.png"

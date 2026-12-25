@@ -179,8 +179,13 @@ static void check_stars(void) {
 int main(void){
     check_jupiter();
     check_stars();
+    // Retired zoom flag is accepted but cannot animate a saved still scene.
+    assert(parse("1 1 100 1 0 0 75 15 000000 3 ffffff 777777 ffffff 0") && !animated());
+    draw(first,W,H,1.9,NULL);
     const char *legacy="1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0";
     assert(parse(legacy) && !animated() && !scene.invert && scene.motion_speed==75);
+    draw(second,W,H,0,NULL);
+    assert(!memcmp(first,second,sizeof first));
     assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 0 1"));
     assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 1 2 100"));
     assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 1 1 0"));

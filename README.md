@@ -14,7 +14,7 @@ live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) o
 | **star** | **thorn** | **orbit** |
 | ![an amber star spinning around its center](docs/demos/star.gif) | ![green thorns unfolding one after another](docs/demos/thorn.gif) | ![a violet ring gently expanding and contracting](docs/demos/orbit.gif) |
 
-the moth and the first five shapes in this gallery come with the plugin. to try **orbit**, import the png from the [bundled generator](docs/generators.md#halftone-patterns), set scale to 60% and turn on **breathe**.
+the moth and the first five shapes in this gallery come with the plugin. to try **orbit**, import the png from the [bundled generator](docs/generators.md#halftone-patterns), set scale to 60%.
 
 ## installation
 
@@ -142,19 +142,19 @@ choose **cosmos → jupiter** to keep your current palette and scale. the **jupi
 - **moon color** and **star color** follow the text color by default. choose a custom tint for either, or use **follow text color** to link it again.
 - **motion → orbit speed** speeds up the planet and its moons together. try 60× for one minute per second or 3600× for one hour per second. moving between accelerated speeds keeps the current positions. return to 1× to sync with the system clock. templates save the rate and start from the current time.
 - **motion → star twinkle** varies the brightness of each star. **star drift** moves brighter stars faster to suggest depth. both start enabled and can be switched off independently. enable **scene → stars** to see these controls.
-- **motion → fx speed** controls breathing, planet shimmer and both star effects. changing orbit speed leaves the stars at their own pace. for [low cpu use](docs/benchmarks.md#star-effects), leave breathing, planet shimmer and snow off. at 1×, a still sky then needs one update per second, twinkle up to 12 and drift up to 30.
+- **motion → fx speed** controls planet shimmer and both star effects. changing orbit speed leaves the stars at their own pace. for [low cpu use](docs/benchmarks.md#star-effects), leave planet shimmer and snow off. at 1×, a still sky then needs one update per second, twinkle up to 12 and drift up to 30.
 
 moon positions and shadows are approximate. the discs and shadows are enlarged for legibility. the cloud patterns and background stars are decorative.
 
 ### slow down the wings
 
-to match the moth above, pick **dusk** from quick templates. set scale to 94% and glow to 135%. switch off snow, breathe and shimmer. under **motion**, turn on **flap wings** and set speed to 70% with a 24 fps limit. drag it down to 1% to see the wings almost stop.
+to match the moth above, pick **dusk** from quick templates. set scale to 94% and glow to 135%. switch off snow and shimmer. under **motion**, turn on **flap wings** and set speed to 70% with a 24 fps limit. drag it down to 1% to see the wings almost stop.
 
 ![the speed slider moves from 70% to 1% and back as the moth flaps its wings](docs/demos/motion.gif)
 
-motion speed goes from **1% to 200%** in steps of one percentage point. it also controls breathing and shimmer. the **fps limit** sets how often the renderer draws the scene, from 5 to 120 frames per second.
+motion speed goes from **1% to 200%** in steps of one percentage point. it also controls shimmer. the **fps limit** sets how often the renderer draws the scene, from 5 to 120 frames per second.
 
-**snow** has its own color, flake count and fall speed (1–200%). turn off snow, shape motion, breathing and shimmer for a still frame. jupiter keeps moving at the selected orbit speed.
+**snow** has its own color, flake count and fall speed (1–200%). turn off snow, shape motion and shimmer for a still frame. jupiter keeps moving at the selected orbit speed.
 
 ### switch palettes
 
@@ -170,7 +170,7 @@ want to keep the whole scene? save a **template**. it includes the brightness ma
 
 choose **use wallpaper** to import noctalia's current static wallpaper, or **choose image** to browse png, jpeg and webp files. paste a file or directory path and press enter. the browser accepts relative paths, absolute paths, `~/` and local `file://` urls. it offers back and forward navigation, mounted drives, gtk bookmarks, hidden files and a list view that skips thumbnails.
 
-at 100%, pictures fit the screen. scale ranges from 25% to 200% across pictures and shapes. zooming in crops around the center. turn off breathe to hold the scale steady.
+at 100%, pictures fit the screen. scale ranges from 25% to 200% across pictures and shapes. zooming in crops around the center.
 
 ### character density
 

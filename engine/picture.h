@@ -62,29 +62,25 @@ static uint32_t blend(unsigned from, const unsigned char to[3],int a) {
     return rgb(r+((to[0]-r)*a)/255,g+((to[1]-g)*a)/255,b+((to[2]-b)*a)/255);
 }
 
-static void draw_picture(uint32_t *dst,int w,int h,double t,double phase) {
+static void draw_picture(uint32_t *dst,int w,int h,double t) {
     const int level=scene.detail-1, cw=widths[level], ch=heights[level];
     double scale=fmin((double)w/picture.w,(double)h/picture.h)*scene.size*.01;
     int cols=fmax(1,round(picture.w*scale/cw)),rows=fmax(1,round(picture.h*scale/ch));
-    double zoom=1+.021*phase;
-    // Keep the grid attached to the picture during breathing. Clip the
-    // overscan before sampling, so larger zooms don't cost more per frame.
-    int first=fmax(0,floor((cols-w/(zoom*cw))*.5));
-    int top=fmax(0,floor((rows-h/(zoom*ch))*.5));
+    // Clip the overscan before sampling so larger zooms cost no extra work.
+    int first=fmax(0,floor((cols-(double)w/cw)*.5));
+    int top=fmax(0,floor((rows-(double)h/ch)*.5));
+    int ox=floor((w-cols*cw+1)*.5),oy=floor((h-rows*ch+1)*.5);
     // Precompute horizontal sampling and letter masks once per column.
-    // A breathing cell grows by at most one pixel beyond 12 x 18.
-    struct span {int x,n,left,right,sx[13]; unsigned char bit[13];};
+    struct span {int x,left,right,sx[12]; unsigned char bit[12];};
     struct span spans[cols-2*first];
     for(int i=first;i<cols-first;i++){
         struct span *s=&spans[i-first];
-        s->x=round((w+(2*i-cols)*cw*zoom)*.5);
-        s->n=round((w+(2*i+2-cols)*cw*zoom)*.5)-s->x;
+        s->x=ox+i*cw;
         s->left=(4*i+1)*picture.w/(4*cols);
         s->right=(4*i+3)*picture.w/(4*cols);
-        for(int k=0;k<s->n;k++){
-            s->sx[k]=(i*picture.w+(2*k+1)*picture.w/(2*s->n))/cols;
-            int col=k*cw/s->n;
-            s->bit[k]=level<2 ? 16>>(col>>(level==0)) : 4>>col;
+        for(int k=0;k<cw;k++){
+            s->sx[k]=(i*picture.w+(2*k+1)*picture.w/(2*cw))/cols;
+            s->bit[k]=level<2 ? 16>>(k>>(level==0)) : 4>>k;
         }
     }
     uint32_t ink[256],glow[256];
@@ -95,24 +91,23 @@ static void draw_picture(uint32_t *dst,int w,int h,double t,double phase) {
         pulse[i]=scene.shimmer?round(16*sin(t*(1.1+unit(i))+i*2.4)):0;
     }
     for(int j=top;j<rows-top;j++){
-        int y=round((h+(2*j-rows)*ch*zoom)*.5);
-        int y1=round((h+(2*j+2-rows)*ch*zoom)*.5);
+        int y=oy+j*ch;
+        int y1=y+ch;
         if(y1<=0 || y>=h) continue;
-        int sy[19];
-        for(int b=0;b<y1-y;b++)
-            sy[b]=(j*picture.h+(2*b+1)*picture.h/(2*(y1-y)))/rows*picture.w;
-        int line[19];
-        for(int b=0;b<y1-y;b++){
-            int row=b*ch/(y1-y);
-            line[b]=level<2?(row>>(level==0))-1:row;
+        int sy[18];
+        for(int b=0;b<ch;b++)
+            sy[b]=(j*picture.h+(2*b+1)*picture.h/(2*ch))/rows*picture.w;
+        int line[18];
+        for(int b=0;b<ch;b++){
+            line[b]=level<2?(b>>(level==0))-1:b;
         }
         for(int i=first;i<cols-first;i++){
             const struct span *s=&spans[i-first];
-            int x=s->x,x1=x+s->n;
+            int x=s->x,x1=x+cw;
             if(x1<=0 || x>=w) continue;
             int a=s->left,b=s->right;
             const unsigned char *src=picture.gray;
-            int u=sy[(y1-y)/4],v=sy[(y1-y)*3/4];
+            int u=sy[ch/4],v=sy[ch*3/4];
             int lum=(src[u+a]+src[v+a]+src[u+b]+src[v+b]+2)/4;
             if(scene.invert) lum=255-lum;
             if(lum<8) continue;
@@ -123,7 +118,7 @@ static void draw_picture(uint32_t *dst,int w,int h,double t,double phase) {
             if(flicker>14 && index>=9) index=9+seed%3;
             static const char ramp[]=" .:-+xoXH8#@";
             const unsigned char *bits=level==3?tiny[index]:level==2?small[index]:font[(int)ramp[index]];
-            for(int dy=0;dy<y1-y;dy++){
+            for(int dy=0;dy<ch;dy++){
                 if((unsigned)(y+dy)>=(unsigned)h) continue;
                 int r=line[dy];
                 unsigned mask=level<2 ? ((unsigned)r<7?bits[r]:0) : (r<5?bits[r]:0);

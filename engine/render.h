@@ -17,7 +17,7 @@ enum { SLIDE_FPS=60, BLUR_RADIUS=9 };
 static const double slide_duration=.70;
 
 struct scene {
-    int shape, palette, size, breathe, shimmer, snow, speed, fps;
+    int shape, palette, size, shimmer, snow, speed, fps;
     int lift;
     int blur[2*BLUR_RADIUS+1],radius;
     unsigned background;
@@ -34,9 +34,10 @@ static int load_picture(void);
 
 static int parse_at(const char *s,double t) {
     struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220};
+    int retired_zoom;
     unsigned ink,glow,moon,star,snow=0xf4f7ff;
     int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x %d %lf %lf",&a.shape,&a.palette,&a.size,
-               &a.breathe,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
+               &retired_zoom,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
                &a.invert,&a.motion,&a.motion_speed,&a.sky_flags,&a.moons,&a.stars,&moon,&star,
                &a.orbit_rate,&a.orbit_at,&a.orbit_utc);
     if(n==25 && a.orbit_rate>1 && a.orbit_rate<=3600 &&
@@ -55,7 +56,7 @@ static int parse_at(const char *s,double t) {
         (unsigned)a.invert>1 || (unsigned)a.motion>1 || a.motion_speed<1 || a.motion_speed>200 ||
         !supported_shape(a.shape) ||
         (unsigned)a.palette>=sizeof(palettes)/sizeof(*palettes) ||
-        a.size<25 || a.size>200 || (unsigned)a.breathe>1 || (unsigned)a.shimmer>1 ||
+        a.size<25 || a.size>200 || (unsigned)retired_zoom>1 || (unsigned)a.shimmer>1 ||
         (unsigned)a.snow>MAX_FLAKES || a.speed<1 || a.speed>200 || a.fps<4 || a.fps>120)
         return 0;
     if(a.shape==6 && !load_picture()) return 0;
@@ -140,7 +141,7 @@ static uint32_t rgb(int r,int g,int b) {
 #include "scenery.h"
 
 static int moving_backdrop(void) {
-    return scene.breathe || scene.shimmer || (scene.shape!=6 && scene.shape!=JUPITER && scene.motion);
+    return scene.shimmer || (scene.shape!=6 && scene.shape!=JUPITER && scene.motion);
 }
 static int animated(void) { return moving_backdrop() || scene.snow || scene.shape==JUPITER; }
 static int moving_stars(void) {
@@ -230,23 +231,21 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *s
     const double time=scene.motion_offset+t*scene.motion_speed*.01;
     const double strength=scene.glow_level*.01;
     const int light=(base[0]*3+base[1]*6+base[2])>1440;
-    const double phase=scene.breathe ? sin(time*.83) : 0;
     for(int i=0;i<w*h;i++) dst[i]=bg;
-    if(scene.shape==6){draw_picture(dst,w,h,time,phase);return;}
+    if(scene.shape==6){draw_picture(dst,w,h,time);return;}
     const double center_y=h*.5-scene.lift;
     const double pitch=fmin(w/210.,h/120./1.5)*scene.size*.01;
     const int level=scene.detail-1;
     // The small fonts fill more of each cell, especially at 3x4.
     const double ink=level==3 ? .64 : level==2 ? .89 : 1.;
-    const double zoom=1+.021*phase;
-    const double cw=widths[level]*zoom,ch=heights[level]*zoom;
+    const double cw=widths[level],ch=heights[level];
     const double motion=scene.motion ? time : 0;
     const int planet_view=scene.shape==JUPITER;
     const unsigned char *grid=NULL;
     if(planet_view){
         sky->planet=jupiter_at(utc,pitch,widths[level]);
         sky->center_y=center_y;
-        sky->spacing=pitch*zoom;
+        sky->spacing=pitch;
     } else grid=scene.shape>=LUNA ? scenery(motion) : grids[scene.shape];
     const struct pose pose=pose_at(time);
 
@@ -263,8 +262,6 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *s
         for(int i=-nx;i<nx;i++){
             unsigned char cell[4];
             int x0=(int)(w*.5+i*cw),x1=(int)(w*.5+(i+1)*cw);
-            // Clipping can change the number of visible columns while
-            // breathing. Keep the texture tied to the centered grid.
             unsigned k=((unsigned)j<<16)+(unsigned)i;
             if(planet_view){
                 if(!jupiter_cell(&sky->planet,(i+.5)*dx,v,k,cell)) continue;
@@ -277,8 +274,8 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *s
                 if(y1>bottom) bottom=y1;
             }
             double pulse=scene.shimmer?sin(time*(1.1+unit(k)*1.2)+unit(k+17)*6.28):0;
-            double shine=cell[1]/255.*(1.11+.22*pulse+.06*phase);
-            double halo=(cell[2]*.21+cell[3]*.71)/255.*(.9+.12*unit(k+50)+.13*phase);
+            double shine=cell[1]/255.*(1.11+.22*pulse);
+            double halo=(cell[2]*.21+cell[3]*.71)/255.*(.9+.12*unit(k+50));
             unsigned fg[3], glow[3];
             if(planet_view){
                 const unsigned char *accent=scene.custom_sky ? scene.moon_color : pal[0];

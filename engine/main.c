@@ -321,7 +321,7 @@ int main(int argc,char **argv) {
         // An incremental frame must be identical to a full redraw.
         struct frame_cache cache={0};
         scene.shape=0;
-        scene.motion=scene.breathe=scene.shimmer=0;
+        scene.motion=scene.shimmer=0;
         scene.snow=240;
         uint32_t *full=calloc(1920*1080,4);
         if(!full) return 1;

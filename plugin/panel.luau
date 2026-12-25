@@ -377,7 +377,6 @@ local function settings()
         elseif not picture then
             add(toggle(scenes.motions[s.shape],s.motion,function(v) edit("motion",v) end))
         end
-        add(toggle("Breathe",s.breathe,function(v) edit("breathe",v) end))
         add(toggle(if s.shape==scenes.jupiter then "Planet shimmer" else "Shimmer",
             s.shimmer,function(v) edit("shimmer",v) end))
         if s.shape==scenes.jupiter and s.stars~=false then

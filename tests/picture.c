@@ -50,10 +50,8 @@ int main(void){
         assert(!pixels[H/2*W+W/4-1] && pixels[H/2*W+W/4]);
         for(int size=25;size<=200;size+=25){
             scene.size=size;
-            scene.breathe=1;
             draw(pixels,641,359,1.9,NULL);
             draw(pixels,359,641,5.7,NULL);
-            scene.breathe=0;
         }
     }
     // Zero strength removes all glow. Only red text and green snow remain.
