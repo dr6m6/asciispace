@@ -34,7 +34,7 @@ static int lock_frame(int *slot,uint32_t *pixels,int w,int h,int wait_ms) {
 
 // The lock widget and native desktop layer share the same motion clock.
 // Desktop mode 2 also mirrors the primary output for the lock transition.
-static int stream_frames(const char *dir,int width,int height,int lift,int desktop,int stream) {
+static int stream_frames(const char *dir,int width,int height,int lift,int desktop,int stream,const char *studio) {
     if(lift<0 || lift>35 || width<1 || height<1 || width>32768 || height>32768) return 1;
     int watch=watch_scene(dir);
     if(watch<0) return 1;
@@ -43,7 +43,10 @@ static int stream_frames(const char *dir,int width,int height,int lift,int deskt
     uint32_t *pixels=malloc(w*h*sizeof(*pixels));
     if(!pixels) return 1;
     struct pixels output={.peer=-1,.listener=-1};
-    if(stream && !open_stream(&output,w,h)) return 1;
+    uint32_t *thumb=studio ? malloc(400*225*sizeof(*thumb)) : NULL;
+    if(studio && !thumb) return 1;
+    int crop=0;
+    if(stream && !open_stream(&output,studio ? 400 : w,studio ? 225 : h)) return 1;
     int mirror=desktop==2 ? backdrop_fd(w,h) : -1;
     int slots[2]={-1,-1},index=0,changed=1,active=0;
     struct pollfd pf[]={{watch,POLLIN,0},{STDOUT_FILENO,0,0},{-1,POLLIN,0}};
@@ -53,10 +56,10 @@ static int stream_frames(const char *dir,int width,int height,int lift,int deskt
         double time=now();
         if(changed){
             if(!active) {entered=time;first=1;}
-            active=read_scene(&start);
+            active=studio ? read_studio(studio,time-start,&crop) : read_scene(&start);
             // Leave room for the clock without clipping larger shapes.
             target=scene.shape==6 ? 0 : (int)(h*.01*fmin(lift,fmax(0,49-.52*scene.size)));
-            if(!active && desktop) return 0;
+            if(!active && (desktop || studio)) return 0;
             if(!active) puts("off");
             else if(first && stream) printf("socket %s\n",address.sun_path);
             next=time;
@@ -80,9 +83,10 @@ static int stream_frames(const char *dir,int width,int height,int lift,int deskt
             }
             int wait_ms=rising ? (first ? 250 : 50) : 0;
             if(stream){
-                if(!send_frame(&output,pixels)) continue;
+                if(studio) studio_frame(pixels,w,h,crop,thumb);
+                if(!send_frame(&output,studio ? thumb : pixels)) continue;
                 if(first && desktop) puts("ready");
-                if(!desktop && (first || last_lift!=scene.lift)){
+                if(!desktop && !studio && (first || last_lift!=scene.lift)){
                     last_lift=scene.lift;
                     printf("lift %.9f\n",(double)last_lift/h);
                 }
@@ -93,7 +97,7 @@ static int stream_frames(const char *dir,int width,int height,int lift,int deskt
             }
             index^=1;
             // Uploading each frame also costs shell UI time.
-            double period=1./(rising ? SLIDE_FPS : fmin(scene.fps,30));
+            double period=1./(rising ? SLIDE_FPS : fmin(scene.fps,studio ? 10 : 30));
             next=(rising || animated()) ? fmax(next+period,time) : INFINITY;
         }
         if(active && (!stream || output.requested) && isfinite(next)) delay=fmax(0,ceil((next-now())*1000));
@@ -102,6 +106,6 @@ static int stream_frames(const char *dir,int width,int height,int lift,int deskt
         if(result<0 && errno==EINTR) continue;
         if(result<0 || pf[1].revents) return 1;
         if(pf[2].revents) receive_stream(&output,&next);
-        if(pf[0].revents&POLLIN) changed=scene_changed(watch,0,desktop,&returned);
+        if(pf[0].revents&POLLIN) changed=scene_changed(watch,studio ? studio : "scene",0,desktop,&returned);
     }
 }

@@ -9,6 +9,39 @@ local motion,snow=0,0
 local dir=noctalia.pluginDataDir()
 local binary=noctalia.pluginDir().."/asciispace"
 
+-- Only edits cross the filesystem. Keep one stream and one UI node alive
+-- while the studio is open, including changes to the crop and scene.
+local studio,socket
+local function quote(s)
+    return "'" .. string.gsub(s,"'","'\\''") .. "'"
+end
+local function stream(s)
+    local file=studio or string.format("preview-%.0f",os.clock()*1e6)
+    local target=dir.."/"..file
+    local config=(if preview.crop then "1 " else "0 ")..scenes.encode(s)
+    if not noctalia.writeFile(target..".tmp",config) or not noctalia.renameFile(target..".tmp",target) then
+        preview.failed=true
+        return
+    end
+    if studio then return end
+    studio=file
+    local cmd=table.concat({quote(binary),"--studio",quote(dir),tostring(width),tostring(height),file,"; echo exited"}," ")
+    if not noctalia.runStream(cmd,function(line)
+        if studio~=file then return end
+        socket=line:match("^socket (/.*)$")
+        if not socket then
+            noctalia.removeFile(target)
+            studio=nil
+            preview.failed=true
+        end
+        if refresh then refresh() end
+    end) then
+        noctalia.removeFile(target)
+        studio=nil
+        preview.failed=true
+    end
+end
+
 -- Only one render in flight. Drop intermediate slider positions, never the last.
 local function request()
     if busy or not refresh or not frame then return end
@@ -49,12 +82,14 @@ function preview.start(render)
 end
 function preview.change(s)
     if not refresh then return end
-    frame=scenes.encode(s)
     preview.failed=false
+    if ui.pixelStream then stream(s);return end
+    frame=scenes.encode(s)
     panel.setNeedsFrameTick(s.breathe or s.shimmer or s.snow>0 or (s.shape~=7 and s.motion==true))
     request()
 end
 function preview.tick(s,delta)
+    if ui.pixelStream then return end
     elapsed+=delta
     motion+=delta*s.motionSpeed/100000
     snow+=delta*s.speed/100000
@@ -64,6 +99,7 @@ function preview.tick(s,delta)
     end
 end
 function preview.stop()
+    if studio then noctalia.removeFile(dir.."/"..studio);studio=nil;socket=nil end
     refresh=nil
     frame=nil
     panel.setNeedsFrameTick(false)
@@ -71,6 +107,9 @@ function preview.stop()
     if previous then noctalia.removeFile(previous);previous=nil end
 end
 function preview.view()
+    if socket and not preview.failed then
+        return ui.pixelStream({key="studio",path=socket,width=400,height=225,radius=6})
+    end
     if path and not preview.failed then
         return ui.image({path=path,width=400,height=225,fit="contain",radius=6})
     end

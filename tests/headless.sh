@@ -138,6 +138,7 @@ grim "$HOME/panel.png"
 preview(){
     grim -g '516,350 396x220' "$HOME/$1.png"
 }
+if [[ ${CHECK_PREVIEW:-1} == 1 ]]; then python3 tests/preview.py; fi
 preview before
 sleep .55
 preview after
