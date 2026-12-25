@@ -24,7 +24,7 @@ static double vortex(double x,double y,double time,double arms,double twist,doub
         s*(.08+(.14+1.5*arm*density)*(.24+pow(n*1.35,2.2)))*(.32+.96*grain+1.6*(grain>.93));
 }
 static double projection(double x,double y,double t,double *tint){
-    double g=.5,r=hypot(x,y);
+    double g=.5,r=sqrt(x*x+y*y);
     double u=.94*x-.341*y,v=.341*x+.94*y;
     double k=0;
     *tint=0;
@@ -64,22 +64,26 @@ static double projection(double x,double y,double t,double *tint){
     case COMET:{ // Dust fan and a narrow, rippling ion tail.
         double X=x+56*cos(.69)+9*cos(t),Y=y-31+6*sin(t);
         double w=.86*X-.51*Y,z=.51*X+.86*Y;
-        double d=hypot(X,Y);
-        if(d>60 && (w<0 || fabs(z)>.55*w+20)) break;
+        double d=sqrt(X*X+Y*Y);
         double length=.2+.8*first;
-        double q=w*.35-5*t;
-        double n=dust(w*.07+sin(t),z*.49+cos(t));
+        double L=1.6+.023*w,bend=.0021*w*w,width=.8+.128*w;
+        // The dust fan curves away from the ion tail as it lengthens.
+        int plasma=w>0 && second>0 && fabs(z+.07*w)<2.5*L+1.6;
+        int dust_tail=w>0 && w<215*length && fabs(z-bend)<2.5*width;
         double ion=0,fan=0;
-        if(w>0){
-            double L=1.6+.023*w;
-            ion=second*(1+.3*cos(q)+.4*n)*gauss((z+.07*w-1.6*sin(.4*q-t))/L)*exp(-w/83);
-            double bend=.0021*w*w;
-            double f=(z-bend)/(.8+.128*w);
-            fan=(.56+.42*n+.13*cos(q+f*7)+.12*sin(15*f+.03*w))*gauss(f)*exp(-w/(107*length));
-            fan*=fade((215*length-w)/51);
-        }
+        if(plasma || dust_tail){
+            double q=w*.35-5*t;
+            double n=dust(w*.07+sin(t),z*.49+cos(t));
+            if(plasma) ion=second*(1+.3*cos(q)+.4*n)*gauss((z+.07*w-1.6*sin(.4*q-t))/L)*exp(-w/83);
+            if(dust_tail){
+                double f=(z-bend)/width;
+                fan=(.56+.42*n+.13*cos(q+f*7)+.12*sin(15*f+.03*w))*gauss(f)*exp(-w/(107*length));
+                fan*=fade((215*length-w)/51);
+            }
+        } else if(d>60) break;
         *tint=.35+.55*fan/(fan+ion+.02)-.34*ion/(fan+ion+.02);
-        k=ion+fan*(.6+.9*g)+1.85*gauss(d/(1+4*third))+.6*gauss(d/(4+10*third))+.18*gauss(d/27);
+        k=ion+fan*(.6+.9*g);
+        if(d<=60) k+=1.85*gauss(d/(1+4*third))+.6*gauss(d/(4+10*third))+.18*gauss(d/27);
         *tint=.5+(*tint-.5)*fade((d-5)/10);
         break;
     }
@@ -102,7 +106,7 @@ static double projection(double x,double y,double t,double *tint){
         break;
     }
     case HELIX:{ // Planetary nebula, two inclined shells and radial knots.
-        if(r>108) break;
+        if(r>120) break;
         double U=(.83*x+.557*y),V=(.83*y-.557*x)/.79;
         double R=hypot(U,V),p=atan2(V,U);
         double n=dust(U*.072+.74*cos(t),V*.072+.74*sin(t));
@@ -120,9 +124,9 @@ static double projection(double x,double y,double t,double *tint){
     case SOMBRERO:{ // Disk seen edge on, with a bright bulge behind a dust lane.
         double U=.98*x-.199*y,V=.98*y+.199*x;
         double tilt=.04+.13*first;
-        if(fabs(V)>98 || fabs(U)>158) break;
+        if(fabs(V)>98 || fabs(U)>190) break;
         double R=hypot(U,V/tilt);
-        if(R>142 && hypot(U,V*1.5)>119) break;
+        if(R>142 && hypot(U,V*1.5)>132 && fabs(V)>4) break;
         double p=atan2(V/tilt,U);
         double n=dust(R*.09,cos(4*p-3*t+R*.10)+.3*sin(p-t));
         double arms=pow(.5+.5*cos(2*p-2*t+R*.20+3*n),2);
@@ -137,7 +141,9 @@ static double projection(double x,double y,double t,double *tint){
         double theta=.36+.46*first*cos(2*t);
         double U=cos(theta)*x-sin(theta)*y,V=sin(theta)*x+cos(theta)*y;
         double D=fabs(V);
-        double cone=gauss(U/(1.4+.12*second*D))*gauss(D/66);
+        double width=1.4+.12*second*D;
+        if(r>74 && fabs(U)>3*width) break;
+        double cone=gauss(U/width)*gauss(D/66);
         k=cone*(.7+.3*sin(6*t-.24*D)+.4*g)*(.82+.6*sq(sin(2*t)));
         if(r<82 && third>0) for(int i=1;i<=5;i++){
             double A=12+i*10;
@@ -149,7 +155,7 @@ static double projection(double x,double y,double t,double *tint){
         break;
     }
     case SUN:{ // Solar limb with closed prominence loops and active regions.
-        if(r>108) break;
+        if(r>114) break;
         double R=44,limb=r-R;
         double a=atan2(y,x);
         double n=dust(x*.13+2*cos(t),y*.13+2*sin(t));
@@ -162,7 +168,7 @@ static double projection(double x,double y,double t,double *tint){
         } else {
             k=second*(.18+.35*n)*exp(-limb/12);
             k+=.6*gauss(limb/2)+.18*second*pow(.5+.5*cos(a*90+6*n),5)*exp(-limb/22);
-            for(int i=0;i<5;i++){
+            if(limb<40 && first>0) for(int i=0;i<5;i++){
                 double p=a-i*1.256+.7+.056*sin(t+i);
                 double l=6+(i%3)*5+3*cos(t*2+i);
                 double U=sin(p)*r,V=cos(p)*r-R;
@@ -177,26 +183,56 @@ static double projection(double x,double y,double t,double *tint){
     return k*fade((k-.009)/.08);
 }
 
-// Sample the smooth projection at a bounded resolution. Reconstruct the
-// light and tint at each glyph, then add grain at the actual text density.
-enum { FIELD_W=160, FIELD_H=100 };
-struct radiance { float light,tint; };
-static struct radiance field[FIELD_H+1][FIELD_W+1];
-static void project_space(double motion,double width,double height) {
-    double t=fmod(motion,12.)*(M_PI/6);
-    int nx=fmin(FIELD_W/2,ceil(width*.5)+1),ny=fmin(FIELD_H/2,ceil(height*.5)+1);
-    for(int y=-ny;y<=ny;y++) for(int x=-nx;x<=nx;x++){
-        double tint;
-        double value=projection(x*2,y*2,t,&tint);
-        field[y+FIELD_H/2][x+FIELD_W/2]=(struct radiance){value,tint};
+// Half extents in scene units. Include faint light beyond the nominal
+// 320 x 200 composition, even when it rotates past the top or bottom.
+enum { MAX_EXTENT=512 };
+struct extent { int left,right,height; };
+static struct extent space_extent(void){
+    switch(scene.shape){
+    case WHIRLPOOL: return (struct extent){166,140,190};
+    case COMET: return (struct extent){120,MAX_EXTENT,330};
+    case NURSERY: return (struct extent){138,138,104};
+    case HELIX: return (struct extent){122,122,122};
+    case SUN: return (struct extent){116,116,116};
+    case SOMBRERO: return (struct extent){194,194,126};
+    case PULSAR: return (struct extent){180,180,180};
+    default: return (struct extent){156,156,156};
     }
 }
-static double cosmos_sample(double x,double y,unsigned seed,double *tint) {
-    double u=x*.5+FIELD_W/2,v=y*.5+FIELD_H/2;
-    int i=(int)u,j=(int)v;
-    if((unsigned)i>=FIELD_W || (unsigned)j>=FIELD_H) return 0;
-    const struct radiance *a=&field[j][i],*b=&field[j+1][i];
-    double fx=u-i,fy=v-j;
+
+// Interpolate at each glyph from the two surrounding projection rows.
+// Reuse overlapping rows, skipping invisible rows at small scales.
+enum { HALF_WIDTH=MAX_EXTENT/2 }; // One sample every two scene units.
+struct radiance { float light,tint; };
+struct projection_rows {
+    struct radiance line[2][2*HALF_WIDTH+1];
+    int last;
+    double time,fy;
+    const struct radiance *a,*b;
+};
+static void project_rows(struct projection_rows *rows,double y,double left,double right){
+    int j=floor(y*.5);
+    int start=(int)(HALF_WIDTH-left*.5),end=(int)(HALF_WIDTH+right*.5)+1;
+    unsigned index=(unsigned)j%2;
+    rows->a=rows->line[index];
+    rows->b=rows->line[1-index];
+    rows->fy=y*.5-j;
+    for(int row=j;row<=j+1;row++){
+        if(row<=rows->last) continue;
+        struct radiance *line=rows->line[(unsigned)row%2];
+        for(int x=start;x<=end;x++){
+            double tint;
+            double value=projection((x-HALF_WIDTH)*2,row*2,rows->time,&tint);
+            line[x]=(struct radiance){value,tint};
+        }
+        rows->last=row;
+    }
+}
+static double cosmos_sample(const struct projection_rows *rows,double x,unsigned seed,double *tint) {
+    double u=x*.5+HALF_WIDTH;
+    int i=(int)u;
+    const struct radiance *a=rows->a+i,*b=rows->b+i;
+    double fx=u-i,fy=rows->fy;
     double light=(a[0].light*(1-fx)+a[1].light*fx)*(1-fy)+(b[0].light*(1-fx)+b[1].light*fx)*fy;
     if(light<.001) return 0;
     *tint=(a[0].tint*(1-fx)+a[1].tint*fx)*(1-fy)+(b[0].tint*(1-fx)+b[1].tint*fx)*fy;

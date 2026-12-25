@@ -271,21 +271,28 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *s
     // Scale changes the figure, detail changes the sampling grid. Ultra's
     // 3x4 cells need their own vertical stride to keep circles round.
     const double dx=widths[level]/pitch,dy=heights[level]/pitch;
-    int nx=fmin(COLS*.5/dx,w*.5/cw),ny=(space ? 100 : ROWS*.75)/dy;
-    if(space) project_space(motion,nx*dx,ny*dy);
+    struct extent bounds=space ? space_extent() : (struct extent){COLS/2,COLS/2,ROWS*3/4};
+    int nx=fmin(bounds.left/dx,w*.5/cw),end=fmin(bounds.right/dx,w*.5/cw);
+    int ny=bounds.height/dy;
+    struct projection_rows rows;
+    if(space){
+        rows.last=-bounds.height;
+        rows.time=fmod(motion,12.)*(M_PI/6);
+    }
     int left=w,right=0,top=h,bottom=0;
     for(int j=-ny;j<ny;j++){
         double v=(j+.5)*dy;
         int y0=(int)(center_y+j*ch);
         int y1=(int)(center_y+(j+1)*ch);
         if(y0<0 || y1>h) continue;
-        for(int i=-nx;i<nx;i++){
+        if(space) project_rows(&rows,v,(nx-.5)*dx,(end-.5)*dx);
+        for(int i=-nx;i<end;i++){
             unsigned char cell[4];
             int x0=(int)(w*.5+i*cw),x1=(int)(w*.5+(i+1)*cw);
             unsigned k=((unsigned)j<<16)+(unsigned)i;
             double density=0,tint=0;
             if(space){
-                density=cosmos_sample((i+.5)*dx,v,k,&tint);
+                density=cosmos_sample(&rows,(i+.5)*dx,k,&tint);
                 if(density<.001) continue;
                 static const char ramp[]=" .:-+xoXH8#@";
                 cell[1]=byte(235*density);

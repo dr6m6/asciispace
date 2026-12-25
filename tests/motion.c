@@ -124,6 +124,25 @@ static void check_jupiter(void) {
     assert(!parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 0 1 601 FFFFFF FFFFFF"));
 }
 
+static void check_space_edges(void){
+    // At 32% scale the old 320 x 200 frame ended 115 pixels above and
+    // below the centre. Both beams should continue into the empty sky.
+    assert(parse("32 5 32 0 0 0 80 24 000000 4 ACFFFF 2479FF FFFFFF 91 0 1 100 1 1 0 CE7CFF ACFFFF 100 100 100"));
+    draw(first,W,H,2.4,NULL);
+    for(int sign=-1;sign<=1;sign+=2){
+        int lit=0;
+        for(int y=120;y<156;y++) for(int x=-40;x<40;x++)
+            lit+=first[(H/2+sign*y)*W+W/2+x]!=0;
+        assert(lit>0);
+    }
+    // The comet's curved dust fan can extend past the old right edge
+    // even with the straight ion tail turned off.
+    assert(parse("28 5 32 0 0 0 80 24 000000 4 83DCFF 1183AC FFFFFF 100 0 1 100 1 1 0 FFDFA7 83DCFF 200 0 100"));
+    draw(first,W,H,2.4,NULL);
+    int lit=0;
+    for(int y=0;y<H;y++) for(int x=W/2+220;x<W;x++) lit+=first[y*W+x]!=0;
+    assert(lit>0);
+}
 static void check_models(void){
     // Each control must change the selected scene independently of animation.
     char line[256];
@@ -231,6 +250,7 @@ int main(void){
     check_stars();
     check_seasons();
     check_models();
+    check_space_edges();
     // Retired zoom flag is accepted but cannot animate a saved still scene.
     assert(parse("1 1 100 1 0 0 75 15 000000 3 ffffff 777777 ffffff 0") && !animated());
     draw(first,W,H,1.9,NULL);
