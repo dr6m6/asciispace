@@ -46,6 +46,25 @@ static int parse_at(const char *s,double t) {
     return 1;
 }
 
+// Luau os.clock() and both renderers use CLOCK_MONOTONIC on Linux.
+// A second, optional line carries the phases at the last scene edit.
+static inline int parse_clock(const char *line,double time,double *start) {
+    double at,motion,snow;
+    if(sscanf(line,"clock %lf %lf %lf",&at,&motion,&snow)!=3 ||
+       !(at>=0 && at<=time && motion>=0 && motion<=2*at && snow>=0 && snow<=2*at)) return 0;
+    *start=at;
+    scene.motion_offset=motion;
+    scene.snow_offset=snow;
+    return 1;
+}
+
+// The lock widget rises from the desktop position. On return the desktop
+// starts at the last submitted height, including interrupted transitions.
+static inline double slide(double seconds) {
+    double t=fmin(1.,fmax(0.,seconds/.40));
+    return t*t*(3-2*t);
+}
+
 static int parse(const char *s) { return parse_at(s,0); }
 
 static uint32_t hash(uint32_t x) {

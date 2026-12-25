@@ -69,6 +69,8 @@ pointer=$!
 sleep .3
 dir="$XDG_STATE_HOME/noctalia/plugins/data/dr6m6/asciispace"
 mkdir -p "$dir"
+touch "$dir/lockscreen.toml"
+printf '[include]\nfiles = ["%s/lockscreen.toml"]\n' "$dir" > "$XDG_CONFIG_HOME/noctalia/zz-asciispace.toml"
 session="$dir/session.json"
 echo '{"favorite":{"bg":"#020308","breathe":true,"color":4,"fps":29,"shape":3,"shimmer":true,"size":94,"snow":44,"speed":80}}' > "$session"
 noctalia >"$HOME/noctalia.log" 2>&1 &
@@ -180,7 +182,10 @@ image=saved[0]["scene"]
 assert image["detail"]==4 and image["glowLevel"]==200 and image["invert"]
 assert image["ink"]!=image["snowColor"] and image["snowColor"]!="#F4F7FF"
 assert image["speed"]!=image["motionSpeed"]==80
-assert (root/"scene").read_text().split()[-7:]==[image[k][1:] for k in ("ink","glow","snowColor")]+["200","1","0","80"]
+settings,clock=(root/"scene").read_text().splitlines()
+assert clock.split()[0]=="clock" and float(clock.split()[1])>0
+assert all(float(x)>0 for x in clock.split()[2:])
+assert settings.split()[-7:]==[image[k][1:] for k in ("ink","glow","snowColor")]+["200","1","0","80"]
 assert (root/"image.gray").read_bytes().startswith(b"P5\n1280 720\n255\n")
 assert (root/"image.gray").read_bytes()==(root/"template-2.gray").read_bytes()
 PYTEST
@@ -228,7 +233,12 @@ grep -q '"motionSpeed":200' "$session"
 grim "$HOME/moth.png"
 noctalia msg panel-close
 sleep .6
-test -z "$(find "$XDG_RUNTIME_DIR" -name 'asciispace-*.bmp' -print -quit)"
+grep -Fxq 'transition = []' "$dir/lockscreen.toml"
+backdrop=$(sed -n 's/^wallpaper = "\(.*\)"$/\1/p' "$dir/lockscreen.toml")
+[[ "$backdrop" == "$XDG_RUNTIME_DIR"/asciispace-lock-*.bmp ]]
+test "$(head -c 2 "$backdrop")" = BM
+test "$(stat -c '%s %a' "$backdrop")" = "8294456 600"
+test -z "$(find "$XDG_RUNTIME_DIR" -name 'asciispace-*.bmp' ! -path "$backdrop" -print -quit)"
 grim "$HOME/frame.png"
 sleep 1
 grim "$HOME/next.png"
@@ -241,6 +251,8 @@ grep -q '"enabled":false' "$session"
 noctalia msg panel-close
 sleep .5
 grim "$HOME/off.png"
+test ! -e "$backdrop"
+test ! -s "$dir/lockscreen.toml"
 noctalia msg plugin dr6m6/asciispace:engine all on
 sleep .5
 noctalia msg wallpaper-set "$HOME/frame.png"

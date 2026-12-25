@@ -68,5 +68,19 @@ int main(void){
     assert(parse_at("2 1 100 1 1 120 150 15 000000 3 ffffff 777777 ffffff 0 0 1 50",60));
     draw(second,W,H,60,NULL);
     assert(!memcmp(first,second,sizeof first));
+    // A freshly started widget must match an already running desktop,
+    // including the independent phases accumulated before a speed edit.
+    const char *edited="4 3 30 1 1 147 30 25 000000 4 FFFFFF 777777 FFFFFF 200 1 1 43";
+    double anchor=0;
+    assert(parse(edited) && parse_clock("clock 5000 42 17",5000,&anchor));
+    draw(first,W,H,5007-anchor,NULL);
+    scene=(struct scene){0};
+    assert(parse(edited) && parse_clock("clock 5000 42 17",5007,&anchor));
+    draw(second,W,H,5007-anchor,NULL);
+    assert(!memcmp(first,second,sizeof first));
+    assert(!parse_clock("clock 5008 0 0",5007,&anchor));
+    assert(!parse_clock("clock 5000 nan 1",5007,&anchor));
+    assert(slide(0)==0 && slide(.2)==.5 && slide(.4)==1 && slide(120)==1);
+    for(int i=1;i<=12;i++) assert(slide(i/30.)>slide((i-1)/30.));
     puts("ok: six moving silhouettes, wing span, independent speed, idle frames");
 }

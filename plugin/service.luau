@@ -16,7 +16,26 @@ local function save()
         noctalia.notifyError("asciispace","Could not save the scene")
     end
 end
+-- Only manage the optional include inside our own data directory.
+local lockConfig=dir.."/lockscreen.toml"
+local backdrop
+local function setBackdrop(path)
+    if not noctalia.fileExists(lockConfig) then return end
+    local text=if path then [[
+[lockscreen]
+transition = []
+blurred_desktop = false
+blur_intensity = 0.0
+tint_intensity = 0.0
+wallpaper = ]]..noctalia.json.encode(path)..'\n' else ""
+    if noctalia.readFile(lockConfig)~=text and not replace(lockConfig,text) then
+        noctalia.notifyError("asciispace","Could not update the lock screen background")
+    end
+    backdrop=path
+end
 local function restore()
+    if backdrop then noctalia.removeFile(backdrop) end
+    setBackdrop(nil)
     for name in pairs(hidden) do noctalia.setWallpaperEnabled(name,true) end
     hidden={}
 end
@@ -37,6 +56,21 @@ local function publish()
     noctalia.setUpdateInterval(if enabled then 1200 else 60000)
     save()
 end
+-- Both processes need the same phase even when the lock widget starts
+-- hours later or the user has changed either speed in the meantime.
+local at,motion,snow,motionSpeed,snowSpeed=0,0,0,0,0
+local function timedScene()
+    local t=os.clock()
+    if running then
+        motion+=(t-at)*motionSpeed/100
+        snow+=(t-at)*snowSpeed/100
+    else
+        motion,snow=0,0
+    end
+    at,motionSpeed,snowSpeed=t,scene.motionSpeed or scene.speed,scene.speed
+    return scenes.encode(scene)..string.format("\nclock %.9f %.9f %.9f",at,motion,snow)
+end
+
 local function apply()
     if not enabled then
         restore()
@@ -48,7 +82,7 @@ local function apply()
         return
     end
     if stopping then publish(); return end
-    local text=scenes.encode(scene)
+    local text=timedScene()
     if not replace(dir.."/scene",text) then
         enabled=false
         noctalia.notifyError("asciispace","Could not write settings")
@@ -58,6 +92,8 @@ local function apply()
     if not running then
         local cmd=quote(noctalia.pluginDir().."/asciispace").." "..quote(dir).." ; echo exited"
         running=noctalia.runStream(cmd,function(line)
+            local path=line:match("^backdrop (/.*%.bmp)$")
+            if path and enabled and not stopping then setBackdrop(path) end
             if line=="ready" and enabled and not stopping then hide() end
             if line=="exited" then
                 running=false

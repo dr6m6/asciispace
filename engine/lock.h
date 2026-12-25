@@ -1,7 +1,7 @@
 // The lock widget only accepts images by path. Alternate two anonymous files
 // so Noctalia sees a changed path. Swap in a complete BMP atomically: a slow
 // reader keeps the old inode until it finishes, even after the slot is reused.
-static int lock_frame(int *slot,uint32_t *pixels,int w,int h) {
+static int lock_frame(int *slot,uint32_t *pixels,int w,int h,int first) {
     int fd=memfd_create("asciispace-lock",MFD_CLOEXEC);
     if(fd<0) return 0;
     size_t bytes=w*h*4;
@@ -14,7 +14,22 @@ static int lock_frame(int *slot,uint32_t *pixels,int w,int h) {
         if(dup2(fd,*slot)<0) return 0;
         close(fd);
     }
-    return printf("/proc/%d/fd/%d\n",getpid(),*slot)>0;
+    char path[64];
+    snprintf(path,sizeof path,"/proc/%d/fd/%d",getpid(),*slot);
+    // Cold widget layout can take several frames. Start the rise when
+    // Noctalia opens the centered image, with a bounded fallback.
+    int opened=first ? inotify_init1(IN_CLOEXEC|IN_NONBLOCK) : -1;
+    if(opened>=0 && inotify_add_watch(opened,path,IN_OPEN)<0){
+        close(opened);
+        opened=-1;
+    }
+    int ok=printf("%s %.9f\n",path,(double)scene.lift/h)>0;
+    if(opened>=0){
+        struct pollfd event={opened,POLLIN,0};
+        if(ok) poll(&event,1,250);
+        close(opened);
+    }
+    return ok;
 }
 
 static int lock_frames(const char *dir,int width,int height,int lift) {
@@ -27,30 +42,38 @@ static int lock_frames(const char *dir,int width,int height,int lift) {
     if(!pixels) return 1;
     int slots[2]={-1,-1},index=0,changed=1,active=0;
     struct pollfd pf[]={{watch,POLLIN,0},{STDOUT_FILENO,0,0}};
-    double start=now(),next=start;
+    double start=now(),next=start,entered=start;
+    int target=0,first=0;
     for(;;){
         double time=now();
         if(changed){
-            active=read_scene(time-start);
+            if(!active) {entered=time;first=1;}
+            active=read_scene(&start);
             // Leave room for the clock without clipping larger shapes.
-            scene.lift=h*.01*fmin(lift,fmax(0,49-.52*scene.size));
+            target=scene.shape==6 ? 0 : (int)(h*.01*fmin(lift,fmax(0,49-.52*scene.size)));
             if(!active) puts("off");
             next=time;
             changed=0;
         }
         int delay=-1;
         if(active && time>=next){
-            draw(pixels,w,h,time-start,NULL);
-            if(!lock_frame(&slots[index],pixels,w,h)) return 1;
+            scene.lift=(int)round(target*slide(time-entered));
+            draw(pixels,w,h,fmax(0,time-start),NULL);
+            if(!lock_frame(&slots[index],pixels,w,h,first && target)) return 1;
+            if(first){
+                first=0;
+                entered=next=time=now();
+            }
             index^=1;
             // Decoding and uploading each frame also costs shell UI time.
-            double period=1./fmin(scene.fps,24);
-            next=animated() ? fmax(next+period,time) : INFINITY;
+            int rising=scene.lift<target;
+            double period=1./(rising ? 30 : fmin(scene.fps,30));
+            next=(rising || animated()) ? fmax(next+period,time) : INFINITY;
         }
-        if(active && animated()) delay=fmax(0,ceil((next-now())*1000));
+        if(active && isfinite(next)) delay=fmax(0,ceil((next-now())*1000));
         int result=poll(pf,2,delay);
         if(result<0 && errno==EINTR) continue;
         if(result<0 || pf[1].revents) return 1;
-        if(pf[0].revents&POLLIN) changed=scene_changed(watch,0);
+        if(pf[0].revents&POLLIN) changed=scene_changed(watch,0,0);
     }
 }

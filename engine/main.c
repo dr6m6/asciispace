@@ -15,6 +15,7 @@
 struct buffer {
     struct wl_buffer *wl;
     uint32_t *pixels;
+    int offset;
     int busy;
     struct snow_cache *cache;
 };
@@ -26,8 +27,8 @@ struct output {
     struct wp_viewport *viewport;
     struct wl_callback *frame;
     struct buffer buf[2];
-    int w,h,dirty;
-    double next;
+    int w,h,dirty,lift;
+    double next,return_start,return_height;
 };
 static struct output outputs[16];
 static struct wl_compositor *compositor;
@@ -48,16 +49,44 @@ static void release(void *data,struct wl_buffer *b) {
 }
 static const struct wl_buffer_listener listener={release};
 
+// With the optional Noctalia include, the first Wayland buffer doubles
+// as its initial lock background until the widget supplies live frames.
+static char backdrop_path[4096];
+static void remove_backdrop(void) {
+    if(*backdrop_path) unlink(backdrop_path);
+    *backdrop_path=0;
+}
+static int backdrop_fd(int w,int h) {
+    const char *runtime=getenv("XDG_RUNTIME_DIR");
+    if(!runtime || access("lockscreen.toml",F_OK)) return -1;
+    char path[sizeof backdrop_path];
+    if(snprintf(path,sizeof path,"%s/asciispace-lock-XXXXXX.bmp",runtime)>=(int)sizeof path) return -1;
+    int fd=mkstemps(path,4);
+    if(fd<0) return -1;
+    // Keep XRGB pixels aligned for wl_shm. The two extra bytes are padding.
+    uint32_t header[]={56+w*h*4,0,56,40,w,-h,0x200001,0,w*h*4,0,0,0,0};
+    if(write(fd,"BM",2)!=2 || write(fd,header,sizeof header)!=sizeof header){
+        close(fd);
+        unlink(path);
+        return -1;
+    }
+    strcpy(backdrop_path,path);
+    return fd;
+}
+
 static void allocate(struct buffer *b,int w,int h) {
-    int length=w*h*4;
-    int fd=memfd_create("asciispace",MFD_CLOEXEC);
+    int fd=b==&outputs[0].buf[0] ? backdrop_fd(w,h) : -1;
+    if(fd>=0) b->offset=56;
+    else fd=memfd_create("asciispace",MFD_CLOEXEC);
+    int length=w*h*4+b->offset;
     if(fd<0 || ftruncate(fd,length)) {perror("memfd");exit(1);}
     b->cache=calloc(1,sizeof(*b->cache));
-    b->pixels=mmap(NULL,length,PROT_WRITE|PROT_READ,MAP_SHARED,fd,0);
-    if(b->pixels==MAP_FAILED) {perror("mmap");exit(1);}
+    void *base=mmap(NULL,length,PROT_WRITE|PROT_READ,MAP_SHARED,fd,0);
+    if(base==MAP_FAILED) {perror("mmap");exit(1);}
+    b->pixels=(uint32_t*)((char*)base+b->offset);
     struct wl_shm_pool *pool=wl_shm_create_pool(shm,fd,length);
     close(fd);
-    b->wl=wl_shm_pool_create_buffer(pool,0,w,h,w*4,WL_SHM_FORMAT_XRGB8888);
+    b->wl=wl_shm_pool_create_buffer(pool,b->offset,w,h,w*4,WL_SHM_FORMAT_XRGB8888);
     wl_shm_pool_destroy(pool);
     wl_buffer_add_listener(b->wl,&listener,b);
 }
@@ -67,7 +96,8 @@ static void free_buffers(struct output *o) {
         if(!b->wl) continue;
         wl_buffer_destroy(b->wl);
         free(b->cache);
-        munmap(b->pixels,o->w*o->h*4);
+        munmap((char*)b->pixels-b->offset,o->w*o->h*4+b->offset);
+        if(b->offset) remove_backdrop();
         *b=(struct buffer){0};
     }
 }
@@ -133,16 +163,41 @@ static void removed(void *data,struct wl_registry *reg,uint32_t id) {
 }
 static const struct wl_registry_listener registry_listener={add,removed};
 
+static void resume_desktop(void) {
+    FILE *f=fopen("return","r");
+    if(!f) return;
+    double height;
+    int valid=fscanf(f,"%lf",&height)==1 && height>=0 && height<=.35;
+    fclose(f);
+    if(!valid) return;
+    // The compositor may have withheld frame callbacks while locked. Submit
+    // a fresh frame immediately, without reusing a busy buffer.
+    for(int i=0;i<16;i++) if(outputs[i].out){
+        struct output *o=&outputs[i];
+        if(o->frame) wl_callback_destroy(o->frame);
+        o->frame=NULL;
+        o->return_start=0;
+        o->return_height=height;
+        o->dirty=1;
+    }
+}
+
 static int update(struct output *o,double time,double start) {
-    if(!o->w || o->frame || (!animated() && !o->dirty)) return -1;
+    if(!o->w || o->frame || (!animated() && !o->dirty && !o->lift)) return -1;
     struct buffer *b=&o->buf[o->buf[0].busy?1:0];
     if(b->busy) return -1;
     if(!o->dirty && o->next>time) return (int)ceil((o->next-time)*1000);
-    if(!b->wl) allocate(b,o->w,o->h);
-    draw(b->pixels,o->w,o->h,time-start,b->cache);
+    int fresh=!b->wl;
+    if(fresh) allocate(b,o->w,o->h);
+    if(!o->return_start) o->return_start=time;
+    scene.lift=(int)round(o->h*o->return_height*(1-slide(time-o->return_start)));
+    o->lift=scene.lift;
+    if(b->cache && (o->dirty || scene.lift)) b->cache->valid=0;
+    draw(b->pixels,o->w,o->h,time-start,scene.lift ? NULL : b->cache);
+    if(fresh && b->offset) printf("backdrop %s\n",backdrop_path);
     wl_surface_attach(o->surface,b->wl,0,0);
     wl_surface_damage(o->surface,0,0,INT32_MAX,INT32_MAX);
-    if(animated()){
+    if(animated() || scene.lift){
         o->frame=wl_surface_frame(o->surface);
         wl_callback_add_listener(o->frame,&frames,o);
     }
@@ -150,17 +205,19 @@ static int update(struct output *o,double time,double start) {
     commits++;
     // Keep an absolute deadline. Reset after a pause instead of catching up
     // on missed frames. The compositor must still signal frame_done.
-    double period=1./scene.fps;
+    double period=1./(scene.lift ? fmax(30,scene.fps) : scene.fps);
     if(o->dirty || o->next+period<=time) o->next=time;
     o->next+=period;
     b->busy=1; o->dirty=0;
     return -1;
 }
-static int read_scene(double t) {
+static int read_scene(double *start) {
     FILE *f=fopen("scene","r");
     if(!f) return 0;
     char line[256]={0};
-    int valid=fgets(line,sizeof(line),f)!=NULL && parse_at(line,t);
+    double time=now();
+    int valid=fgets(line,sizeof(line),f)!=NULL && parse_at(line,time-*start);
+    if(valid && fgets(line,sizeof(line),f)) parse_clock(line,time,start);
     fclose(f);
     for(int i=0;i<16;i++){
         outputs[i].dirty=1;
@@ -174,13 +231,15 @@ static int watch_scene(const char *dir) {
     if(watch<0 || inotify_add_watch(watch,".",IN_MOVED_TO|IN_CLOSE_WRITE|IN_DELETE)<0) return -1;
     return watch;
 }
-static int scene_changed(int watch,int stats) {
+static int scene_changed(int watch,int stats,int desktop) {
     char events[8192] __attribute__((aligned(__alignof__(struct inotify_event))));
     ssize_t n=read(watch,events,sizeof(events));
     int changed=0;
     for(ssize_t p=0;p<n;){
         struct inotify_event *e=(struct inotify_event*)(events+p);
         if((e->len && !strcmp(e->name,"scene")) || (e->mask&IN_Q_OVERFLOW)) changed=1;
+        if(desktop && (e->mask&IN_CLOSE_WRITE) && e->len && !strcmp(e->name,"return"))
+            resume_desktop();
         if(stats && e->len && !strcmp(e->name,"sample"))
             printf("commits %llu\n",commits);
         p+=sizeof(*e)+e->len;
@@ -193,7 +252,8 @@ static int scene_changed(int watch,int stats) {
 static int run(const char *dir) {
     int watch=watch_scene(dir);
     if(watch<0) return 1;
-    if(!read_scene(0)) return 1;
+    double start=now();
+    if(!read_scene(&start)) return 1;
     struct wl_display *d=wl_display_connect(NULL);
     if(!d) return 1;
     struct wl_registry *reg=wl_display_get_registry(d);
@@ -202,7 +262,6 @@ static int run(const char *dir) {
     init=1;
     for(int i=0;i<16;i++) if(outputs[i].out) attach(&outputs[i]);
     struct pollfd pf[]={{wl_display_get_fd(d),POLLIN,0},{watch,POLLIN,0}};
-    double start=now();
     int stats=getenv("ASCIISPACE_STATS")!=NULL;
     for(;;){
         if(wl_display_dispatch_pending(d)<0) return 1;
@@ -222,7 +281,7 @@ static int run(const char *dir) {
         int result=poll(pf,2,delay);
         if(result<0 && errno==EINTR) continue;
         if(result<0 || pf[0].revents&(POLLHUP|POLLERR)) return 1;
-        if((pf[1].revents&POLLIN) && scene_changed(watch,stats) && !read_scene(now()-start)) return 0;
+        if((pf[1].revents&POLLIN) && scene_changed(watch,stats,1) && !read_scene(&start)) return 0;
         if((pf[0].revents&POLLIN) && wl_display_dispatch(d)<0) return 1;
     }
 }
@@ -260,6 +319,7 @@ int main(int argc,char **argv) {
         return 0;
     }
     if(argc!=2) return 2;
+    atexit(remove_backdrop);
     int code=run(argv[1]);
     puts("stopped");
     return code;

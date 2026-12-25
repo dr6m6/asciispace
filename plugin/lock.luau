@@ -16,15 +16,22 @@ local command=table.concat({"exec",quote(noctalia.pluginDir().."/asciispace"),"-
     quote(noctalia.pluginDataDir()),tostring(width),tostring(height),tostring(lift)}," ")
 local state=noctalia.state
 local started=false
+local lastHeight
 local function clear()
+    lastHeight=nil
     desktopWidget.render(ui.column({},{}))
 end
 local function frame(line)
-    if line=="off" then
-        clear()
-    elseif line:match("^/proc/%d+/fd/%d+$") and state.get("active")==true then
-        desktopWidget.render(ui.image({path=line,width=width,height=height,fit="contain"}))
+    if line=="off" then clear();return end
+    local path,heightFraction=line:match("^(/proc/%d+/fd/%d+) ([%d.]+)$")
+    if path and state.get("active")==true then
+        lastHeight=heightFraction
+        desktopWidget.render(ui.image({path=path,width=width,height=height,fit="contain"}))
     end
+end
+
+function onExit()
+    if lastHeight then noctalia.writeFile(noctalia.pluginDataDir().."/return",lastHeight) end
 end
 
 -- A scene file can outlive a service crash. Only display an active session.

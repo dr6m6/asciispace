@@ -63,7 +63,7 @@ for quick access, open **settings → bar → widget list → add widget**, leav
 
 ### live lock screen
 
-the optional [lock screen widget](https://docs.noctalia.dev/noctalia/v5.2.0/lockscreen/widgets/) follows the studio switch. it shows the active scene, including imported pictures, to anyone who can see your locked screen. animation runs at up to 24 fps. switching off the wallpaper reveals noctalia's usual lock background.
+the optional [lock screen widget](https://docs.noctalia.dev/noctalia/v5.2.0/lockscreen/widgets/) follows the studio switch. it shows the active scene, including imported pictures, to anyone who can see your locked screen. animation runs at up to 30 fps. switching off the wallpaper reveals noctalia's usual lock background.
 
 **upgrading from 0.3.x?** follow [updating](#updating) first. noctalia 5.2.1 can show version 0.4.0 in `plugins list` while the running shell still has the old widget list. if you see the previous wallpaper after `config-reload`, disable and re-enable the plugin, then turn the scene back on.
 
@@ -89,6 +89,26 @@ raise_shape = 32
 ```
 
 `raise_shape` moves built-in shapes up by a percentage of screen height (0–35, default 0). use 32 for a small moth above a centered clock. larger shapes move less to stay on screen. snow and imported pictures keep their positions. run `noctalia config validate` and `noctalia msg config-reload` to check and apply the layout. to remove the widget, delete its id from the order and remove its two tables.
+
+#### smooth lock and unlock
+
+with `raise_shape` above zero, the figure slides up over 400 ms and slides back down on unlock. snow and shape motion share the desktop timeline. noctalia's own transitions can freeze a screenshot over this movement.
+
+to skip those transitions, run this once after setting up the widget. while the scene is active, noctalia will use the first display's ascii wallpaper without blur or tint until the live widget appears. this applies to every lock screen. a brief gap is still possible while the compositor switches surfaces.
+
+```sh
+(
+  set -eC
+  data="${XDG_STATE_HOME:-$HOME/.local/state}/noctalia/plugins/data/dr6m6/asciispace"
+  config="${XDG_CONFIG_HOME:-$HOME/.config}/noctalia"
+  touch "$data/lockscreen.toml"
+  printf '[include]\nfiles = ["%s/lockscreen.toml"]\n' "$data" > "$config/zz-asciispace.toml"
+  noctalia config validate
+  noctalia msg config-reload
+)
+```
+
+turn the scene off and on once in the studio. the plugin manages the contents of `lockscreen.toml` and clears it when switched off. to undo the setup, turn the scene off, remove the two files created above and run `noctalia msg config-reload`.
 
 ## studio
 
