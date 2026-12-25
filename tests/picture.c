@@ -16,9 +16,59 @@ static void fixture(int w,int h,int legacy){
     assert(!fclose(f));
 }
 
+#define PHOTO "6 1 100 0 0 0 100 30 000000 3 ff0000 0000ff ffffff 100 0 0 100"
+static void check_framing(void){
+    fixture(360,720,0);
+    assert(parse(PHOTO) && scene.framing==IMAGE_FIT && scene.align_x==50 && scene.align_y==50);
+    assert(!parse(PHOTO " 4 50 50") && !parse(PHOTO " 2 -1 50") && !parse(PHOTO " 1 0 101"));
+    assert(parse(PHOTO " 1 100 50"));
+    draw(pixels,W,H,0,NULL);
+    assert(!pixels[W-541] && pixels[W-540] && pixels[W-1]);
+
+    // White top quarter, black elsewhere. At full width a crop sees
+    // only 28% of this portrait, while stretching retains all four quarters.
+    assert(parse(PHOTO " 2 50 0"));
+    memset(picture.gray+360*180,0,360*540);
+    draw(pixels,W,H,0,NULL);
+    assert(pixels[W/2] && pixels[W*H/2] && !pixels[W*H-1]);
+    scene.align_y=100;
+    draw(pixels,W,H,0,NULL);
+    for(int i=0;i<W*H;i++) assert(!pixels[i]);
+    scene.framing=IMAGE_STRETCH;
+    draw(pixels,W,H,0,NULL);
+    assert(pixels[0] && pixels[W-1] && !pixels[W*H/2]);
+
+    // A wide photo on a portrait output must pan horizontally.
+    fixture(1280,720,0);
+    assert(parse(PHOTO " 2 0 50"));
+    for(int i=0;i<720;i++) memset(picture.gray+i*1280+640,0,640);
+    draw(pixels,H,W,0,NULL);
+    assert(pixels[0] && pixels[H*W-1]);
+    scene.align_x=100;
+    draw(pixels,H,W,0,NULL);
+    assert(!pixels[0] && !pixels[H*W-1]);
+
+    // Non-divisible resolutions and extreme aspect ratios exercise the
+    // partial cells, visible span allocation and wide sampling arithmetic.
+    for(int axis=0;axis<2;axis++){
+        fixture(axis?1280:1,axis?1:720,0);
+        assert(parse(PHOTO " 2 100 100"));
+        for(int d=1;d<=4;d++) for(int m=IMAGE_CROP;m<=IMAGE_STRETCH;m++){
+            scene.detail=d;scene.framing=m;
+            for(int pos=0;pos<=100;pos+=50){
+                scene.align_x=scene.align_y=pos;
+                scene.size=100+pos;
+                draw(pixels,641,359,0,NULL);
+                for(int i=0;i<641*359;i++) assert(pixels[i]);
+            }
+        }
+    }
+}
+
 int main(void){
     char dir[]="build/picture.XXXXXX";
     assert(mkdtemp(dir) && !chdir(dir));
+    check_framing();
     fixture(1280,720,0);
     assert(parse("6 2 100 0 0 0 100 30 000000 3 ff0000 0000ff"));
     assert(!animated());

@@ -17,6 +17,7 @@ enum { TWINKLE=2, DRIFT=4, MAX_STARS=600, MAX_FLAKES=240 };
 enum { SLIDE_FPS=60, BLUR_RADIUS=9 };
 static const double slide_duration=.70;
 
+enum { IMAGE_FIT=1, IMAGE_CROP, IMAGE_STRETCH };
 struct scene {
     int shape, palette, size, season, shimmer, snow, speed, fps;
     int lift;
@@ -29,6 +30,7 @@ struct scene {
     int planet_count;
     unsigned char moon_color[3],star_color[3];
     int detail,glow_level,invert,motion,motion_speed;
+    int framing,align_x,align_y;
     unsigned char snow_color[3];
     unsigned char colors[2][3];
 };
@@ -36,13 +38,14 @@ static struct scene scene;
 static int load_picture(void);
 
 static int parse_at(const char *s,double t) {
-    struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220,.controls={1,1,1},.planet_count=4};
-    int first;
+    struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220,.controls={1,1,1},.planet_count=4,
+                    .framing=IMAGE_FIT,.align_x=50,.align_y=50};
+    int first,mode,x,y;
     double second,third;
     unsigned ink,glow,moon,star,snow=0xf4f7ff;
     int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x %d %lf %lf",&a.shape,&a.palette,&a.size,
                &a.season,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
-               &a.invert,&a.motion,&a.motion_speed,&a.sky_flags,&a.moons,&a.stars,&moon,&star,
+               &a.invert,&a.motion,&a.motion_speed,&mode,&x,&y,&moon,&star,
                &first,&second,&third);
     if(n==25 && a.shape==JUPITER && first>1 && first<=3600 &&
        second>=0 && second<1e10 && third>=0 && third<1e14){
@@ -57,8 +60,15 @@ static int parse_at(const char *s,double t) {
         a.controls[0]=first*.01; a.controls[1]=second*.01; a.controls[2]=third*.01;
         n=22;
     }
-    if(n==22 && a.shape>=JUPITER && (unsigned)a.sky_flags<=7 && (unsigned)a.moons<=1 &&
-       (unsigned)a.stars<=MAX_STARS){
+    // Fields after motion speed belong to the selected scene type.
+    if(n==20 && a.shape==6 && mode>=IMAGE_FIT && mode<=IMAGE_STRETCH &&
+       (unsigned)x<=100 && (unsigned)y<=100){
+        a.framing=mode; a.align_x=x; a.align_y=y;
+        n=17;
+    }
+    if(n==22 && a.shape>=JUPITER && (unsigned)mode<=7 && (unsigned)x<=1 &&
+       (unsigned)y<=MAX_STARS){
+        a.sky_flags=mode; a.moons=x; a.stars=y;
         a.custom_sky=1;
         for(int c=0;c<3;c++){
             a.moon_color[c]=moon>>(16-8*c);

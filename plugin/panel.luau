@@ -24,6 +24,7 @@ local function sync()
     if previous~=s.shape then group=collection(s.shape) end
     if scenes.cosmos(s.shape) and previous~=s.shape then tab="Scene" end
     if not scenes.cosmos(s.shape) and tab=="Scene" then tab="Image" end
+    if s.shape~=7 and tab=="Framing" then tab="Image" end
     s.glowLevel=scenes.glowLevel(s)
     s.motionSpeed=s.motionSpeed or s.speed
     s.detail=s.detail or 3
@@ -356,10 +357,41 @@ local function spaceSettings()
     end
     return ui.column({key="space"..s.shape,gap=14},body)
 end
+local function framingSettings()
+    local mode=s.framing or 1
+    local items={}
+    for i,name in ipairs(scenes.framing) do
+        table.insert(items,button(name,function()
+            s.framing=i
+            s.size=100
+            submit()
+        end,mode==i))
+    end
+    local descriptions={
+        "Show the whole image against the background color.",
+        "Fill the screen and trim edges without stretching.",
+        "Fill the screen by changing the image proportions.",
+    }
+    return ui.column({key="framing",gap=15},{
+        ui.row({gap=5},items),
+        label(descriptions[mode]),
+        adjust("Scale","size",25,200,1,"%"),
+        ui.separator({color="on_surface/0.18"}),
+        label("Position"),
+        slider("Horizontal",s.alignX or 50,0,100,1,"%",function(v) edit("alignX",v) end),
+        slider("Vertical",s.alignY or 50,0,100,1,"%",function(v) edit("alignY",v) end),
+        button("Center image",function()
+            s.alignX,s.alignY=50,50
+            submit()
+        end,false),
+        label("An axis only moves when the image and screen sizes differ."),
+    })
+end
 local snowCount=44
 local function settings()
     if editing then return editor() end
     if tab=="Scene" then return spaceSettings() end
+    if tab=="Framing" then return framingSettings() end
     if tab=="Palettes" then return paletteList() end
     local picture=s.shape==7
     local body={}
@@ -410,9 +442,14 @@ local function settings()
         }))
         add(ui.separator({color="on_surface/0.18"}))
         add(adjust("Glow level","glowLevel",0,200,1,"%"))
-        add(adjust("Scale","size",25,200,1,"%"))
         if picture then
+            add(button("Framing · "..scenes.framing[s.framing or 1].." · "..s.size.."%",function()
+                tab="Framing"
+                render()
+            end,false))
             add(toggle("Invert image",s.invert,function(v) edit("invert",v) end))
+        else
+            add(adjust("Scale","size",25,200,1,"%"))
         end
         add(label("Detail"))
         add(choices("detail",scenes.details))
@@ -489,6 +526,7 @@ render=function()
     local tabs={}
     local names={"Image","Motion","Seasons","Palettes"}
     if scenes.cosmos(s.shape) then table.insert(names,3,"Scene") end
+    if s.shape==7 then table.insert(names,3,"Framing") end
     for _,name in ipairs(names) do
         table.insert(tabs,button(name,function() tab=name;editing=nil;deleting=nil;render() end,tab==name))
     end

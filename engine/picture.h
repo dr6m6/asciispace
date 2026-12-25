@@ -64,22 +64,29 @@ static uint32_t blend(unsigned from, const unsigned char to[3],int a) {
 
 static void draw_picture(uint32_t *dst,int w,int h,double t) {
     const int level=scene.detail-1, cw=widths[level], ch=heights[level];
-    double scale=fmin((double)w/picture.w,(double)h/picture.h)*scene.size*.01;
-    int cols=fmax(1,round(picture.w*scale/cw)),rows=fmax(1,round(picture.h*scale/ch));
-    // Clip the overscan before sampling so larger zooms cost no extra work.
-    int first=fmax(0,floor((cols-(double)w/cw)*.5));
-    int top=fmax(0,floor((rows-(double)h/ch)*.5));
-    int ox=floor((w-cols*cw+1)*.5),oy=floor((h-rows*ch+1)*.5);
+    double sx=(double)w/picture.w,sy=(double)h/picture.h;
+    if(scene.framing==IMAGE_FIT) sx=sy=fmin(sx,sy);
+    if(scene.framing==IMAGE_CROP) sx=sy=fmax(sx,sy);
+    double zoom=scene.size*.01;
+    double across=picture.w*sx*zoom/cw,down=picture.h*sy*zoom/ch;
+    // Round outward for full coverage on displays with partial edge cells.
+    int cols=fmax(1,scene.framing==IMAGE_FIT ? round(across) : ceil(across));
+    int rows=fmax(1,scene.framing==IMAGE_FIT ? round(down) : ceil(down));
+    int ox=floor((w-cols*cw)*(scene.align_x*.01)+.5);
+    int oy=floor((h-rows*ch)*(scene.align_y*.01)+.5);
+    // Only visit visible cells, even for an extreme panorama on a tall screen.
+    int first=ox<0 ? -ox/cw : 0,last=fmin(cols,(w-ox+cw-1)/cw);
+    int top=oy<0 ? -oy/ch : 0,bottom=fmin(rows,(h-oy+ch-1)/ch);
     // Precompute horizontal sampling and letter masks once per column.
     struct span {int x,left,right,sx[12]; unsigned char bit[12];};
-    struct span spans[cols-2*first];
-    for(int i=first;i<cols-first;i++){
+    struct span spans[last-first];
+    for(int i=first;i<last;i++){
         struct span *s=&spans[i-first];
         s->x=ox+i*cw;
-        s->left=(4*i+1)*picture.w/(4*cols);
-        s->right=(4*i+3)*picture.w/(4*cols);
+        s->left=(4LL*i+1)*picture.w/(4*cols);
+        s->right=(4LL*i+3)*picture.w/(4*cols);
         for(int k=0;k<cw;k++){
-            s->sx[k]=(i*picture.w+(2*k+1)*picture.w/(2*cw))/cols;
+            s->sx[k]=((int64_t)i*picture.w+(2*k+1)*picture.w/(2*cw))/cols;
             s->bit[k]=level<2 ? 16>>(k>>(level==0)) : 4>>k;
         }
     }
@@ -90,18 +97,18 @@ static void draw_picture(uint32_t *dst,int w,int h,double t) {
         glow[i]=blend(scene.background,scene.colors[1],i*105*scene.glow_level/25500);
         pulse[i]=scene.shimmer?round(16*sin(t*(1.1+unit(i))+i*2.4)):0;
     }
-    for(int j=top;j<rows-top;j++){
+    for(int j=top;j<bottom;j++){
         int y=oy+j*ch;
         int y1=y+ch;
         if(y1<=0 || y>=h) continue;
         int sy[18];
         for(int b=0;b<ch;b++)
-            sy[b]=(j*picture.h+(2*b+1)*picture.h/(2*ch))/rows*picture.w;
+            sy[b]=((int64_t)j*picture.h+(2*b+1)*picture.h/(2*ch))/rows*picture.w;
         int line[18];
         for(int b=0;b<ch;b++){
             line[b]=level<2?(b>>(level==0))-1:b;
         }
-        for(int i=first;i<cols-first;i++){
+        for(int i=first;i<last;i++){
             const struct span *s=&spans[i-first];
             int x=s->x,x1=x+cw;
             if(x1<=0 || x>=w) continue;
@@ -111,7 +118,7 @@ static void draw_picture(uint32_t *dst,int w,int h,double t) {
             int lum=(src[u+a]+src[v+a]+src[u+b]+src[v+b]+2)/4;
             if(scene.invert) lum=255-lum;
             if(lum<8) continue;
-            unsigned seed=hash(j*cols+i);
+            unsigned seed=hash((unsigned)j*cols+i);
             int flicker=pulse[seed&255];
             int value=byte(lum+(flicker*lum)/255);
             int index=glyph_index(lum,seed);

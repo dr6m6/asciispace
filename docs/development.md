@@ -58,6 +58,8 @@ a node.js process reads and sorts directories outside [noctalia's callback time 
 
 at import, [ffmpeg](https://ffmpeg.org/ffmpeg-scaler.html) resizes the source with lanczos into a grayscale pgm up to 1280 × 720, at most 900 kibibytes plus its header. the original file stays in place. the renderer samples the brightness map both across each cell and inside the glyph. the old 320 × 120 maps still load. import the original again to recover fine detail.
 
+[picture.h](../engine/picture.h) computes [fit and crop geometry](https://www.w3.org/TR/css-images-3/#cover-contain) per output before sampling the character grid. keeping the full map lets the desktop, lock screen and preview use different dimensions without rerunning ffmpeg. stretch uses separate axis scales. only visible columns need sampling tables. the optional three fields after motion speed for images are mode (1 fit, 2 crop, 3 stretch) and horizontal and vertical alignment in percent. older images default to centered fit at their saved scale.
+
 noctalia's plugin data directory holds `session.json`, `palettes.json`, `templates.json`, the current `image.gray` and individual copies for saved image templates. a legacy favorite becomes **my scene**. older scenes default to silver snow, 100% glow and disabled shape animation. their previous speed initializes both clocks.
 
 the [layer-shell xml](../engine/wlr-layer-shell-unstable-v1.xml) comes from [noctalia's protocol sources](https://github.com/noctalia-dev/noctalia/blob/8240b170dbbbf47b231170a795b24ae9ac7923f6/protocols/wlr-layer-shell-unstable-v1.xml). the original permission notice is included in that file.

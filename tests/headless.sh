@@ -333,17 +333,36 @@ grim "$HOME/import.png"
 click 810 605
 sleep .4
 grep -q '"imageVersion":3' "$session"
-click 1350 715
+click 1350 707
 grep -q '"detail":4' "$session"
 grep -q '"size":94' "$session"
-click 1385 632
+click 1385 626
 grep -q '"invert":true' "$session"
+click 1180 579
+click 1330 369
+grep -q '"framing":3' "$session"
+grep -q '"size":100' "$session"
+click 1000 369
+grep -q '"framing":1' "$session"
+click 1175 369
+drag 558 1370
+drag 611 1020
+grep -q '"alignX":100' "$session"
+grep -q '"alignY":0,' "$session"
+click 1175 661
+grep -q '"alignX":50' "$session"
+grep -q '"alignY":50' "$session"
+drag 454 1370
+drag 611 1370
+grep -q '"size":200' "$session"
+grep -q '"alignY":100' "$session"
+grim "$HOME/framing.png"
 click 880 320
 preview detail
 click 828 320
 preview fit
 ! cmp -s "$HOME/detail.png" "$HOME/fit.png" || exit 1
-click 1230 320
+click 1265 320
 click 1386 370
 grep -q '"snow":0,' "$session"
 click 1386 370
@@ -432,7 +451,8 @@ assert image["speed"]!=image["motionSpeed"]==80
 settings,clock=(root/"scene").read_text().splitlines()
 assert clock.split()[0]=="clock" and float(clock.split()[1])>0
 assert all(float(x)>0 for x in clock.split()[2:])
-assert settings.split()[-7:]==[image[k][1:] for k in ("ink","glow","snowColor")]+["200","1","0","80"]
+assert (image["framing"],image["alignX"],image["alignY"],image["size"])==(2,50,100,200)
+assert settings.split()[-10:]==[image[k][1:] for k in ("ink","glow","snowColor")]+["200","1","0","80","2","50","100"]
 assert (root/"image.gray").read_bytes().startswith(b"P5\n1280 720\n255\n")
 assert (root/"image.gray").read_bytes()==(root/"template-2.gray").read_bytes()
 PYTEST

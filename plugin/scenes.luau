@@ -50,6 +50,7 @@ function scenes.restore(s)
     return s
 end
 scenes.orbitSpeeds={1,5,10,30,60,120,300,600,1200,1800,3600}
+scenes.framing={"Fit","Crop","Stretch"}
 scenes.details = {"Coarse","Classic","Fine","Ultra"}
 -- The original palette indices remain readable in saved scenes.
 local inks = {"#FFDEE6","#DBF5FF","#D6FFDB","#F8E6FF","#FFF1C7","#F4F7FF"}
@@ -124,7 +125,9 @@ function scenes.encode(s)
         s.snow,s.speed,s.fps,s.bg:sub(2),s.detail or 3,scenes.ink(s):sub(2),scenes.glow(s):sub(2),
         scenes.fallColor(s):sub(2),scenes.glowLevel(s),if s.invert then 1 else 0,
         if scenes.moving(s) then 1 else 0,s.motionSpeed or s.speed)
-    if scenes.cosmos(s.shape) then
+    if s.shape==7 and (s.framing or s.alignX or s.alignY) then
+        line..=string.format(" %d %d %d",s.framing or 1,s.alignX or 50,s.alignY or 50)
+    elseif scenes.cosmos(s.shape) then
         local model=scenes.models[s.shape]
         -- The low bit formerly indicated wide framing.
         local sky=1+(if s.starTwinkle~=false then 2 else 0)+(if s.starDrift~=false then 4 else 0)
@@ -166,6 +169,9 @@ function scenes.valid(s)
         and (s.leafColor==nil or hex(s.leafColor))
         and (s.snowColor==nil or hex(s.snowColor))
         and (s.glowLevel==nil or between(s.glowLevel,0,200))
+        and (s.framing==nil or between(s.framing,1,#scenes.framing))
+        and (s.alignX==nil or between(s.alignX,0,100))
+        and (s.alignY==nil or between(s.alignY,0,100))
         and (s.invert==nil or type(s.invert)=="boolean")
         and (s.motion==nil or type(s.motion)=="boolean")
         and (s.motionSpeed==nil or between(s.motionSpeed,1,200))

@@ -187,7 +187,13 @@ want to keep the whole scene? save a **template**. it includes the brightness ma
 
 choose **use wallpaper** to import noctalia's current static wallpaper, or **choose image** to browse png, jpeg and webp files. paste a file or directory path and press enter. the browser accepts relative paths, absolute paths, `~/` and local `file://` urls. it offers back and forward navigation, mounted drives, gtk bookmarks, hidden files and a list view that skips thumbnails.
 
-at 100%, pictures fit the screen. scale ranges from 25% to 200% across pictures and shapes. zooming in crops around the center.
+open **framing** after importing a picture. each monitor frames the same source for its own dimensions. choosing a mode sets scale to 100%.
+
+- **fit** shows the whole picture. the background color fills any gaps.
+- **crop** fills the screen while keeping the original proportions. use **vertical** to keep a face near the top of a tall photo, or **horizontal** to choose a section of a panorama.
+- **stretch** fills the screen with the whole picture. circles may become ovals.
+
+adjust **scale** from 25% to 200%. position runs from 0% (left or top) to 100% (right or bottom). **center image** resets both axes to 50%. templates remember these settings. the **fit** and **100%** buttons above the preview only change how you inspect the result.
 
 ### character density
 
