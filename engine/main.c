@@ -163,13 +163,16 @@ static void removed(void *data,struct wl_registry *reg,uint32_t id) {
 }
 static const struct wl_registry_listener registry_listener={add,removed};
 
-static void resume_desktop(void) {
+static double return_height(void) {
     FILE *f=fopen("return","r");
-    if(!f) return;
+    if(!f) return 0;
     double height;
     int valid=fscanf(f,"%lf",&height)==1 && height>=0 && height<=.35;
     fclose(f);
-    if(!valid) return;
+    return valid ? height : 0;
+}
+static void resume_desktop(void) {
+    double height=return_height();
     // The compositor may have withheld frame callbacks while locked. Submit
     // a fresh frame immediately, without reusing a busy buffer.
     for(int i=0;i<16;i++) if(outputs[i].out){
@@ -230,15 +233,17 @@ static int watch_scene(const char *dir) {
     if(watch<0 || inotify_add_watch(watch,".",IN_MOVED_TO|IN_CLOSE_WRITE|IN_DELETE)<0) return -1;
     return watch;
 }
-static int scene_changed(int watch,int stats,int desktop) {
+static int scene_changed(int watch,int stats,int desktop,int *returned) {
     char events[8192] __attribute__((aligned(__alignof__(struct inotify_event))));
     ssize_t n=read(watch,events,sizeof(events));
     int changed=0;
     for(ssize_t p=0;p<n;){
         struct inotify_event *e=(struct inotify_event*)(events+p);
         if((e->len && !strcmp(e->name,"scene")) || (e->mask&IN_Q_OVERFLOW)) changed=1;
-        if(desktop && (e->mask&IN_CLOSE_WRITE) && e->len && !strcmp(e->name,"return"))
-            resume_desktop();
+        if(desktop && (e->mask&IN_CLOSE_WRITE) && e->len && !strcmp(e->name,"return")){
+            if(returned) *returned=1;
+            else resume_desktop();
+        }
         if(stats && e->len && !strcmp(e->name,"sample"))
             printf("commits %llu\n",commits);
         p+=sizeof(*e)+e->len;
@@ -246,6 +251,7 @@ static int scene_changed(int watch,int stats,int desktop) {
     return changed;
 }
 
+#include "stream.h"
 #include "lock.h"
 
 static int run(const char *dir) {
@@ -280,15 +286,19 @@ static int run(const char *dir) {
         int result=poll(pf,2,delay);
         if(result<0 && errno==EINTR) continue;
         if(result<0 || pf[0].revents&(POLLHUP|POLLERR)) return 1;
-        if((pf[1].revents&POLLIN) && scene_changed(watch,stats,1) && !read_scene(&start)) return 0;
+        if((pf[1].revents&POLLIN) && scene_changed(watch,stats,1,NULL) && !read_scene(&start)) return 0;
         if((pf[0].revents&POLLIN) && wl_display_dispatch(d)<0) return 1;
     }
 }
 
 int main(int argc,char **argv) {
     setvbuf(stdout,NULL,_IOLBF,0);
-    if(argc==6 && !strcmp(argv[1],"--lock"))
-        return lock_frames(argv[2],atoi(argv[3]),atoi(argv[4]),atoi(argv[5]));
+    if((argc==6 || argc==7) && !strcmp(argv[1],"--lock"))
+        return stream_frames(argv[2],atoi(argv[3]),atoi(argv[4]),atoi(argv[5]),0,argc==7);
+    if(argc==6 && !strcmp(argv[1],"--layer")){
+        atexit(remove_backdrop);
+        return stream_frames(argv[2],atoi(argv[3]),atoi(argv[4]),0,atoi(argv[5]) ? 2 : 1,1);
+    }
     if(argc==9 && !strcmp(argv[1],"--preview"))
         return preview(argv[2],argv[3],atoi(argv[4]),atoi(argv[5]),atoi(argv[6]),atof(argv[7]),atof(argv[8]));
     if(argc==2 && !strcmp(argv[1],"--check")){

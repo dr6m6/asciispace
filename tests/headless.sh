@@ -11,7 +11,7 @@ export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 LIBGL
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_STATE_HOME/noctalia" "$XDG_CONFIG_HOME/noctalia" "$XDG_DATA_HOME/noctalia/plugins"
 chmod 700 "$XDG_RUNTIME_DIR"
 touch "$XDG_STATE_HOME/noctalia/.setup-complete"
-ln -s "$root/plugin" "$XDG_DATA_HOME/noctalia/plugins/asciispace"
+ln -s "${PLUGIN_DIR:-$root/plugin}" "$XDG_DATA_HOME/noctalia/plugins/asciispace"
 cat > "$XDG_CONFIG_HOME/noctalia/config.toml" <<'TOML'
 [bar]
 order = ["default"]
@@ -54,6 +54,14 @@ cy = 700.0
 [control_center]
 shortcuts = [{type="dr6m6/asciispace:toggle"}]
 TOML
+if [[ -n ${BACKEND:-} ]]; then
+    [[ "$BACKEND" == native || "$BACKEND" == direct ]]
+    echo '[plugin_settings."dr6m6/asciispace"]' >> "$XDG_CONFIG_HOME/noctalia/config.toml"
+    echo "native_layer = $([[ $BACKEND == native ]] && echo true || echo false)" >> "$XDG_CONFIG_HOME/noctalia/config.toml"
+elif [[ ${TEST_NATIVE:-0} == 1 ]]; then
+    echo '[plugin_settings."dr6m6/asciispace"]' >> "$XDG_CONFIG_HOME/noctalia/config.toml"
+    echo "native_layer = true" >> "$XDG_CONFIG_HOME/noctalia/config.toml"
+fi
 echo 'xwayland disable
 output HEADLESS-1 mode 1920x1080' > "$HOME/sway"
 sway -c "$HOME/sway" >"$HOME/sway.log" 2>&1 &
@@ -73,10 +81,39 @@ touch "$dir/lockscreen.toml"
 printf '[include]\nfiles = ["%s/lockscreen.toml"]\n' "$dir" > "$XDG_CONFIG_HOME/noctalia/zz-asciispace.toml"
 session="$dir/session.json"
 echo '{"favorite":{"bg":"#020308","breathe":true,"color":4,"fps":29,"shape":3,"shimmer":true,"size":94,"snow":44,"speed":80}}' > "$session"
+if [[ -n ${BACKEND:-} ]]; then
+    echo '{"enabled":true,"scene":{"bg":"#03060B","color":6,"size":96,"fps":24,"snow":0,"shape":8,"breathe":false,"shimmer":false,"speed":100,"motion":true}}' > "$session"
+fi
 noctalia >"$HOME/noctalia.log" 2>&1 &
 shellpid=$!
 sleep 2
 noctalia msg plugins list | grep asciispace
+if [[ -n ${BACKEND:-} ]]; then
+    python3 tests/compare.py "$BACKEND" "$shellpid" "$dir"
+    noctalia msg plugin dr6m6/asciispace:engine all off
+    sleep .8
+    test ! -s "$dir/lockscreen.toml"
+    grep -qx off "$dir/scene"
+    if ps -C asciispace -o args | grep -q "$HOME"; then exit 1; fi
+    grim -g '800,450 300x160' "$HOME/off.png"
+    noctalia msg plugin dr6m6/asciispace:engine all on
+    sleep .8
+    if [[ $BACKEND == native ]]; then
+        swaymsg output HEADLESS-1 mode 1280x720
+        sleep 1
+        ps -C asciispace -o args | grep -F -- "--layer $dir 1280 720"
+        swaymsg output HEADLESS-1 mode 1920x1080
+        sleep 1
+    fi
+    grim -g '800,450 300x160' "$HOME/restarted.png"
+    if cmp -s "$HOME/off.png" "$HOME/restarted.png"; then exit 1; fi
+    noctalia msg plugins disable dr6m6/asciispace
+    sleep 1
+    grim -g '800,450 300x160' "$HOME/disabled.png"
+    cmp "$HOME/off.png" "$HOME/disabled.png"
+    if ps -C asciispace -o args | grep -q "$HOME"; then exit 1; fi
+    exit 0
+fi
 grim "$HOME/static.png"
 mkdir -p "$HOME/photos"
 cp "$HOME/static.png" "$HOME/photos/test image.png"

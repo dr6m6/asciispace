@@ -18,7 +18,7 @@ the moth and the first five shapes in this gallery come with the plugin. to try 
 
 ## installation
 
-tested with **noctalia 5.2.1** (plugin api 25) on niri and headless sway. the renderer needs linux and a wayland compositor with layer-shell and viewporter support. all displays share one scene.
+use **noctalia 5.8.0** (plugin api 40) for the full plugin. a compatibility build is available for noctalia 5.2.1 (api 25). the renderer needs linux and a wayland compositor with layer-shell and viewporter support. all displays share one scene.
 
 noctalia needs **node.js 22.2+** and **ffmpeg** on its `PATH` to browse and import pictures. the build also uses node.js to generate glyph tables. you don't need any npm packages.
 
@@ -41,6 +41,8 @@ on other linux setups, install a c compiler with gnu c11 support, gnu make, pkg-
 make -j3 WAYLAND_PROTOCOLS="$(pkg-config --variable=pkgdatadir wayland-protocols)"
 ```
 
+for noctalia 5.2.1, run `nix develop --command make -j3 legacy` and link `$PWD/build/legacy` in the next step. repeat the legacy build when updating. this version uses direct wayland output.
+
 ### enable the plugin
 
 run these commands from the repository root in your noctalia session. the link points to the built plugin, so keep the checkout in place. if you already have an installation at that path, follow [updating](#updating).
@@ -60,6 +62,10 @@ noctalia msg panel-open dr6m6/asciispace:studio
 ```
 
 for quick access, open **settings → bar → widget list → add widget**, leave **named widget** off and choose **asciispace**. left-click the sparkle icon to open the studio. right-click it to toggle the wallpaper. a control center shortcut is available too.
+
+### desktop output
+
+direct wayland output is the default. it follows compositor frame callbacks and supports a limit of 120 fps. to let noctalia own the surface, open **settings → plugins → asciispace** and turn on **use noctalia background layer**. this mode streams up to 30 fps per display. the studio and your saved scenes work with either mode. see the [comparison](docs/benchmarks.md#desktop-output-in-noctalia-580).
 
 ### live lock screen
 

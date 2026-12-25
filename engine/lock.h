@@ -1,4 +1,4 @@
-// The lock widget only accepts images by path. Alternate two anonymous files
+// Older hosts accept images by path. Alternate two anonymous files
 // so Noctalia sees a changed path. Swap in a complete BMP atomically: a slow
 // reader keeps the old inode until it finishes, even after the slot is reused.
 static int lock_frame(int *slot,uint32_t *pixels,int w,int h,int wait_ms) {
@@ -32,7 +32,9 @@ static int lock_frame(int *slot,uint32_t *pixels,int w,int h,int wait_ms) {
     return ok;
 }
 
-static int lock_frames(const char *dir,int width,int height,int lift) {
+// The lock widget and native desktop layer share the same motion clock.
+// Desktop mode 2 also mirrors the primary output for the lock transition.
+static int stream_frames(const char *dir,int width,int height,int lift,int desktop,int stream) {
     if(lift<0 || lift>35 || width<1 || height<1 || width>32768 || height>32768) return 1;
     int watch=watch_scene(dir);
     if(watch<0) return 1;
@@ -40,10 +42,13 @@ static int lock_frames(const char *dir,int width,int height,int lift) {
     int w=fmax(1,width*scale),h=fmax(1,height*scale);
     uint32_t *pixels=malloc(w*h*sizeof(*pixels));
     if(!pixels) return 1;
+    struct pixels output={.peer=-1,.listener=-1};
+    if(stream && !open_stream(&output,w,h)) return 1;
+    int mirror=desktop==2 ? backdrop_fd(w,h) : -1;
     int slots[2]={-1,-1},index=0,changed=1,active=0;
-    struct pollfd pf[]={{watch,POLLIN,0},{STDOUT_FILENO,0,0}};
+    struct pollfd pf[]={{watch,POLLIN,0},{STDOUT_FILENO,0,0},{-1,POLLIN,0}};
     double start=now(),next=start,entered=start;
-    int target=0,first=0;
+    int target=0,first=0,returned=0,from=0,last_lift=-1;
     for(;;){
         double time=now();
         if(changed){
@@ -51,29 +56,52 @@ static int lock_frames(const char *dir,int width,int height,int lift) {
             active=read_scene(&start);
             // Leave room for the clock without clipping larger shapes.
             target=scene.shape==6 ? 0 : (int)(h*.01*fmin(lift,fmax(0,49-.52*scene.size)));
+            if(!active && desktop) return 0;
             if(!active) puts("off");
+            else if(first && stream) printf("socket %s\n",address.sun_path);
             next=time;
             changed=0;
         }
+        if(returned){
+            returned=0;
+            from=(int)round(h*return_height());
+            entered=next=time;
+        }
         int delay=-1;
-        if(active && time>=next){
-            int rising=set_slide(time-entered,0,target);
+        int writable=!stream || output.requested;
+        if(active && writable && time>=next){
+            if(first && stream) entered=time;
+            int rising=set_slide(time-entered,from,target);
             draw(pixels,w,h,fmax(0,time-start),NULL);
+            if(mirror>=0 && (index==0 || !animated())){
+                ssize_t size=(ssize_t)w*h*4;
+                if(pwrite(mirror,pixels,size,56)!=size) return 1;
+                if(first) printf("backdrop %s\n",backdrop_path);
+            }
             int wait_ms=rising ? (first ? 250 : 50) : 0;
-            if(!lock_frame(&slots[index],pixels,w,h,wait_ms)) return 1;
+            if(stream){
+                if(!send_frame(&output,pixels)) continue;
+                if(first && desktop) puts("ready");
+                if(!desktop && (first || last_lift!=scene.lift)){
+                    last_lift=scene.lift;
+                    printf("lift %.9f\n",(double)last_lift/h);
+                }
+            } else if(!lock_frame(&slots[index],pixels,w,h,wait_ms)) return 1;
             if(first){
                 first=0;
                 entered=next=time=now();
             }
             index^=1;
-            // Decoding and uploading each frame also costs shell UI time.
+            // Uploading each frame also costs shell UI time.
             double period=1./(rising ? SLIDE_FPS : fmin(scene.fps,30));
             next=(rising || animated()) ? fmax(next+period,time) : INFINITY;
         }
-        if(active && isfinite(next)) delay=fmax(0,ceil((next-now())*1000));
-        int result=poll(pf,2,delay);
+        if(active && (!stream || output.requested) && isfinite(next)) delay=fmax(0,ceil((next-now())*1000));
+        pf[2].fd=output.peer>=0 ? output.peer : output.listener;
+        int result=poll(pf,3,delay);
         if(result<0 && errno==EINTR) continue;
         if(result<0 || pf[1].revents) return 1;
-        if(pf[0].revents&POLLIN) changed=scene_changed(watch,0,0);
+        if(pf[2].revents) receive_stream(&output,&next);
+        if(pf[0].revents&POLLIN) changed=scene_changed(watch,0,desktop,&returned);
     }
 }

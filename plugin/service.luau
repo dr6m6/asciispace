@@ -6,7 +6,10 @@ local scene = scenes.presets[1]
 local library = require("./library.luau")
 local legacy=nil
 local enabled, running, stopping = false, false, false
-local hidden = {}
+local wallpapers = {}
+local native = noctalia.layer~=nil and noctalia.getConfig("native_layer")==true
+local shown=false
+local layerStart,layout=0,""
 
 local function replace(path, text)
     return noctalia.writeFile(path .. ".tmp",text) and noctalia.renameFile(path .. ".tmp",path)
@@ -34,16 +37,19 @@ wallpaper = ]]..noctalia.json.encode(path)..'\n' else ""
     backdrop=path
 end
 local function restore()
+    if shown then
+        shown=false
+        noctalia.layer.hide("background")
+        running=false
+    end
     if backdrop then noctalia.removeFile(backdrop) end
     setBackdrop(nil)
-    for name in pairs(hidden) do noctalia.setWallpaperEnabled(name,true) end
-    hidden={}
+    wallpapers={}
 end
-local function hide()
+local function remember(output)
     for _,out in ipairs(noctalia.outputs()) do
-        if hidden[out.name]==nil then
-            hidden[out.name]=noctalia.wallpaperPath(out.name) or ""
-            noctalia.setWallpaperEnabled(out.name,false)
+        if (not output or output==out.name) and wallpapers[out.name]==nil then
+            wallpapers[out.name]=noctalia.wallpaperPath(out.name) or ""
         end
     end
 end
@@ -71,13 +77,27 @@ local function timedScene()
     return scenes.encode(scene)..string.format("\nclock %.9f %.9f %.9f",at,motion,snow)
 end
 
-local function apply()
+local function outputs()
+    local names={}
+    for _,out in ipairs(noctalia.outputs()) do
+        table.insert(names,out.name.."@"..out.width.."x"..out.height)
+    end
+    return table.concat(names,";")
+end
+local function showLayer()
+    layerStart,layout=os.clock(),outputs()
+    shown,running=true,true
+    noctalia.layer.hide("background")
+    noctalia.layer.show("background")
+end
+
+local function apply(startup)
     if not enabled then
-        restore()
         if running then
-            stopping=true
+            stopping=not shown
             if not replace(dir.."/scene","off") then noctalia.removeFile(dir.."/scene") end
         end
+        restore()
         publish()
         return
     end
@@ -89,12 +109,17 @@ local function apply()
         apply()
         return
     end
-    if not running then
-        local cmd=quote(noctalia.pluginDir().."/asciispace").." "..quote(dir).." ; echo exited"
+    if native and not shown then
+        showLayer()
+    elseif not running then
+        -- During startup the shell still has to map its own background.
+        -- Map ours last so disabling the plugin always reveals that surface.
+        local defer=if startup then "sleep 0.65; " else ""
+        local cmd=defer..quote(noctalia.pluginDir().."/asciispace").." "..quote(dir).." ; echo exited"
         running=noctalia.runStream(cmd,function(line)
             local path=line:match("^backdrop (/.*%.bmp)$")
             if path and enabled and not stopping then setBackdrop(path) end
-            if line=="ready" and enabled and not stopping then hide() end
+            if line=="ready" and enabled and not stopping then remember() end
             if line=="exited" then
                 running=false
                 restore()
@@ -116,6 +141,19 @@ local function apply()
     publish()
 end
 
+state.watch("layerStatus",function(event)
+    if not shown or type(event)~="table" or (event.started or 0)<layerStart then return end
+    if event.status=="ready" then
+        if type(event.path)=="string" and event.path:match("^/[^%c]+/asciispace%-lock%-%w+%.bmp$") then
+            setBackdrop(event.path)
+        end
+        remember(event.output)
+    elseif event.status=="failed" then
+        enabled=false
+        apply()
+        noctalia.notifyError("asciispace","Background layer stopped. Restored the system wallpaper.")
+    end
+end)
 state.watch("switch",function(value)
     if type(value)=="boolean" and enabled~=value then enabled=value; apply() end
 end)
@@ -142,7 +180,7 @@ end
 function update()
     if not enabled or stopping then return end
     for _,out in ipairs(noctalia.outputs()) do
-        local before=hidden[out.name]
+        local before=wallpapers[out.name]
         if before~=nil and before~=(noctalia.wallpaperPath(out.name) or "") then
             enabled=false
             apply()
@@ -151,7 +189,14 @@ function update()
     end
 end
 function onOutputsChanged()
-    if enabled and next(hidden)~=nil then hide() end
+    if not enabled then return end
+    if shown and layout~=outputs() then
+        -- A retained layer runtime can have stale geometry or lose the primary mirror.
+        restore()
+        showLayer()
+    elseif not shown and next(wallpapers)~=nil then
+        remember()
+    end
 end
 function onExit(_,reason)
     if reason=="disable" or reason=="uninstall" then enabled=false;save() end
@@ -171,4 +216,4 @@ if data then
     end
 end
 if library.init(legacy) then legacy=nil end
-apply()
+apply(true)

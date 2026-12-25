@@ -1,5 +1,24 @@
 # performance notes
 
+## desktop output in noctalia 5.8.0
+
+run each mode separately after building the plugin.
+
+```sh
+for mode in direct native; do
+  BACKEND="$mode" nix shell --inputs-from . nixpkgs#sway-unwrapped nixpkgs#grim --command dbus-run-session -- bash tests/headless.sh
+done
+```
+
+luna at 1920 × 1080 with a 24 fps limit, five seconds per sample. cpu usage is a percentage of one core. the test checks that six captures differ and that disabling the plugin restores the previous background.
+
+| output | noctalia | renderer | total |
+|---|---:|---:|---:|
+| direct wayland | 0.0 | 7.0 | 7.0 |
+| noctalia pixel stream | 69.2 | 11.2 | 80.4 |
+
+headless sway used pixman with software rendering. the totals exclude the compositor. hardware acceleration can change the cost of uploading and drawing the stream. this test measures neither delivered frame rate nor power use on niri.
+
 ## wallpaper renderer
 
 build the plugin first, then run the benchmark on a headless 1920 × 1080 sway output.

@@ -1,8 +1,8 @@
 id = "dr6m6/asciispace"
 name = "asciispace"
-version = "0.6.0"
+version = "0.7.0"
 author = "dr6m6"
-plugin_api = 25
+plugin_api = 40
 icon = "sparkles"
 description = "Live ASCII wallpapers, images and snow"
 
@@ -43,3 +43,19 @@ key = "monitor"
 type = "string"
 label_key = "lock.monitor"
 default = ""
+
+[[setting]]
+key = "native_layer"
+type = "bool"
+label_key = "layer.native"
+default = false
+
+[[layer]]
+id = "background"
+entry = "desktop.luau"
+layer = "background"
+anchors = ["top", "bottom", "left", "right"]
+exclusive_zone = -1
+click_through = true
+keyboard = "none"
+output = "all"
