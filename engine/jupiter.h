@@ -9,8 +9,8 @@ static struct jupiter jupiter_at(double utc,double pitch,double cw) {
     struct system_view view=observe(utc);
     // Keep the globe legible on a coarse grid. Compress only the empty
     // space outside the limb, leaving transits and shadows on the disc.
-    double radius=fmax(scene.wide ? 24 : 70.2,2.6*cw/pitch);
-    if(scene.wide) for(int i=0;i<4;i++){
+    double radius=fmax(24,2.6*cw/pitch);
+    for(int i=0;i<4;i++){
         struct vec *m=&view.moons[i].pos;
         double d=hypot(m->x,m->y/.935);
         if(d>1){

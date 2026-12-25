@@ -136,8 +136,8 @@ switching scenes or importing a picture keeps your colors, glow, scale, detail, 
 
 choose **cosmos → jupiter** to keep your current palette and scale. the **jupiter** template starts with warm colors and a wide view. the planet and its four galilean moons start at the current time. at normal speed the changes are subtle over a few seconds. everything runs offline.
 
-- **scene → wide view** compresses distances outside the disc. **close-up** shows the planet in more detail and distant moons can leave the frame. a moon may also pass behind jupiter.
-- **image → scale** resizes the planet and its moons. try 51% with wide view for a small jupiter. stars stay in place across the whole screen.
+- the wide view compresses distances outside the disc to keep the moons in view. a moon may pass behind jupiter.
+- **image → scale** resizes the planet and its moons. try 51% for a small jupiter. stars stay in place across the whole screen.
 - **scene → stars** turns the sky on or off. adjust the amount from 1 to 600. the planet can hide some stars. **moons and shadows** has a separate switch.
 - **moon color** and **star color** follow the text color by default. choose a custom tint for either, or use **follow text color** to link it again.
 - **motion → orbit speed** speeds up the planet and its moons together. try 60× for one minute per second or 3600× for one hour per second. moving between accelerated speeds keeps the current positions. return to 1× to sync with the system clock. templates save the rate and start from the current time.

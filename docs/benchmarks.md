@@ -33,7 +33,7 @@ in a separate file browser check, a directory with 1,025 entries became selectab
 
 ### jupiter
 
-measure the direct wayland renderer with the panel closed. build the plugin first.
+measure the direct wayland renderer with the panel closed. build the plugin first. the current renderer always uses the wide view. the older close-up measurements below are historical.
 
 ```sh
 JUPITER=1 nix shell --inputs-from . nixpkgs#sway-unwrapped --command python3 tests/bench.py

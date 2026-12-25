@@ -66,6 +66,11 @@ static void check_jupiter(void) {
     assert(!parse("25 5 100 0 0 0 80 120 000000 4 FFFFFF 777777 FFFFFF 121 0 0 65 0 1 220 FFFFFF FFFFFF 60 nan 1422083400"));
     assert(parse("25 5 100 0 0 0 80 120 000000 4 FFFFFF 777777 FFFFFF 121 0 0 65 0 1 220 FFFFFF FFFFFF"));
     assert(!scene.orbit_rate && frame_rate()==1);
+    // Previous camera values must produce the same wide framing.
+    draw_at(first,W,H,0,NULL,utc);
+    assert(parse("25 5 100 0 0 0 80 120 000000 4 FFFFFF 777777 FFFFFF 121 0 0 65 1 1 220 FFFFFF FFFFFF"));
+    draw_at(second,W,H,0,NULL,utc);
+    assert(!memcmp(first,second,sizeof first));
     draw_at(first,W,H,0,NULL,utc);
     scene.moon_color[1]=scene.moon_color[2]=0;
     draw_at(second,W,H,0,NULL,utc);

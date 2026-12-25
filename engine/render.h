@@ -20,7 +20,7 @@ struct scene {
     int blur[2*BLUR_RADIUS+1],radius;
     unsigned background;
     double motion_offset,snow_offset;
-    int wide,moons,stars,custom_sky,orbit_rate;
+    int moons,stars,custom_sky,orbit_rate;
     double orbit_at,orbit_utc;
     unsigned char moon_color[3],star_color[3];
     int detail,glow_level,invert,motion,motion_speed;
@@ -32,14 +32,15 @@ static int load_picture(void);
 
 static int parse_at(const char *s,double t) {
     struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220};
+    int legacy_view;
     unsigned ink,glow,moon,star,snow=0xf4f7ff;
     int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x %d %lf %lf",&a.shape,&a.palette,&a.size,
                &a.breathe,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
-               &a.invert,&a.motion,&a.motion_speed,&a.wide,&a.moons,&a.stars,&moon,&star,
+               &a.invert,&a.motion,&a.motion_speed,&legacy_view,&a.moons,&a.stars,&moon,&star,
                &a.orbit_rate,&a.orbit_at,&a.orbit_utc);
     if(n==25 && a.orbit_rate>1 && a.orbit_rate<=3600 &&
        a.orbit_at>=0 && a.orbit_at<1e10 && a.orbit_utc>=0 && a.orbit_utc<1e14) n=22;
-    if(n==22 && a.shape==JUPITER && (unsigned)a.wide<=1 && (unsigned)a.moons<=1 &&
+    if(n==22 && a.shape==JUPITER && (unsigned)legacy_view<=1 && (unsigned)a.moons<=1 &&
        (unsigned)a.stars<=600){
         a.custom_sky=1;
         for(int c=0;c<3;c++){

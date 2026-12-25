@@ -53,7 +53,7 @@ if os.environ.get("JUPITER"):
             line+=f" {int(time.time())} 0 0 0"
         else:
             stars=0 if name=="no-stars-51" else 220
-            line+=f" 0 1 {stars} FFFFFF FFFFFF"
+            line+=f" 1 1 {stars} FFFFFF FFFFFF"
         scenes.append((name,0,shimmer,snow,cap,line))
 
     if os.environ["JUPITER"]=="speed":

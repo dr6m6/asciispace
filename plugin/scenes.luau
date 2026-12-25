@@ -11,12 +11,10 @@ scenes.motions = {"Split","Flap wings","Spin","Bend","Orbit","Unfurl",
 local retired={[12]=true,[15]=true,[18]=true,[19]=true,[20]=true}
 function scenes.restore(s)
     if type(s)~="table" then return s end
-    local oldView=s.shape==scenes.jupiter and s.wide==nil
-    if retired[s.shape] or oldView or s.orbitDate~=nil or s.hold~=nil or s.name=="Triple transit" then
+    if retired[s.shape] or s.wide~=nil or s.orbitDate~=nil or s.hold~=nil or s.name=="Triple transit" then
         local copy=table.clone(s)
         if retired[s.shape] then copy.shape=8 end
-        -- Preserve the framing of saved 0.8 observations, discard the clock.
-        if oldView then copy.wide=copy.orbitDate=="now" end
+        copy.wide=nil
         if copy.name=="Triple transit" then copy.name="Jupiter" end
         copy.orbitDate=nil
         copy.hold=nil
@@ -39,7 +37,7 @@ scenes.presets = {
     {name="Frost", shape=1, color=6, size=94, breathe=true, shimmer=true, snow=44, speed=80, fps=15, bg="#020308"},
     {name="Dusk", shape=2, color=4, size=82, breathe=true, shimmer=true, snow=18, speed=60, fps=12, bg="#090410"},
     {name="Eclipse", shape=5, color=1, size=90, breathe=false, shimmer=true, snow=0, speed=100, fps=10, bg="#060103"},
-    {name="Jupiter",shape=scenes.jupiter,wide=true,color=5,size=100,detail=2,breathe=false,shimmer=false,
+    {name="Jupiter",shape=scenes.jupiter,color=5,size=100,detail=2,breathe=false,shimmer=false,
         snow=0,speed=100,fps=24,bg="#05070F",ink="#FEDEA5",glow="#A15549",motion=true,motionSpeed=100},
 }
 local function hex(s)
@@ -53,7 +51,7 @@ function scenes.encode(s)
         scenes.snowColor(s):sub(2),scenes.glowLevel(s),if s.invert then 1 else 0,
         if s.motion then 1 else 0,s.motionSpeed or s.speed)
     if s.shape==scenes.jupiter then
-        line..=string.format(" %d %d %d %s %s",if s.wide==false then 0 else 1,
+        line..=string.format(" 1 %d %d %s %s",
             if s.moons==false then 0 else 1,if s.stars==false then 0 else s.starCount or 220,
             scenes.moonColor(s):sub(2),scenes.starColor(s):sub(2))
         if (s.orbitSpeed or 1)>1 then
@@ -79,7 +77,6 @@ function scenes.valid(s)
         and (s.motionSpeed==nil or between(s.motionSpeed,1,200))
         and (s.detail==nil or between(s.detail,1,4))
         and (s.orbitSpeed==nil or table.find(scenes.orbitSpeeds,s.orbitSpeed)~=nil)
-        and (s.wide==nil or type(s.wide)=="boolean")
         and (s.moons==nil or type(s.moons)=="boolean")
         and (s.stars==nil or type(s.stars)=="boolean")
         and (s.starCount==nil or between(s.starCount,1,600))

@@ -333,12 +333,6 @@ end
 
 local function jupiterSettings()
     local body={
-        ui.row({gap=5},{
-            button("Close-up",function() edit("wide",false) end,s.wide==false),
-            button("Wide view",function() edit("wide",true) end,s.wide~=false),
-        }),
-        label(if s.wide==false then "Moons can move out of frame." else "Distances outside the planet are compressed."),
-        ui.separator({color="on_surface/0.18"}),
         toggle("Moons and shadows",s.moons~=false,function(v) edit("moons",v) end),
     }
     if s.moons~=false then table.insert(body,color("Moon color","moonColor")) end
@@ -415,10 +409,7 @@ local function source()
         local row=if #shapes[1]<3 then 1 else 2
         table.insert(shapes[row],button(name,function()
             editing=nil
-            if i==scenes.jupiter then
-                tab="Scene"
-                if s.wide==nil then s.wide=true end
-            end
+            if i==scenes.jupiter then tab="Scene" end
             edit("shape",i)
         end,s.shape==i))
     end
