@@ -92,7 +92,7 @@ raise_shape = 32
 
 #### smooth lock and unlock
 
-with `raise_shape` above zero, the figure slides up over 400 ms and slides back down on unlock. snow and shape motion share the desktop timeline. noctalia's own transitions can freeze a screenshot over this movement.
+with `raise_shape` above zero, the figure eases up over 700 ms and slides back down on unlock. the slide targets 60 fps and adds motion blur to the moving figure. the snow stays sharp. once the figure settles, the usual frame rate resumes. noctalia's own transitions can freeze a screenshot over this movement.
 
 to skip those transitions, run this once after setting up the widget. while the scene is active, noctalia will use the first display's ascii wallpaper without blur or tint until the live widget appears. this applies to every lock screen. a brief gap is still possible while the compositor switches surfaces.
 

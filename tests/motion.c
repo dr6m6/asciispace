@@ -80,7 +80,37 @@ int main(void){
     assert(!memcmp(first,second,sizeof first));
     assert(!parse_clock("clock 5008 0 0",5007,&anchor));
     assert(!parse_clock("clock 5000 nan 1",5007,&anchor));
-    assert(slide(0)==0 && slide(.2)==.5 && slide(.4)==1 && slide(120)==1);
-    for(int i=1;i<=12;i++) assert(slide(i/30.)>slide((i-1)/30.));
+    assert(slide(0)==0 && slide(.70)==1 && slide(120)==1);
+    assert(fabs(slide(.14)-.10)<1e-8 && fabs(slide(.46)-.90)<1e-8);
+    for(int i=1;i<=700;i++) assert(slide(i*.001)>slide((i-1)*.001));
+    for(int i=1;i<42;i++){
+        double t=i/60.;
+        assert(set_slide(t,0,345));
+        int up=scene.lift,total=0,kernel[2*BLUR_RADIUS+1];
+        memcpy(kernel,scene.blur,sizeof kernel);
+        assert(set_slide(t,345,0) && scene.lift+up==345);
+        for(int j=-BLUR_RADIUS;j<=BLUR_RADIUS;j++){
+            total+=scene.blur[BLUR_RADIUS+j];
+            assert(scene.blur[BLUR_RADIUS+j]==kernel[BLUR_RADIUS-j]);
+        }
+        assert(total==256);
+    }
+    // A one-pixel highlight streaks vertically without bleeding across
+    // columns or shifting the background, even at the edge of the frame.
+    assert(parse("4 3 30 0 0 147 30 25 112233"));
+    assert(set_slide(.25,0,345) && scene.radius>=5);
+    uint32_t line[3*17];
+    for(int i=0;i<51;i++) line[i]=scene.background;
+    line[25]=0xffffff;
+    blur_figure(line,3,17,0,0,3,17);
+    assert(line[25]<0xffffff && line[25]>line[22] && line[22]>scene.background);
+    for(int i=0;i<51;i++) if(i%3!=1 || i<3 || i>=48) assert(line[i]==scene.background);
+    draw(first,W,H,1,NULL);
+    scene.radius=0;
+    draw(second,W,H,1,NULL);
+    assert(memcmp(first,second,sizeof first));
+    for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
+    assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
+    assert(!set_slide(.25,0,0) && !scene.radius);
     puts("ok: six moving silhouettes, wing span, independent speed, idle frames");
 }

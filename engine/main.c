@@ -27,7 +27,7 @@ struct output {
     struct wp_viewport *viewport;
     struct wl_callback *frame;
     struct buffer buf[2];
-    int w,h,dirty,lift;
+    int w,h,dirty,returning;
     double next,return_start,return_height;
 };
 static struct output outputs[16];
@@ -183,21 +183,20 @@ static void resume_desktop(void) {
 }
 
 static int update(struct output *o,double time,double start) {
-    if(!o->w || o->frame || (!animated() && !o->dirty && !o->lift)) return -1;
+    if(!o->w || o->frame || (!animated() && !o->dirty && !o->returning)) return -1;
     struct buffer *b=&o->buf[o->buf[0].busy?1:0];
     if(b->busy) return -1;
     if(!o->dirty && o->next>time) return (int)ceil((o->next-time)*1000);
     int fresh=!b->wl;
     if(fresh) allocate(b,o->w,o->h);
     if(!o->return_start) o->return_start=time;
-    scene.lift=(int)round(o->h*o->return_height*(1-slide(time-o->return_start)));
-    o->lift=scene.lift;
-    if(b->cache && (o->dirty || scene.lift)) b->cache->valid=0;
-    draw(b->pixels,o->w,o->h,time-start,scene.lift ? NULL : b->cache);
+    o->returning=set_slide(time-o->return_start,(int)round(o->h*o->return_height),0);
+    if(b->cache && (o->dirty || o->returning)) b->cache->valid=0;
+    draw(b->pixels,o->w,o->h,time-start,o->returning ? NULL : b->cache);
     if(fresh && b->offset) printf("backdrop %s\n",backdrop_path);
     wl_surface_attach(o->surface,b->wl,0,0);
     wl_surface_damage(o->surface,0,0,INT32_MAX,INT32_MAX);
-    if(animated() || scene.lift){
+    if(animated() || o->returning){
         o->frame=wl_surface_frame(o->surface);
         wl_callback_add_listener(o->frame,&frames,o);
     }
@@ -205,7 +204,7 @@ static int update(struct output *o,double time,double start) {
     commits++;
     // Keep an absolute deadline. Reset after a pause instead of catching up
     // on missed frames. The compositor must still signal frame_done.
-    double period=1./(scene.lift ? fmax(30,scene.fps) : scene.fps);
+    double period=1./(o->returning ? fmax(SLIDE_FPS,scene.fps) : scene.fps);
     if(o->dirty || o->next+period<=time) o->next=time;
     o->next+=period;
     b->busy=1; o->dirty=0;

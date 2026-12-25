@@ -4,9 +4,13 @@
 #include <string.h>
 #include "assets.h"
 
+enum { SLIDE_FPS=60, BLUR_RADIUS=9 };
+static const double slide_duration=.70;
+
 struct scene {
     int shape, palette, size, breathe, shimmer, snow, speed, fps;
     int lift;
+    int blur[2*BLUR_RADIUS+1],radius;
     unsigned background;
     double motion_offset,snow_offset;
     int detail,glow_level,invert,motion,motion_speed;
@@ -58,11 +62,42 @@ static inline int parse_clock(const char *line,double time,double *start) {
     return 1;
 }
 
-// The lock widget rises from the desktop position. On return the desktop
-// starts at the last submitted height, including interrupted transitions.
+// Cubic Hermite segments. The shared tangents carry velocity through
+// the interior keys, leaving a longer, softer approach to the last pose.
 static inline double slide(double seconds) {
-    double t=fmin(1.,fmax(0.,seconds/.40));
-    return t*t*(3-2*t);
+    static const struct { double time,position,speed; } key[]={
+        {0,0,0}, {.14,.10,2.11}, {.28,.54,3.13}, {.46,.90,1.09}, {slide_duration,1,0}
+    };
+    if(seconds<=0) return 0;
+    if(seconds>=slide_duration) return 1;
+    int i=0;
+    while(seconds>key[i+1].time) i++;
+    double dt=key[i+1].time-key[i].time;
+    double t=(seconds-key[i].time)/dt,u=1-t;
+    return key[i].position+ t*t*(1+2*u)*(key[i+1].position-key[i].position)
+           +dt*t*u*(u*key[i].speed-t*key[i+1].speed);
+}
+
+// Sample a centered 10 ms exposure along the actual path. A quarter
+// of the weight stays at the current pose to preserve the ASCII texture.
+static inline int set_slide(double seconds,int from,int to) {
+    scene.radius=0;
+    if(from==to || seconds>=slide_duration){scene.lift=to;return 0;}
+    double distance=to-from;
+    scene.lift=from+(int)round(distance*slide(seconds));
+    if(seconds<=0) return 1;
+    memset(scene.blur,0,sizeof scene.blur);
+    for(int i=0;i<32;i++){
+        double sample=seconds+(i<24 ? (i-11.5)*.010/24 : 0);
+        double shift=from+distance*slide(sample)-scene.lift;
+        shift=fmin(BLUR_RADIUS,fmax(-BLUR_RADIUS,shift));
+        int row=(int)floor(shift),fraction=(int)round((shift-row)*8);
+        scene.blur[BLUR_RADIUS+row]+=8-fraction;
+        if(fraction) scene.blur[BLUR_RADIUS+row+1]+=fraction;
+        int radius=(int)ceil(fabs(shift));
+        if(radius>scene.radius) scene.radius=radius;
+    }
+    return 1;
 }
 
 static int parse(const char *s) { return parse_at(s,0); }
@@ -95,6 +130,29 @@ static void glyph(uint32_t *dst,int w,int h,int x,int y,int size,unsigned ch,uin
     }
 }
 
+// Filter only the figure and glow, before drawing snow. Copy one column
+// at a time so subsequent samples never read already blurred pixels.
+static void blur_figure(uint32_t *dst,int w,int h,int left,int top,int right,int bottom) {
+    int r=scene.radius;
+    top=fmax(0,top-r);
+    bottom=fmin(h,bottom+r);
+    uint32_t column[bottom-top+2*r];
+    for(int x=left;x<right;x++){
+        for(int i=0;i<r;i++) column[i]=column[bottom-top+r+i]=scene.background;
+        for(int y=top;y<bottom;y++) column[y-top+r]=dst[y*w+x];
+        for(int y=top;y<bottom;y++){
+            // Separate red and blue by one byte. All weights sum to 256.
+            unsigned rb=0x800080,g=0x8000;
+            for(int i=-r;i<=r;i++){
+                unsigned pixel=column[y-top+r+i],weight=scene.blur[BLUR_RADIUS+i];
+                rb+=(pixel&0xff00ff)*weight;
+                g+=(pixel&0xff00)*weight;
+            }
+            dst[y*w+x]=((rb>>8)&0xff00ff)|((g>>8)&0xff00);
+        }
+    }
+}
+
 static void backdrop(uint32_t *dst,int w,int h,double t) {
     const unsigned char (*pal)[3]=scene.colors;
     const unsigned bg=scene.background;
@@ -116,6 +174,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
     // use a coarser sampling stride so neighbouring letters remain separate.
     const double step=fmax(1.,5.85/pitch);
     int nx=(int)(COLS/2/step),ny=(int)(ROWS/2/step);
+    int left=w,right=0,top=h,bottom=0;
     for(int j=-ny;j<ny;j++){
         double v=(j+.5)*step;
         int y=(int)(center_y+v*spacing*1.5);
@@ -136,6 +195,12 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
             int x0=(int)(w*.5+i*step*spacing),x1=(int)(w*.5+(i+1)*step*spacing);
             if(x0<0 || x1>w) continue;
             int x=(x0+x1)/2;
+            if(scene.radius){
+                if(x0<left) left=x0;
+                if(x1>right) right=x1;
+                if(y0<top) top=y0;
+                if(y1>bottom) bottom=y1;
+            }
             double pulse=scene.shimmer?sin(time*(1.1+unit(k)*1.2)+unit(k+17)*6.28):0;
             double shine=cell[1]/255.*(1.11+.22*pulse+.06*phase);
             double halo=(cell[2]*.21+cell[3]*.71)/255.*(.9+.12*unit(k+50)+.13*phase);
@@ -158,6 +223,8 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
             }
         }
     }
+    if(scene.radius && right>left)
+        blur_figure(dst,w,h,fmax(0,left-6),top-8,fmin(w,right+6),bottom+8);
 }
 
 // Only save pixels under moving glyphs. Rewind in reverse order when
