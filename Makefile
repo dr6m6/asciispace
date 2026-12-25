@@ -19,11 +19,11 @@ build/%.h: build/%.xml
 build/%.c: build/%.xml
 	wayland-scanner private-code $< $@
 
-plugin/asciispace: engine/main.c engine/lock.h engine/stream.h engine/preview.h engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
+plugin/asciispace: engine/main.c engine/lock.h engine/stream.h engine/preview.h engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
 	$(CC) $(CFLAGS) $(filter %.c,$^) $(LDLIBS) -o build/asciispace
 	mv build/asciispace $@
 
-build/%-test: tests/%.c engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/picture.h build/assets.h
+build/%-test: tests/%.c engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h
 	$(CC) $(CFLAGS) -Iengine $< -lm -o $@
 
 check: all build/picture-test build/motion-test
@@ -37,7 +37,7 @@ check: all build/picture-test build/motion-test
 # Keep an installable copy for Noctalia hosts predating [[layer]].
 legacy: all
 	mkdir -p build/legacy/translations
-	cp plugin/asciispace plugin/browse.mjs $(filter-out plugin/service.luau plugin/desktop.luau,$(wildcard plugin/*.luau)) build/legacy/
+	cp plugin/asciispace plugin/astronomy-license.txt plugin/browse.mjs $(filter-out plugin/service.luau plugin/desktop.luau,$(wildcard plugin/*.luau)) build/legacy/
 	cp plugin/translations/*.json build/legacy/translations/
 	sed -e 's/^plugin_api = 40$$/plugin_api = 25/' -e '/^\[\[setting\]\]/,$$d' plugin/plugin.toml > build/legacy/plugin.toml
 	sed 's/^local native = .*/local native = false/' plugin/service.luau > build/legacy/service.luau

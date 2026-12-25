@@ -7,17 +7,23 @@ local selecting=false
 local render
 local preview=require("./preview.luau")
 local palettes=require("./palettes.luau")
-local tab="Image"
-local editing
+local tab=if s.shape==scenes.jupiter then "Orbit" else "Image"
+local editing,dateDraft
 local collections={"Shapes","Live scenes","Cosmos","Nature"}
+local members={{1,2,3,4,5,6},{8,9,10,11,13},{14,16,17,scenes.jupiter},{21,22,23,24,25}}
 local function collection(shape)
-    return if shape<=7 then 1 else 2+math.floor((shape-8)/6)
+    for i,ids in ipairs(members) do
+        if table.find(ids,shape) then return i end
+    end
+    return 1
 end
 local group=collection(s.shape)
 local function sync()
     local previous=s.shape
     s=table.clone(state.get("scene") or s)
     if previous~=s.shape then group=collection(s.shape) end
+    if s.shape==scenes.jupiter and previous~=s.shape then tab="Orbit" end
+    if s.shape~=scenes.jupiter and tab=="Orbit" then tab="Image" end
     s.glowLevel=scenes.glowLevel(s)
     s.motionSpeed=s.motionSpeed or s.speed
     s.detail=s.detail or 3
@@ -321,9 +327,66 @@ local function paletteList()
     return ui.column({key="palettes",gap=12},body)
 end
 
+local function orbitTime()
+    local clock=state.get("orbitClock")
+    if not clock then return "" end
+    local phase=clock.phase+math.max(0,os.clock()-clock.at)*clock.rate
+    local utc=if clock.epoch==0 then 1422075420+(phase%12)*1110 else clock.epoch+phase*1110
+    return os.date("!%Y-%m-%d %H:%M UTC",math.floor(utc))
+end
+local function orbitSettings()
+    local date=s.orbitDate
+    local custom=date and date~="now"
+    local function start(value)
+        dateDraft=nil
+        if value==date then
+            state.set("restartOrbit",os.clock())
+        else
+            edit("orbitDate",value)
+        end
+    end
+    local function applyDate(value)
+        if not scenes.utc(value) then
+            noctalia.notifyError("asciispace","Enter a UTC date from 2000 to 2099 as YYYY-MM-DD HH:MM.")
+            return
+        end
+        start(value)
+    end
+    local initial=if custom then date elseif date=="now" then os.date("!%Y-%m-%d %H:%M",state.get("orbitClock").epoch)
+        else "2015-01-24 07:10"
+    return ui.column({key="orbit",gap=13},{
+        title("Jupiter and the Galilean moons"),
+        ui.row({gap=6},{
+            button("Triple transit",function() start(nil) end,date==nil),
+            button("From now",function() start("now") end,date=="now"),
+        }),
+        label(if not date then "24 Jan 2015 · 04:57–08:39 UTC · repeats"
+            elseif custom then "Starting at "..date.." UTC"
+            else "Starts at the current time and runs forward."),
+        ui.row({gap=8,align="center"},{
+            label("UTC"),
+            ui.input({key="utc-"..tostring(date),value=dateDraft or initial,flexGrow=1,
+                placeholder="YYYY-MM-DD HH:MM",onChange=function(v) dateDraft=v end,onSubmit=applyDate}),
+            button("Set date",function() applyDate(dateDraft or initial) end,custom==true),
+        }),
+        ui.separator({color="on_surface/0.18"}),
+        toggle("Wide view · compressed distances",scenes.wide(s),function(v) edit("wide",v) end),
+        toggle("Orbit",s.motion,function(v) edit("motion",v) end),
+        adjust("Speed","motionSpeed",1,200,1,"%"),
+        ui.row({justify="space_between"},{
+            label(if s.motion then string.format("%.1f min / sec",s.motionSpeed*.185) else "Paused"),
+            label(orbitTime()),
+        }),
+        ui.row({gap=6},{
+            button("Restart",function() start(date) end,false),
+            button("Load demo",function() dateDraft=nil;choose(-4) end,false),
+        }),
+    })
+end
 local snowCount=44
 local function settings()
     if editing then return editor() end
+    if tab=="Orbit" then return orbitSettings() end
     if tab=="Palettes" then return paletteList() end
     local picture=s.shape==7
     local body={}
@@ -368,12 +431,13 @@ local function source()
     for i,name in ipairs(collections) do
         table.insert(tabs,button(name,function() group=i;render() end,group==i))
     end
-    local first=if group==1 then 1 else 8+6*(group-2)
-    for i=first,first+5 do
+    for _,i in ipairs(members[group]) do
         local name=scenes.names[i]
-        if not name then continue end
         local row=if #shapes[1]<3 then 1 else 2
-        table.insert(shapes[row],button(name,function() edit("shape",i) end,s.shape==i))
+        table.insert(shapes[row],button(name,function()
+            if i==scenes.jupiter then tab="Orbit";editing=nil end
+            edit("shape",i)
+        end,s.shape==i))
     end
     local quick={}
     local lib=state.get("library") or {items={}}
@@ -421,7 +485,9 @@ render=function()
     if browsing then catalog(state.get("library") or {items={},hidden=0});return end
     local active=state.get("active")==true
     local tabs={}
-    for _,name in ipairs({"Image","Motion","Snow","Palettes"}) do
+    local names={"Image","Motion","Snow","Palettes"}
+    if s.shape==scenes.jupiter then table.insert(names,1,"Orbit") end
+    for _,name in ipairs(names) do
         table.insert(tabs,button(name,function() tab=name;editing=nil;deleting=nil;render() end,tab==name))
     end
     panel.render(ui.column({key="studio",gap=18},{
@@ -450,13 +516,21 @@ function onOpen()
 end
 function onClose()
     opened=false
+    dateDraft=nil
     -- Noctalia restores its last tree before onOpen, so drop temporary paths.
     panel.render(ui.column({},{}))
     preview.stop()
     if selecting then files.close();selecting=false end
 end
+local lastOrbitTick=0
 function onFrameTick(delta)
-    if opened and not selecting and not browsing then preview.tick(s,delta) end
+    if opened and not selecting and not browsing then
+        preview.tick(s,delta)
+        if s.shape==scenes.jupiter and s.motion and tab=="Orbit" and os.clock()-lastOrbitTick>.25 then
+            lastOrbitTick=os.clock()
+            render()
+        end
+    end
 end
 state.watch("scene",function()
     sync()

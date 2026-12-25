@@ -1,6 +1,6 @@
 # asciispace
 
-live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 19 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
+live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 20 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
 
 ![a lilac ascii moth slowly folding and spreading its wings](docs/demos/moth.gif)
 
@@ -126,11 +126,23 @@ select **live scenes** below the preview. try **luna** for a cratered globe that
 
 **saturn** has a moon that passes behind the planet. **jelly** pulses and trails its tentacles. **bloom** opens in layers and **tide** moves the reflection of a sunset on water.
 
-**cosmos** adds a black hole with a swirling disk, a solar eclipse and a spiral galaxy.
+**cosmos** adds a black hole with a swirling disk, a solar eclipse, a spiral galaxy and [jupiter](#jupiter).
 
 **nature** adds northern lights, falling cherry blossoms, a gliding manta ray, a blinking eye and mountain peaks in drifting fog.
 
 switching scenes or importing a picture keeps your colors, glow, scale, detail, snow and motion settings. if the figure is still, turn on the first toggle in **motion**. loading a template restores its saved settings. older templates for retired scenes use luna with the original settings.
+
+### jupiter
+
+choose **cosmos → jupiter → orbit**. **load demo** applies the amber palette, classic letters and 24 fps of the **triple transit** template. selecting jupiter alone keeps your current settings. turn on **orbit** to start motion.
+
+- **triple transit** replays 04:57–08:39 utc on 24 january 2015. watch io, europa and callisto cross jupiter in the [event photographed by hubble](https://science.nasa.gov/missions/hubble/hubble-captures-rare-triple-moon-conjunction/). at 100% the sequence repeats every 12 seconds.
+- **from now** starts at your computer's current time. time accelerates from there. **restart** picks up the current time again.
+- **set date** starts from a utc date and time between 2000 and 2099. enter `2015-01-24 07:10` to see all three moons on the disc. switch off **orbit** first to hold the view.
+
+at 100% speed, one second advances the system by 18½ minutes. the utc readout shows the simulated time. save a template while paused to keep that instant.
+
+**wide view** compresses distances outside the disc to fit the four galilean moons at 100% scale. a moon may be behind the planet. switch wide view off for a close-up. the moons and shadows are enlarged, the cloud patterns and stars are decorative, and the orbital calculations are approximate. everything runs offline.
 
 ### slow down the wings
 
@@ -193,4 +205,4 @@ see [build checks and renderer internals](docs/development.md), [performance exp
 
 ## license
 
-asciispace is licensed under [gpl-3.0](LICENSE), version 3 only. the [layer-shell protocol](engine/wlr-layer-shell-unstable-v1.xml) keeps its [original license](docs/development.md#layer-shell-protocol-notice).
+asciispace is licensed under [gpl-3.0](LICENSE), version 3 only. the [layer-shell protocol](engine/wlr-layer-shell-unstable-v1.xml) keeps its [original license](docs/development.md#layer-shell-protocol-notice). the orbital series and calculations adapted from astronomy engine retain their [mit license](plugin/astronomy-license.txt).

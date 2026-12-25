@@ -54,3 +54,27 @@ for(let j=0;j<=160;j++){
   emit('{'+row.join(',')+'},')
 }
 emit('};')
+
+// A cylindrical cloud map for Jupiter. Wrap the noise across the far
+// meridian and keep the vortex on the same rotating surface as the belts.
+const gas=noiseTable(random(15))
+const bell=x=>Math.exp(-x*x)
+emit('static const unsigned char jovian[193][512]={')
+for(let j=0;j<=192;j++){
+  const v=j/96-1
+  const row=Array.from({length:512},(_,i)=>{
+    const u=(i-256)*Math.PI/256
+    const n=(f,y)=>gas(f*Math.sin(u),y+f*(1-Math.cos(u))*.18)
+    const r=Math.hypot((u-.39)/.19,(v-.36)/.086)
+    const angle=Math.atan2((v-.36)*2,u-.39)
+    const a=v+.018*n(4,13*v)+.009*n(13,23*v)+.003*n(45,65*v)+.049*bell((r-1.08)*1.58)*Math.sin(angle)
+    const bands=.47+.12*Math.cos(a*44)+.05*Math.cos(a*128)+.09*n(10,107*a)+.06*n(55,155*a)
+      -.26*bell((Math.abs(a)-.235)/.077)-.17*bell((Math.abs(a)-.57)/.05)
+      +.25*bell((Math.abs(a)-.35)/.035)+.15*bell(a/.118)-.19*Math.abs(a)
+    const storm=.18+.06*Math.sin(21*r+3*angle)+.49*bell((r-1.06)/.18)
+    const mix=Math.min(1,Math.max(0,(1.36-r)*4))
+    return Math.max(0,Math.min(255,Math.round((bands+(storm-bands)*mix)*255)))
+  })
+  emit('{'+row.join(',')+'},')
+}
+emit('};')

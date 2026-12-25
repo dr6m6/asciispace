@@ -83,7 +83,11 @@ end
 function preview.change(s)
     if not refresh then return end
     preview.failed=false
-    if ui.pixelStream then stream(s);return end
+    if ui.pixelStream then
+        panel.setNeedsFrameTick(s.shape==scenes.jupiter and s.motion==true)
+        stream(s)
+        return
+    end
     frame=scenes.encode(s)
     panel.setNeedsFrameTick(s.breathe or s.shimmer or s.snow>0 or (s.shape~=7 and s.motion==true))
     request()

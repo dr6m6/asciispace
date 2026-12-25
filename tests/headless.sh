@@ -184,6 +184,47 @@ grep -q '"enabled":false' "$session"
 click 760 645
 click 569 688
 grep -q '"shape":14' "$session"
+# Jupiter shares the active palette until Load demo is selected.
+click 715 730
+grep -q '"shape":26' "$session"
+grep -q '"motion":false' "$session"
+grep -q '"detail":4' "$session"
+click 1300 723
+grep -q '"name":"Triple transit"' "$session"
+grep -q '"motion":true' "$session"
+grim "$HOME/jupiter.png"
+preview transit
+sleep .5
+preview orbit
+if cmp -s "$HOME/transit.png" "$HOME/orbit.png"; then exit 1; fi
+click 1300 405
+grep -q '"orbitDate":"now"' "$session"
+click 1385 250
+sleep .5
+python3 - "$dir/scene" <<'PYTEST'
+import sys,time
+with open(sys.argv[1]) as f:
+    scene=f.readline().split()
+assert len(scene)==21 and scene[0]=="25" and scene[18]=="1"
+assert abs(float(scene[17])-time.time())<10
+PYTEST
+click 1040 405
+click 1350 485
+grep -q '"orbitDate":"2015-01-24 07:10"' "$session"
+grep -q ' 1422083400 0 ' "$dir/scene"
+click 1385 595
+grep -q '"motion":false' "$session"
+preview paused
+sleep .5
+preview held
+cmp "$HOME/paused.png" "$HOME/held.png"
+click 1040 725
+preview restart
+if cmp -s "$HOME/paused.png" "$HOME/restart.png"; then exit 1; fi
+click 1385 550
+grep -q ' 1422083400 1 ' "$dir/scene"
+click 1385 250
+sleep .6
 click 860 645
 click 825 735
 grep -q '"shape":25' "$session"
@@ -311,7 +352,7 @@ click 1383 430
 click 1347 430
 grim "$HOME/hidden.png"
 grep -q '"1":true' "$dir/templates.json"
-click 940 555
+click 940 617
 grep -q '"hidden":{}' "$dir/templates.json"
 click 1325 367
 grep -q '"fps":29' "$session"

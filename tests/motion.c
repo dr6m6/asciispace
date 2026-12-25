@@ -14,7 +14,58 @@ static int span(const uint32_t *pixels) {
     return right-left;
 }
 
+static void check_jupiter(void) {
+    // Independent JPL Horizons projections for the two Hubble exposures
+    // on 2015-01-24. Coordinates in equatorial radii, +y south.
+    struct system_view early=observe(1422057600.+388*60);
+    struct system_view late=observe(1422057600.+430*60);
+    const double xy[4][4]={
+        {.365,-.025,.974,-.025},{-1.449,.028,-.972,.025},
+        {0},{-.929,-.151,-.637,-.150}
+    };
+    for(int i=0;i<4;i++){
+        struct moon a=early.moons[i],b=late.moons[i];
+        if(i==2){
+            assert(a.pos.x < -14 && b.pos.x < -14 && !a.casts && !b.casts);
+            continue;
+        }
+        assert(hypot(a.pos.x-xy[i][0],a.pos.y-xy[i][1])<.015);
+        assert(hypot(b.pos.x-xy[i][2],b.pos.y-xy[i][3])<.015);
+        assert(a.casts && a.pos.z>0 && b.pos.z>0);
+        assert(b.casts==(i!=0));
+    }
+    assert(fabs(early.moons[0].shadow.x-.614)<.015);
+    assert(fabs(late.moons[1].shadow.x+.550)<.015);
+    assert(fabs(late.moons[3].shadow.x-.610)<.015);
+    assert(parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 0 0 0 0"));
+    assert(orbit_utc(0)==1422075420 && orbit_utc(12)==orbit_utc(0));
+    draw(first,W,H,0,NULL);
+    draw(second,W,H,12,NULL);
+    assert(!memcmp(first,second,sizeof first));
+    assert(parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 1422075420 1 0 0"));
+    assert(orbit_utc(12)==1422075420+12*1110);
+    draw(second,W,H,0,NULL);
+    assert(memcmp(first,second,sizeof first));
+    // At 720p and 25% scale the wide view still needs a visible globe
+    // between the four central coarse glyphs.
+    struct jupiter wide=jupiter_at(orbit_utc(0),1,12);
+    assert(wide.radius>hypot(6,9) && wide.min_moon<1);
+    assert(fabs(wide.view.moons[2].pos.x)<5);
+    scene.detail=1;
+    scene.size=25;
+    draw(second,W,H,0,NULL);
+    int warm=0;
+    for(int y=H/2-24;y<H/2+24;y++) for(int x=W/2-24;x<W/2+24;x++){
+        unsigned pixel=second[y*W+x];
+        warm+=(pixel>>16)>100 && (pixel>>16)>(pixel&255);
+    }
+    assert(warm>10);
+    assert(!parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 0 2 0 0"));
+    assert(!parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 nan 1 0 0"));
+}
+
 int main(void){
+    check_jupiter();
     const char *legacy="1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0";
     assert(parse(legacy) && !animated() && !scene.invert && scene.motion_speed==75);
     assert(!parse("1 1 100 0 0 0 75 15 000000 3 ffffff 777777 ffffff 0 0 1"));
@@ -75,7 +126,7 @@ int main(void){
         }
         scene.detail=3;
     }
-    assert(count==19);
+    assert(count==20);
     assert(parse("7 3 200 0 0 0 100 24 000000"));
     draw(first,W,H,0,NULL);
     assert(span(first)>100);
@@ -138,5 +189,5 @@ int main(void){
     for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
     assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
     assert(!set_slide(.25,0,0) && !scene.radius);
-    puts("ok: 19 moving scenes, wing span, independent speed, idle frames");
+    puts("ok: 20 moving scenes, wing span, independent speed, idle frames");
 }
