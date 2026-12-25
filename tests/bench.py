@@ -5,14 +5,15 @@ import os, json, subprocess, tempfile, time
 root = Path.cwd()
 seconds = float(os.environ.get("SECONDS_PER_CASE","6"))
 hz = int(os.environ.get("TEST_HZ","144"))
+renderer=Path(os.environ.get("RENDERER",root/"plugin/asciispace")).resolve()
 scenes = [("static",0,0,0,120),("snow",0,0,44,60),("motion",1,1,0,60)]
 scenes.extend(("frost",1,1,44,fps) for fps in [15,30,60,90,120])
 scenes.append(("blizzard",1,1,160,120))
 
-def measure(home, name,breathe,shimmer,snow,fps):
+def measure(home, name,breathe,shimmer,snow,fps,settings=None):
     scene=home/"scene"
-    scene.write_text(f"0 5 94 {breathe} {shimmer} {snow} 80 {fps} 020308")
-    with subprocess.Popen([root/"plugin/asciispace", home],stdout=subprocess.PIPE,text=True) as proc:
+    scene.write_text(settings or f"0 5 94 {breathe} {shimmer} {snow} 80 {fps} 020308")
+    with subprocess.Popen([renderer, home],stdout=subprocess.PIPE,text=True) as proc:
         try:
             assert proc.stdout.readline().strip()=="ready"
             def sample():
@@ -33,7 +34,25 @@ def measure(home, name,breathe,shimmer,snow,fps):
         finally:
             if proc.poll() is None: proc.kill()
     cpu=(after-before)/1e9*100/dt
-    print(f"{name:10} {fps:3d} {count/dt:6.1f} {cpu:6.2f} {rss/1024:5.2f}",flush=True)
+    print(f"{name:14} {fps:3d} {count/dt:6.1f} {cpu:6.2f} {rss/1024:5.2f}",flush=True)
+
+if os.environ.get("JUPITER"):
+    scenes=[]
+    baseline=os.environ["JUPITER"]=="baseline"
+    cases=[
+        ("ultra-51",51,4,120,0,0), ("classic-100",100,2,24,0,0),
+        ("ultra-100",100,4,120,0,0), ("snow-51",51,4,60,44,0),
+        ("shimmer-51",51,4,24,0,1)]
+    if not baseline:
+        cases.append(("no-stars-51",51,4,120,0,0))
+    for name,size,detail,cap,snow,shimmer in cases:
+        line=f"25 5 {size} 0 {shimmer} {snow} 80 {cap} 000000 {detail} FFFFFF 777777 F4F7FF 121 0 1 65"
+        if baseline:
+            line+=f" {int(time.time())} 0 0 0"
+        else:
+            stars=0 if name=="no-stars-51" else 220
+            line+=f" 0 1 {stars} FFFFFF FFFFFF"
+        scenes.append((name,0,shimmer,snow,cap,line))
 
 with tempfile.TemporaryDirectory(dir=root/"build") as tmp:
     home=Path(tmp)
@@ -51,7 +70,7 @@ with tempfile.TemporaryDirectory(dir=root/"build") as tmp:
             mode=json.loads(subprocess.check_output(["swaymsg","-t","get_outputs","-r"]))[0]["current_mode"]
             print(mode,seconds,"seconds per case",flush=True)
             assert mode["width"]==1920 and mode["height"]==1080
-            print("scene      cap   fps   cpu%   MiB")
+            print("scene          cap   fps   cpu%   MiB")
             for case in scenes: measure(home,*case)
         finally:
             wm.terminate()

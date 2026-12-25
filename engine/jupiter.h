@@ -1,19 +1,5 @@
 #include "orbits.h"
 
-// The plugin shares an orbit clock between studio, desktop and lock screen.
-// Standalone renders can instead seek by passing elapsed motion seconds.
-static double orbit_utc(double elapsed) {
-    if(scene.orbit_at){
-        struct timespec ts;
-        clock_gettime(CLOCK_MONOTONIC,&ts);
-        double dt=ts.tv_sec+ts.tv_nsec*1e-9-scene.orbit_at;
-        elapsed=scene.orbit_phase+(scene.motion ? fmax(0,dt)*scene.motion_speed*.01 : 0);
-    }
-    // Replay the 2015 triple transit from 04:57 to 08:39 UTC in 12 s.
-    if(!scene.epoch) return 1422075420.+fmod(elapsed,12.)*1110;
-    return scene.epoch+elapsed*1110;
-}
-
 struct jupiter {
     struct system_view view;
     double turn,radius,min_moon;
@@ -33,7 +19,7 @@ static struct jupiter jupiter_at(double utc,double pitch,double cw) {
             m->y*=scale;
         }
     }
-    return (struct jupiter){view,fmod((utc-1422081600.)/35700,1.)*2*M_PI,
+    return (struct jupiter){view,fmod(utc/35700,1.)*2*M_PI,
         radius,1.55*cw/(pitch*radius)};
 }
 
@@ -55,7 +41,6 @@ static int jupiter_cell(const struct jupiter *p,double u,double v,unsigned k,uns
     const double d2=x*x+sq(y/.935);
     const double grain=unit(k+912);
     double light=0,glow=0,moon=0;
-    int mark=0;
     if(d2<=1){
         double z=sqrt(1-d2),edge=sqrt(d2)-1;
         double albedo=clouds(atan2(x,z)-p->turn,y/.935+.006*z);
@@ -67,21 +52,17 @@ static int jupiter_cell(const struct jupiter *p,double u,double v,unsigned k,uns
             double edge=sqrt(d2)-1;
             glow=.32*exp(-edge*10)+.041*exp(-edge*2.5);
         }
-        if(unit(k+514)<.006){
-            light=.09+sq(sq(grain))*.65;
-            mark=grain>.95 ? '+' : grain>.88 ? '*' : '.';
-        }
     }
     static const double radii[]={.054,.049,.071,.064};
-    for(int i=0;i<4;i++){
+    if(scene.moons && d2<=1) for(int i=0;i<4;i++){
         const struct moon *m=&p->view.moons[i];
-        if(m->casts && d2<=1){
+        if(m->casts){
             double r=sqrt(sq(x-m->shadow.x)+sq(y-m->shadow.y))/radii[i];
             light*=fade((r-.77)*2.8);
             glow*=fade((r-.8)*2);
         }
     }
-    for(int i=3;i>=0;i--){
+    if(scene.moons) for(int i=3;i>=0;i--){
         const struct vec a=p->view.moons[i].pos;
         double radius=fmax(radii[i],p->min_moon);
         if((a.z<0 && d2<=1) || fabs(x-a.x)>3*radius || fabs(y-a.y)>3*radius) continue;
@@ -93,7 +74,6 @@ static int jupiter_cell(const struct jupiter *p,double u,double v,unsigned k,uns
                 moon=fade((1.12-r)*5);
                 light=moon*(1.12-.49*r*r);
                 glow=1.05*light;
-                mark=0;
             }
         }
         if(d2>1) glow+=.14*exp(-r*r*.6);
@@ -101,9 +81,33 @@ static int jupiter_cell(const struct jupiter *p,double u,double v,unsigned k,uns
     if(!light && glow<.004) return 0;
     light=fade(light*(.85+.30*grain));
     static const char ramp[]="..,:;-=+xoXVAHM8#@";
-    cell[0]=mark ? mark : light<.061 ? ' ' : ramp[(int)(fade(light+.09*(grain-.5))*(sizeof ramp-2))];
+    cell[0]=light<.061 ? ' ' : ramp[(int)(fade(light+.09*(grain-.5))*(sizeof ramp-2))];
     cell[1]=byte(light*255);
     cell[2]=byte(pow(glow,1.18)*140);
     cell[3]=byte(moon*255);
     return 1;
+}
+
+
+// The sky stays in screen coordinates. Only test the sparse star positions
+// for occlusion, so small planets never require a full-screen orbit pass.
+static void draw_stars(uint32_t *dst,int w,int h,const struct jupiter *p,double cy,double spacing) {
+    double radius=p->radius*spacing;
+    const unsigned char *color=scene.custom_sky ? scene.star_color : scene.colors[0];
+    for(int i=0;i<scene.stars;i++){
+        unsigned seed=4*i+815;
+        int x=unit(seed)*w,y=unit(seed+1)*h;
+        double u=(x-w*.5)/radius,v=(y-cy)/radius;
+        double a=cos(.37)*u-sin(.37)*v,b=sin(.37)*u+cos(.37)*v;
+        if(sq(a)+sq(b/.935)<=1) continue;
+        int hidden=0;
+        if(scene.moons) for(int m=0;m<4;m++){
+            struct vec pos=p->view.moons[m].pos;
+            if(sq(a-pos.x)+sq(b-pos.y)<sq(fmax(.08,p->min_moon))) hidden=1;
+        }
+        if(hidden) continue;
+        double light=unit(seed+2);
+        unsigned mark=light>.97 ? '+' : light>.92 ? '*' : '.';
+        glyph(dst,w,h,x-2,y-3,1,mark,blend(scene.background,color,40+165*light*light));
+    }
 }

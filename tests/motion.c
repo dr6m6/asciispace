@@ -37,31 +37,70 @@ static void check_jupiter(void) {
     assert(fabs(early.moons[0].shadow.x-.614)<.015);
     assert(fabs(late.moons[1].shadow.x+.550)<.015);
     assert(fabs(late.moons[3].shadow.x-.610)<.015);
-    assert(parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 0 0 0 0"));
-    assert(orbit_utc(0)==1422075420 && orbit_utc(12)==orbit_utc(0));
-    draw(first,W,H,0,NULL);
-    draw(second,W,H,12,NULL);
+    const time_t utc=1422083400;
+    assert(parse("25 5 100 0 0 0 80 120 000000 4 FFFFFF 777777 FFFFFF 121 0 0 65 0 1 220 FFFFFF FFFFFF"));
+    assert(animated() && frame_rate()==1);
+    draw_at(first,W,H,0,NULL,utc);
+    for(int i=0;i<W*H;i++){
+        unsigned pixel=first[i];
+        assert(pixel==(pixel&255)*0x10101);
+    }
+    scene.motion=1;
+    scene.motion_speed=200;
+    draw_at(second,W,H,500,NULL,utc);
     assert(!memcmp(first,second,sizeof first));
-    assert(parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 1422075420 1 0 0"));
-    assert(orbit_utc(12)==1422075420+12*1110);
-    draw(second,W,H,0,NULL);
+    draw_at(second,W,H,0,NULL,utc+3600);
     assert(memcmp(first,second,sizeof first));
+    scene.moon_color[1]=scene.moon_color[2]=0;
+    draw_at(second,W,H,0,NULL,utc);
+    int red=0;
+    for(int i=0;i<W*H;i++) red+=(second[i]>>16)>(second[i]&255);
+    assert(red>10);
+    scene.moons=0;
+    draw_at(second,W,H,0,NULL,utc);
+    assert(memcmp(first,second,sizeof first));
+
+    // The sky fills the corners and stays fixed when the globe shrinks.
+    scene.star_color[0]=scene.star_color[2]=0;
+    scene.size=50;
+    draw_at(first,W,H,0,NULL,utc);
+    scene.size=25;
+    draw_at(second,W,H,0,NULL,utc);
+    int corners[4]={0};
+    for(int y=0;y<H;y++) for(int x=0;x<W;x++){
+        if((x>=W/4 && x<W*3/4) || (y>=H/4 && y<H*3/4)) continue;
+        int i=y*W+x;
+        assert(first[i]==second[i] && !(first[i]&0xff00ff));
+        if(first[i]) corners[2*(y>H/2)+(x>W/2)]++;
+    }
+    for(int i=0;i<4;i++) assert(corners[i]>0);
+    scene.stars=0;
+    draw_at(first,W,H,0,NULL,utc);
+    assert(span(first)<W/3);
+    struct snow_cache cache={0};
+    scene.snow=44;
+    assert(frame_rate()==120);
+    for(int i=0;i<4;i++){
+        time_t instant=utc+3600*(i/2);
+        draw_at(first,W,H,i*.3,&cache,instant);
+        draw_at(second,W,H,i*.3,NULL,instant);
+        assert(cache.valid && cache.utc==instant && !memcmp(first,second,sizeof first));
+    }
+    assert(parse("25 4 25 0 0 0 100 24 05070f 1 fedea5 a15549 ffffff 100 0 1 100 1 1 0 fedea5 ffffff"));
     // At 720p and 25% scale the wide view still needs a visible globe
     // between the four central coarse glyphs.
-    struct jupiter wide=jupiter_at(orbit_utc(0),1,12);
+    struct jupiter wide=jupiter_at(utc,1,12);
     assert(wide.radius>hypot(6,9) && wide.min_moon<1);
     assert(fabs(wide.view.moons[2].pos.x)<5);
-    scene.detail=1;
-    scene.size=25;
-    draw(second,W,H,0,NULL);
+    draw_at(second,W,H,0,NULL,utc);
     int warm=0;
     for(int y=H/2-24;y<H/2+24;y++) for(int x=W/2-24;x<W/2+24;x++){
         unsigned pixel=second[y*W+x];
         warm+=(pixel>>16)>100 && (pixel>>16)>(pixel&255);
     }
     assert(warm>10);
-    assert(!parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 0 2 0 0"));
-    assert(!parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 nan 1 0 0"));
+    assert(!parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 0 2 0 FFFFFF FFFFFF"));
+    assert(!parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 0 1 601 FFFFFF FFFFFF"));
 }
 
 int main(void){
@@ -94,10 +133,12 @@ int main(void){
         scene.motion_speed=100;
         scene.motion=1;
         assert(animated());
-        draw(first,W,H,0,&cache);
-        draw(second,W,H,.8,&cache);
+        time_t stamp=shape==JUPITER ? 1700000000 : 0;
+        draw_at(first,W,H,0,&cache,stamp);
+        if(shape==JUPITER) stamp+=3600;
+        draw_at(second,W,H,.8,NULL,stamp);
         assert(span(first)>100);
-        assert(!cache.valid && memcmp(first,second,sizeof(first)));
+        assert(cache.valid==(shape==JUPITER) && memcmp(first,second,sizeof(first)));
         if(shape==1) assert(span(second)<span(first)*.75);
         if(shape==LUNA){
             draw(second,W,H,24,NULL);
@@ -106,19 +147,19 @@ int main(void){
         }
         scene.speed=25;
         scene.motion_speed=200;
-        draw(first,W,H,.4,&cache);
+        draw_at(first,W,H,.4,&cache,stamp);
         assert(!memcmp(first,second,sizeof(first)));
         draw(first,361,641,2,NULL);
         scene.motion=0;
-        assert(!animated());
-        draw(first,W,H,0,NULL);
-        draw(second,W,H,2,NULL);
+        assert(animated()==(shape==JUPITER));
+        draw_at(first,W,H,0,NULL,stamp);
+        draw_at(second,W,H,2,NULL,stamp);
         assert(!memcmp(first,second,sizeof(first)));
         // All four grids should re-typeset the same still pose.
         int width=span(first);
         for(int d=1;d<=4;d++){
             scene.detail=d;
-            draw(second,W,H,0,NULL);
+            draw_at(second,W,H,0,NULL,stamp);
             int current=span(second);
             assert(current>0 && memcmp(first,second,sizeof first));
             if(shape==LUNA || shape==1) assert(abs(current-width)<30);

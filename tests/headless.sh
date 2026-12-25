@@ -81,7 +81,7 @@ touch "$dir/lockscreen.toml"
 printf '[include]\nfiles = ["%s/lockscreen.toml"]\n' "$dir" > "$XDG_CONFIG_HOME/noctalia/zz-asciispace.toml"
 session="$dir/session.json"
 # Removed shape 12 should restore as Luna without losing its settings.
-echo '{"enabled":false,"scene":{"bg":"#03060B","color":6,"size":71,"fps":24,"snow":0,"shape":12,"breathe":false,"shimmer":false,"speed":81,"motion":true,"motionSpeed":137,"glowLevel":112},"favorite":{"bg":"#020308","breathe":true,"color":4,"fps":29,"shape":3,"shimmer":true,"size":94,"snow":44,"speed":80}}' > "$session"
+echo '{"enabled":false,"scene":{"bg":"#03060B","color":6,"size":71,"fps":24,"snow":0,"shape":12,"breathe":false,"shimmer":false,"speed":81,"motion":true,"motionSpeed":137,"glowLevel":112},"favorite":{"bg":"#020308","breathe":true,"color":4,"fps":29,"shape":26,"shimmer":true,"size":94,"snow":44,"speed":80}}' > "$session"
 if [[ -n ${BACKEND:-} ]]; then
     echo '{"enabled":true,"scene":{"bg":"#03060B","color":6,"size":96,"fps":24,"snow":0,"shape":8,"breathe":false,"shimmer":false,"speed":100,"motion":true}}' > "$session"
 fi
@@ -184,45 +184,46 @@ grep -q '"enabled":false' "$session"
 click 760 645
 click 569 688
 grep -q '"shape":14' "$session"
-# Jupiter shares the active palette until Load demo is selected.
+# Jupiter uses the current palette and wall time even with shape motion off.
 click 715 730
 grep -q '"shape":26' "$session"
 grep -q '"motion":false' "$session"
 grep -q '"detail":4' "$session"
-click 1300 723
-grep -q '"name":"Triple transit"' "$session"
-grep -q '"motion":true' "$session"
+grep -q '"wide":true' "$session"
 grim "$HOME/jupiter.png"
-preview transit
-sleep .5
-preview orbit
-if cmp -s "$HOME/transit.png" "$HOME/orbit.png"; then exit 1; fi
-click 1300 405
-grep -q '"orbitDate":"now"' "$session"
+click 1190 628
+grep -q '"starCount":' "$session"
+click 1100 680
+click 1080 556
+grep -q '"starColor":"#' "$session"
+click 1150 720
+if grep -q '"starColor"' "$session"; then exit 1; fi
+click 1377 370
+click 1100 513
+click 1080 556
+grep -q '"moonColor":"#' "$session"
+click 1377 370
+click 1385 579
+click 1385 463
+click 1050 369
+grep -q '"stars":false' "$session"
+grep -q '"moons":false' "$session"
+grep -q '"wide":false' "$session"
 click 1385 250
 sleep .5
-python3 - "$dir/scene" <<'PYTEST'
-import sys,time
+grep -q '^25 .* 0 0 0 [0-9A-F]\{6\} [0-9A-F]\{6\}$' "$dir/scene"
+click 1310 369
+click 1385 463
+click 1385 579
+python3 - "$dir/scene" "$session" <<'PYTEST'
+import json,sys
 with open(sys.argv[1]) as f:
     scene=f.readline().split()
-assert len(scene)==21 and scene[0]=="25" and scene[18]=="1"
-assert abs(float(scene[17])-time.time())<10
+s=json.load(open(sys.argv[2]))["scene"]
+assert len(scene)==22 and scene[0]=="25" and scene[17:19]==["1","1"]
+assert int(scene[19])==s["starCount"] and scene[20]==s["moonColor"][1:] and scene[21]==scene[10]
+assert "orbitDate" not in s and "hold" not in s
 PYTEST
-click 1040 405
-click 1350 485
-grep -q '"orbitDate":"2015-01-24 07:10"' "$session"
-grep -q ' 1422083400 0 ' "$dir/scene"
-click 1385 595
-grep -q '"motion":false' "$session"
-preview paused
-sleep .5
-preview held
-cmp "$HOME/paused.png" "$HOME/held.png"
-click 1040 725
-preview restart
-if cmp -s "$HOME/paused.png" "$HOME/restart.png"; then exit 1; fi
-click 1385 550
-grep -q ' 1422083400 1 ' "$dir/scene"
 click 1385 250
 sleep .6
 click 860 645
@@ -329,7 +330,7 @@ import json,sys
 from pathlib import Path
 root=Path(sys.argv[1])
 saved=json.loads((root/"templates.json").read_text())["items"]
-assert [s["scene"]["shape"] for s in saved]==[7,3]
+assert [s["scene"]["shape"] for s in saved]==[7,26]
 assert saved[1]["name"]=="My scene" and saved[0]["scene"]["fps"]==120
 image=saved[0]["scene"]
 assert image["detail"]==4 and image["glowLevel"]==200 and image["invert"]
@@ -355,7 +356,9 @@ grep -q '"1":true' "$dir/templates.json"
 click 940 617
 grep -q '"hidden":{}' "$dir/templates.json"
 click 1325 367
+# A 0.8 favorite without an explicit view used the close-up.
 grep -q '"fps":29' "$session"
+grep -q '"wide":false' "$session"
 click 710 809
 grep -q '"shape":1' "$session"
 click 1350 318

@@ -7,8 +7,8 @@ local selecting=false
 local render
 local preview=require("./preview.luau")
 local palettes=require("./palettes.luau")
-local tab=if s.shape==scenes.jupiter then "Orbit" else "Image"
-local editing,dateDraft
+local tab=if s.shape==scenes.jupiter then "Scene" else "Image"
+local editing
 local collections={"Shapes","Live scenes","Cosmos","Nature"}
 local members={{1,2,3,4,5,6},{8,9,10,11,13},{14,16,17,scenes.jupiter},{21,22,23,24,25}}
 local function collection(shape)
@@ -22,8 +22,8 @@ local function sync()
     local previous=s.shape
     s=table.clone(state.get("scene") or s)
     if previous~=s.shape then group=collection(s.shape) end
-    if s.shape==scenes.jupiter and previous~=s.shape then tab="Orbit" end
-    if s.shape~=scenes.jupiter and tab=="Orbit" then tab="Image" end
+    if s.shape==scenes.jupiter and previous~=s.shape then tab="Scene" end
+    if s.shape~=scenes.jupiter and tab=="Scene" then tab="Image" end
     s.glowLevel=scenes.glowLevel(s)
     s.motionSpeed=s.motionSpeed or s.speed
     s.detail=s.detail or 3
@@ -206,11 +206,12 @@ end
 local function swatch(hex)
     return ui.box({fill=hex,width=25,height=25,radius=5,border="on_surface/0.4",borderWidth=1})
 end
-local colors={ink=scenes.ink,glow=scenes.glow,bg=function(v) return v.bg end,snowColor=scenes.snowColor}
+local colors={ink=scenes.ink,glow=scenes.glow,bg=function(v) return v.bg end,snowColor=scenes.snowColor,
+    moonColor=scenes.moonColor,starColor=scenes.starColor}
 local function color(name,key)
     local hex=colors[key](s)
     return ui.row({gap=12,align="center",height=40,onClick=function()
-        editing={name=name,key=key,original=hex}
+        editing={name=name,key=key,original=s[key]}
         render()
     end},{
         swatch(hex),ui.label({text=name,flexGrow=1}),label(hex),ui.glyph({name="chevron-right",size=17}),
@@ -246,6 +247,9 @@ local function editor()
             local current=colors[key](s)
             edit(key,current:sub(1,pos-1)..string.format("%02X",v)..current:sub(pos+2))
         end))
+    end
+    if key=="moonColor" or key=="starColor" then
+        table.insert(rows,button("Follow text color",function() edit(key,nil) end,s[key]==nil))
     end
     local grays={}
     for i=0,9 do
@@ -327,66 +331,29 @@ local function paletteList()
     return ui.column({key="palettes",gap=12},body)
 end
 
-local function orbitTime()
-    local clock=state.get("orbitClock")
-    if not clock then return "" end
-    local phase=clock.phase+math.max(0,os.clock()-clock.at)*clock.rate
-    local utc=if clock.epoch==0 then 1422075420+(phase%12)*1110 else clock.epoch+phase*1110
-    return os.date("!%Y-%m-%d %H:%M UTC",math.floor(utc))
-end
-local function orbitSettings()
-    local date=s.orbitDate
-    local custom=date and date~="now"
-    local function start(value)
-        dateDraft=nil
-        if value==date then
-            state.set("restartOrbit",os.clock())
-        else
-            edit("orbitDate",value)
-        end
-    end
-    local function applyDate(value)
-        if not scenes.utc(value) then
-            noctalia.notifyError("asciispace","Enter a UTC date from 2000 to 2099 as YYYY-MM-DD HH:MM.")
-            return
-        end
-        start(value)
-    end
-    local initial=if custom then date elseif date=="now" then os.date("!%Y-%m-%d %H:%M",state.get("orbitClock").epoch)
-        else "2015-01-24 07:10"
-    return ui.column({key="orbit",gap=13},{
-        title("Jupiter and the Galilean moons"),
-        ui.row({gap=6},{
-            button("Triple transit",function() start(nil) end,date==nil),
-            button("From now",function() start("now") end,date=="now"),
+local function jupiterSettings()
+    local body={
+        ui.row({gap=5},{
+            button("Close-up",function() edit("wide",false) end,s.wide==false),
+            button("Wide view",function() edit("wide",true) end,s.wide~=false),
         }),
-        label(if not date then "24 Jan 2015 · 04:57–08:39 UTC · repeats"
-            elseif custom then "Starting at "..date.." UTC"
-            else "Starts at the current time and runs forward."),
-        ui.row({gap=8,align="center"},{
-            label("UTC"),
-            ui.input({key="utc-"..tostring(date),value=dateDraft or initial,flexGrow=1,
-                placeholder="YYYY-MM-DD HH:MM",onChange=function(v) dateDraft=v end,onSubmit=applyDate}),
-            button("Set date",function() applyDate(dateDraft or initial) end,custom==true),
-        }),
+        label(if s.wide==false then "Moons can move out of frame." else "Distances outside the planet are compressed."),
         ui.separator({color="on_surface/0.18"}),
-        toggle("Wide view · compressed distances",scenes.wide(s),function(v) edit("wide",v) end),
-        toggle("Orbit",s.motion,function(v) edit("motion",v) end),
-        adjust("Speed","motionSpeed",1,200,1,"%"),
-        ui.row({justify="space_between"},{
-            label(if s.motion then string.format("%.1f min / sec",s.motionSpeed*.185) else "Paused"),
-            label(orbitTime()),
-        }),
-        ui.row({gap=6},{
-            button("Restart",function() start(date) end,false),
-            button("Load demo",function() dateDraft=nil;choose(-4) end,false),
-        }),
-    })
+        toggle("Moons and shadows",s.moons~=false,function(v) edit("moons",v) end),
+    }
+    if s.moons~=false then table.insert(body,color("Moon color","moonColor")) end
+    table.insert(body,ui.separator({color="on_surface/0.18"}))
+    table.insert(body,toggle("Stars",s.stars~=false,function(v) edit("stars",v) end))
+    if s.stars~=false then
+        table.insert(body,slider("Amount",s.starCount or 220,1,600,1,"",function(v) edit("starCount",v) end))
+        table.insert(body,color("Star color","starColor"))
+    end
+    return ui.column({key="jupiter",gap=14},body)
 end
 local snowCount=44
 local function settings()
     if editing then return editor() end
-    if tab=="Orbit" then return orbitSettings() end
+    if tab=="Scene" then return jupiterSettings() end
     if tab=="Palettes" then return paletteList() end
     local picture=s.shape==7
     local body={}
@@ -400,15 +367,16 @@ local function settings()
         add(adjust("Fall speed","speed",1,200,1,"%"))
         add(color("Snow color","snowColor"))
     elseif tab=="Motion" then
-        if not picture then
+        if not picture and s.shape~=scenes.jupiter then
             add(toggle(scenes.motions[s.shape],s.motion,function(v) edit("motion",v) end))
         end
         add(toggle("Breathe",s.breathe,function(v) edit("breathe",v) end))
         add(toggle("Shimmer",s.shimmer,function(v) edit("shimmer",v) end))
-        add(adjust("Speed","motionSpeed",1,200,1,"%"))
+        add(adjust(if s.shape==scenes.jupiter then "FX speed" else "Speed","motionSpeed",1,200,1,"%"))
         add(ui.separator({color="on_surface/0.18"}))
         add(adjust("FPS limit","fps",5,120,1,""))
-        add(label("Frame limit applies to the whole wallpaper."))
+        add(label(if s.shape==scenes.jupiter then "Jupiter follows real time. Speed affects breathe and shimmer."
+            else "Frame limit applies to the whole wallpaper."))
     else
         add(ui.column({gap=3},{
             color("Text","ink"),color("Glow","glow"),color("Background","bg"),
@@ -435,7 +403,11 @@ local function source()
         local name=scenes.names[i]
         local row=if #shapes[1]<3 then 1 else 2
         table.insert(shapes[row],button(name,function()
-            if i==scenes.jupiter then tab="Orbit";editing=nil end
+            editing=nil
+            if i==scenes.jupiter then
+                tab="Scene"
+                if s.wide==nil then s.wide=true end
+            end
             edit("shape",i)
         end,s.shape==i))
     end
@@ -486,7 +458,7 @@ render=function()
     local active=state.get("active")==true
     local tabs={}
     local names={"Image","Motion","Snow","Palettes"}
-    if s.shape==scenes.jupiter then table.insert(names,1,"Orbit") end
+    if s.shape==scenes.jupiter then table.insert(names,3,"Scene") end
     for _,name in ipairs(names) do
         table.insert(tabs,button(name,function() tab=name;editing=nil;deleting=nil;render() end,tab==name))
     end
@@ -516,21 +488,13 @@ function onOpen()
 end
 function onClose()
     opened=false
-    dateDraft=nil
     -- Noctalia restores its last tree before onOpen, so drop temporary paths.
     panel.render(ui.column({},{}))
     preview.stop()
     if selecting then files.close();selecting=false end
 end
-local lastOrbitTick=0
 function onFrameTick(delta)
-    if opened and not selecting and not browsing then
-        preview.tick(s,delta)
-        if s.shape==scenes.jupiter and s.motion and tab=="Orbit" and os.clock()-lastOrbitTick>.25 then
-            lastOrbitTick=os.clock()
-            render()
-        end
-    end
+    if opened and not selecting and not browsing then preview.tick(s,delta) end
 end
 state.watch("scene",function()
     sync()

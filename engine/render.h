@@ -20,8 +20,8 @@ struct scene {
     int blur[2*BLUR_RADIUS+1],radius;
     unsigned background;
     double motion_offset,snow_offset;
-    double epoch,orbit_at,orbit_phase;
-    int wide;
+    int wide,moons,stars,custom_sky;
+    unsigned char moon_color[3],star_color[3];
     int detail,glow_level,invert,motion,motion_speed;
     unsigned char snow_color[3];
     unsigned char colors[2][3];
@@ -30,14 +30,20 @@ static struct scene scene;
 static int load_picture(void);
 
 static int parse_at(const char *s,double t) {
-    struct scene a={.detail=3,.glow_level=100};
-    unsigned ink,glow,snow=0xf4f7ff;
-    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %lf %d %lf %lf",&a.shape,&a.palette,&a.size,
+    struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220};
+    unsigned ink,glow,moon,star,snow=0xf4f7ff;
+    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x",&a.shape,&a.palette,&a.size,
                &a.breathe,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
-               &a.invert,&a.motion,&a.motion_speed,&a.epoch,&a.wide,&a.orbit_at,&a.orbit_phase);
-    if(n==21 && a.shape==JUPITER && (unsigned)a.wide<=1 &&
-       (a.epoch==0 || (a.epoch>=946684800 && a.epoch<4102444800.)) &&
-       a.orbit_at>=0 && a.orbit_at<1e10 && a.orbit_phase>=0 && a.orbit_phase<1e10) n=17;
+               &a.invert,&a.motion,&a.motion_speed,&a.wide,&a.moons,&a.stars,&moon,&star);
+    if(n==22 && a.shape==JUPITER && (unsigned)a.wide<=1 && (unsigned)a.moons<=1 &&
+       (unsigned)a.stars<=600){
+        a.custom_sky=1;
+        for(int c=0;c<3;c++){
+            a.moon_color[c]=moon>>(16-8*c);
+            a.star_color[c]=star>>(16-8*c);
+        }
+        n=17;
+    }
     if(n<17) a.motion_speed=a.speed;
     if ((n!=9 && n!=12 && n!=14 && n!=17) || (unsigned)a.glow_level>200 || a.detail<1 || a.detail>4 ||
         (unsigned)a.invert>1 || (unsigned)a.motion>1 || a.motion_speed<1 || a.motion_speed>200 ||
@@ -126,12 +132,14 @@ static uint32_t rgb(int r,int g,int b) {
 #include "picture.h"
 #include "motion.h"
 #include "scenery.h"
-#include "jupiter.h"
 
 static int moving_backdrop(void) {
-    return scene.breathe || scene.shimmer || (scene.shape!=6 && scene.motion);
+    return scene.breathe || scene.shimmer || (scene.shape!=6 && scene.shape!=JUPITER && scene.motion);
 }
-static int animated(void) { return moving_backdrop() || scene.snow; }
+static int animated(void) { return moving_backdrop() || scene.snow || scene.shape==JUPITER; }
+static inline int frame_rate(void) {
+    return scene.shape==JUPITER && !moving_backdrop() && !scene.snow ? 1 : scene.fps;
+}
 
 static void glyph(uint32_t *dst,int w,int h,int x,int y,int size,unsigned ch,uint32_t color) {
     if (x<0 || y<0 || x+5*size>w || y+7*size>h) return;
@@ -143,6 +151,8 @@ static void glyph(uint32_t *dst,int w,int h,int x,int y,int size,unsigned ch,uin
         }
     }
 }
+
+#include "jupiter.h"
 
 // Filter only the figure and glow, before drawing snow. Copy one column
 // at a time so subsequent samples never read already blurred pixels.
@@ -167,7 +177,7 @@ static void blur_figure(uint32_t *dst,int w,int h,int left,int top,int right,int
     }
 }
 
-static void backdrop(uint32_t *dst,int w,int h,double t) {
+static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc) {
     const unsigned char (*pal)[3]=scene.colors;
     const unsigned bg=scene.background;
     const int base[3]={bg>>16,(bg>>8)&255,bg&255};
@@ -188,7 +198,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
     const int planet_view=scene.shape==JUPITER;
     const unsigned char *grid=NULL;
     struct jupiter planet_frame={0};
-    if(planet_view) planet_frame=jupiter_at(orbit_utc(motion),pitch,widths[level]);
+    if(planet_view) planet_frame=jupiter_at(utc,pitch,widths[level]);
     else grid=scene.shape>=LUNA ? scenery(motion) : grids[scene.shape];
     const struct pose pose=pose_at(time);
 
@@ -223,12 +233,12 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
             double halo=(cell[2]*.21+cell[3]*.71)/255.*(.9+.12*unit(k+50)+.13*phase);
             unsigned fg[3], glow[3];
             if(planet_view){
-                static const int ice[]={214,252,243},blue[]={116,166,207};
-                double moon=cell[3]/255.*fmin(1.,strength);
+                const unsigned char *accent=scene.custom_sky ? scene.moon_color : pal[0];
+                double moon=cell[3]/255.;
                 halo=cell[2]/140.;
                 for(int c=0;c<3;c++){
-                    double tint=pal[1][c]+moon*(blue[c]-pal[1][c]);
-                    double text=pal[0][c]+moon*(ice[c]-pal[0][c]);
+                    double text=pal[0][c]+moon*(accent[c]-pal[0][c]);
+                    double tint=pal[1][c]+moon*(base[c]+.55*(accent[c]-base[c])-pal[1][c]);
                     glow[c]=byte(base[c]+strength*halo*(tint-base[c]));
                     fg[c]=glow[c]+(text-glow[c])*fmin(1.,shine*1.24+.1)*ink;
                 }
@@ -263,16 +273,17 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
     }
     if(scene.radius && right>left)
         blur_figure(dst,w,h,fmax(0,left-6),top-8,fmin(w,right+6),bottom+8);
+    if(planet_view && scene.stars) draw_stars(dst,w,h,&planet_frame,center_y,pitch*zoom);
 }
 
 // Only save pixels under moving glyphs. Rewind in reverse order when
 // flakes overlap. Each Wayland buffer keeps its own history until release.
 struct flake { int pos,size; uint32_t pixels[10*14]; };
-struct snow_cache { int valid,count; struct flake flakes[240]; };
+struct snow_cache { int valid,count; time_t utc; struct flake flakes[240]; };
 
-static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
+static void draw_at(uint32_t *dst,int w,int h,double t,struct snow_cache *cache,time_t utc) {
     const int still=!moving_backdrop();
-    if(still && cache && cache->valid){
+    if(still && cache && cache->valid && cache->utc==utc){
         while(cache->count){
             struct flake *f=&cache->flakes[--cache->count];
             int width=5*f->size;
@@ -280,8 +291,8 @@ static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
                 memcpy(dst+f->pos+j*w,f->pixels+j*width,width*sizeof(*dst));
         }
     } else {
-        backdrop(dst,w,h,t);
-        if(cache){cache->count=0; cache->valid=still;}
+        backdrop(dst,w,h,t,utc);
+        if(cache){cache->count=0; cache->valid=still;cache->utc=utc;}
     }
     const unsigned bg=scene.background;
     const double time=scene.snow_offset+t*scene.speed*.01;
@@ -301,4 +312,9 @@ static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
         glyph(dst,w,h,x,y,size,".*+:x'/;"[hash(i)%8],
               blend(bg,scene.snow_color,a));
     }
+}
+
+// Wall time is independent of uptime, templates and the effects clock.
+static void draw(uint32_t *dst,int w,int h,double t,struct snow_cache *cache) {
+    draw_at(dst,w,h,t,cache,scene.shape==JUPITER ? time(NULL) : 0);
 }

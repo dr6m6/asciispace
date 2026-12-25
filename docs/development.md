@@ -32,7 +32,9 @@ the two animation clocks keep their phase across speed edits. the renderer reads
 
 [orbits.h](../engine/orbits.h) uses the position terms for earth, jupiter and the four galilean moons from [astronomy engine v2.1.19](https://github.com/cosinekitty/astronomy/blob/v2.1.19/source/c/astronomy.c). the truncated vsop87 and l1.2 series fit in the binary and work across dates without fetching ephemerides or installing packages. the observer is at earth's center. the calculation uses a fixed 69.184 s offset from utc to terrestrial time, accounts for light travel from jupiter and projects shadows onto an oblate spheroid. [motion tests](../tests/motion.c) compare two times with independent projections of [jpl horizons](https://ssd.jpl.nasa.gov/horizons/) vectors.
 
-[jupiter.h](../engine/jupiter.h) samples a generated cloud map at the chosen character density. the orbit clock uses four extra fields on the jupiter settings line. the first is the starting unix timestamp in seconds, with zero reserved for the repeating transit. the others are the wide view flag, monotonic timestamp of the last edit and accumulated playback seconds. the service shares these with the preview even while the desktop is off. pausing freezes the orbital phase independently of snow and shimmer.
+[jupiter.h](../engine/jupiter.h) samples a generated cloud map at the chosen character density. the desktop, preview and lock screen use the current unix second for the orbits and the cloud rotation. the renderer updates once per second unless breathing, shimmer, snow or a lock transition needs more frames. with snow alone, each buffer reuses the planet within the same second. the background stars use fixed screen coordinates and a visibility check against the projected discs.
+
+five fields follow the common 17 fields for jupiter. they hold the wide view flag, moon visibility, star count (0 disables stars), moon rgb and star rgb. luau resolves inherited colors before writing the scene. templates keep the optional overrides and the camera view. loading an older template discards any saved clock state.
 
 ### preview and lock screen
 

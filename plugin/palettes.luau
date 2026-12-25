@@ -13,7 +13,9 @@ local function valid(d)
     if type(d)~="table" or type(d.items)~="table" then return false end
     for _,p in ipairs(d.items) do
         if type(p)~="table" or type(p.name)~="string" or not scenes.hex(p.ink)
-            or not scenes.hex(p.glow) or not scenes.hex(p.bg) then return false end
+            or not scenes.hex(p.glow) or not scenes.hex(p.bg)
+            or (p.moonColor~=nil and not scenes.hex(p.moonColor))
+            or (p.starColor~=nil and not scenes.hex(p.starColor)) then return false end
     end
     return d.preferred==nil or type(d.preferred)=="number" and d.items[d.preferred]~=nil
 end
@@ -36,7 +38,9 @@ end
 function palettes.get() return data end
 function palettes.apply(s,index)
     local p=data.items[index]
-    if p then s.ink,s.glow,s.bg=p.ink,p.glow,p.bg end
+    if not p then return end
+    s.ink,s.glow,s.bg=p.ink,p.glow,p.bg
+    s.moonColor,s.starColor=p.moonColor,p.starColor
 end
 function palettes.prefer(index)
     return save(data.items,if index==data.preferred then nil else index)
@@ -49,7 +53,8 @@ function palettes.add(s,name)
     end
     local items=table.clone(data.items)
     if name=="" then name="Palette "..(#items+1) end
-    table.insert(items,1,{name=name,ink=scenes.ink(s),glow=scenes.glow(s),bg=s.bg})
+    table.insert(items,1,{name=name,ink=scenes.ink(s),glow=scenes.glow(s),bg=s.bg,
+        moonColor=s.moonColor,starColor=s.starColor})
     return save(items,data.preferred and data.preferred+1)
 end
 function palettes.remove(index)
@@ -65,7 +70,8 @@ function palettes.restore()
     for _,p in ipairs(defaults) do
         local found=false
         for _,q in ipairs(items) do
-            if p.name==q.name and p.ink==q.ink and p.glow==q.glow and p.bg==q.bg then found=true;break end
+            if p.name==q.name and p.ink==q.ink and p.glow==q.glow and p.bg==q.bg
+                and p.moonColor==q.moonColor and p.starColor==q.starColor then found=true;break end
         end
         if not found then table.insert(items,p) end
     end

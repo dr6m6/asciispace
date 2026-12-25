@@ -1,6 +1,6 @@
 id = "dr6m6/asciispace"
 name = "asciispace"
-version = "0.8.0"
+version = "0.9.0"
 author = "dr6m6"
 plugin_api = 40
 icon = "sparkles"

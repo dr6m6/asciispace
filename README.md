@@ -134,15 +134,15 @@ switching scenes or importing a picture keeps your colors, glow, scale, detail, 
 
 ### jupiter
 
-choose **cosmos → jupiter → orbit**. **load demo** applies the amber palette, classic letters and 24 fps of the **triple transit** template. selecting jupiter alone keeps your current settings. turn on **orbit** to start motion.
+choose **cosmos → jupiter** to keep your current palette and scale. the **jupiter** template starts with warm colors and a wide view. the planet and its four galilean moons follow your system clock, even after sleep or loading a template. the changes are subtle over a few seconds. everything runs offline.
 
-- **triple transit** replays 04:57–08:39 utc on 24 january 2015. watch io, europa and callisto cross jupiter in the [event photographed by hubble](https://science.nasa.gov/missions/hubble/hubble-captures-rare-triple-moon-conjunction/). at 100% the sequence repeats every 12 seconds.
-- **from now** starts at your computer's current time. time accelerates from there. **restart** picks up the current time again.
-- **set date** starts from a utc date and time between 2000 and 2099. enter `2015-01-24 07:10` to see all three moons on the disc. switch off **orbit** first to hold the view.
+- **scene → wide view** compresses distances outside the disc. **close-up** shows the planet in more detail and distant moons can leave the frame. a moon may also pass behind jupiter.
+- **image → scale** resizes the planet and its moons. try 51% with wide view for a small jupiter. stars stay in place across the whole screen.
+- **scene → stars** turns the sky on or off. adjust the amount from 1 to 600. the planet can hide some stars. **moons and shadows** has a separate switch.
+- **moon color** and **star color** follow the text color by default. choose a custom tint for either, or use **follow text color** to link it again.
+- **motion → fx speed** controls breathing and shimmer. for [low cpu use](docs/benchmarks.md#jupiter), leave these and snow off. jupiter then updates once a second at any fps limit.
 
-at 100% speed, one second advances the system by 18½ minutes. the utc readout shows the simulated time. save a template while paused to keep that instant.
-
-**wide view** compresses distances outside the disc to fit the four galilean moons at 100% scale. a moon may be behind the planet. switch wide view off for a close-up. the moons and shadows are enlarged, the cloud patterns and stars are decorative, and the orbital calculations are approximate. everything runs offline.
+moon positions and shadows are approximate. the discs and shadows are enlarged for legibility. the cloud patterns and background stars are decorative.
 
 ### slow down the wings
 
@@ -152,11 +152,11 @@ to match the moth above, pick **dusk** from quick templates. set scale to 94% an
 
 motion speed goes from **1% to 200%** in steps of one percentage point. it also controls breathing and shimmer. the **fps limit** sets how often the renderer draws the scene, from 5 to 120 frames per second.
 
-**snow** has its own color, flake count and fall speed (1–200%). to freeze the whole scene, turn off snow, shape motion, breathing and shimmer.
+**snow** has its own color, flake count and fall speed (1–200%). turn off snow, shape motion, breathing and shimmer for a still frame. jupiter always follows real time.
 
 ### switch palettes
 
-a palette saves the text, glow and background colors. star one to mark it as a favorite and apply its colors. subsequent edits stay in effect when you switch scenes. for monochrome wallpapers, try **mono**, **graphite** or **paper**. you can delete any palette and restore the defaults later.
+a palette saves the text, glow and background colors along with any custom moon and star colors. star one to mark it as a favorite and apply its colors. subsequent edits stay in effect when you switch scenes. for monochrome wallpapers, try **mono**, **graphite** or **paper**. you can delete any palette and restore the defaults later.
 
 ![the same moth in mono, paper, frost and dusk as the palette changes](docs/demos/palettes.gif)
 

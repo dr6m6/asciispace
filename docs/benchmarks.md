@@ -31,6 +31,27 @@ the default refresh rate is 144 hz. set `TEST_HZ` to change it or `SECONDS_PER_C
 
 in a separate file browser check, a directory with 1,025 entries became selectable in roughly 0.1 seconds under headless sway. the fixture used hard links to a 1920 × 1080 png. this measures the first usable page. thumbnail decoding continued in the background. the old synchronous directory scan exceeded noctalia's 25 ms callback budget on the same fixture.
 
+### jupiter
+
+measure the direct wayland renderer with the panel closed. build the plugin first.
+
+```sh
+JUPITER=1 nix shell --inputs-from . nixpkgs#sway-unwrapped --command python3 tests/bench.py
+```
+
+these samples used an amd ryzen 5 7500f, headless sway with pixman at 1920 × 1080 and 144 hz, 0.8 seconds of warmup and six seconds per row. both builds used a monochrome close-up with moons, 121% glow and 65% motion speed. version 0.8.0 (`79feeea`) started at the system time and accelerated the orbits. version 0.9.0 uses wall time, with 220 stars unless disabled. to repeat the older run, replace `JUPITER=1` with `JUPITER=baseline RENDERER=/path/to/0.8.0/asciispace`.
+
+| detail and scale | effect | limit | fps before → after | cpu before → after (% of one core) | rss before → after (mib) |
+|---|---|---:|---:|---:|---:|
+| ultra 51% | none | 120 | 120.1 → 1.0 | 43.61 → 0.39 | 19.14 → 19.25 |
+| classic 100% | none | 24 | 24.0 → 1.0 | 11.55 → 0.47 | 19.15 → 19.27 |
+| ultra 100% | none | 120 | 82.9 → 1.0 | 98.97 → 1.22 | 19.24 → 19.24 |
+| ultra 51% | 44 flakes | 60 | 60.0 → 60.0 | 22.26 → 0.97 | 19.23 → 19.28 |
+| ultra 51% | shimmer | 24 | 24.0 → 24.0 | 9.95 → 9.26 | 19.21 → 19.24 |
+| ultra 51% | stars off | 120 | — → 1.0 | — → 0.36 | — → 19.26 |
+
+most of the savings come from drawing the real-time system once per second. snow can reuse those pixels between updates. shimmer and breathing still redraw the globe at the configured rate. fps counts submissions. cpu and memory exclude noctalia, the compositor and gpu work. these short samples give an indication of cost on this machine. small differences can vary across runs.
+
 ## experimental video playback
 
 the plugin imports still images. the following measurements come from a separate prototype that compared video playback approaches. they describe the original test machine and clips. the prototype, video files and external recordings are outside this repository.

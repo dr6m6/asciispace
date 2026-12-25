@@ -7,12 +7,19 @@ scenes.names = {"Rift", "Moth", "Star", "Quill", "Moon", "Thorn", "Image",
 scenes.motions = {"Split","Flap wings","Spin","Bend","Orbit","Unfurl",
     [8]="Rotate",[9]="Orbit",[10]="Swim",[11]="Open petals",[13]="Ripples",
     [14]="Swirl",[16]="Move shadow",[17]="Revolve",[21]="Drift",
-    [22]="Fall",[23]="Glide",[24]="Blink",[25]="Move fog",[26]="Orbit"}
+    [22]="Fall",[23]="Glide",[24]="Blink",[25]="Move fog"}
 local retired={[12]=true,[15]=true,[18]=true,[19]=true,[20]=true}
 function scenes.restore(s)
-    if type(s)=="table" and retired[s.shape] then
+    if type(s)~="table" then return s end
+    local oldView=s.shape==scenes.jupiter and s.wide==nil
+    if retired[s.shape] or oldView or s.orbitDate~=nil or s.hold~=nil or s.name=="Triple transit" then
         local copy=table.clone(s)
-        copy.shape=8
+        if retired[s.shape] then copy.shape=8 end
+        -- Preserve the framing of saved 0.8 observations, discard the clock.
+        if oldView then copy.wide=copy.orbitDate=="now" end
+        if copy.name=="Triple transit" then copy.name="Jupiter" end
+        copy.orbitDate=nil
+        copy.hold=nil
         return copy
     end
     return s
@@ -23,30 +30,21 @@ local inks = {"#FFDEE6","#DBF5FF","#D6FFDB","#F8E6FF","#FFF1C7","#F4F7FF"}
 local glows = {"#86182C","#226AD2","#19AA66","#8136DC","#DE530C","#7181A0"}
 function scenes.ink(s) return s.ink or inks[s.color] end
 function scenes.glow(s) return s.glow or glows[s.color] end
+function scenes.moonColor(s) return s.moonColor or scenes.ink(s) end
+function scenes.starColor(s) return s.starColor or scenes.ink(s) end
 function scenes.snowColor(s) return s.snowColor or "#F4F7FF" end
 function scenes.glowLevel(s) return s.glowLevel or 100 end
 scenes.presets = {
     {name="Frost", shape=1, color=6, size=94, breathe=true, shimmer=true, snow=44, speed=80, fps=15, bg="#020308"},
     {name="Dusk", shape=2, color=4, size=82, breathe=true, shimmer=true, snow=18, speed=60, fps=12, bg="#090410"},
     {name="Eclipse", shape=5, color=1, size=90, breathe=false, shimmer=true, snow=0, speed=100, fps=10, bg="#060103"},
-    {name="Triple transit",shape=scenes.jupiter,color=5,size=100,detail=2,breathe=false,shimmer=false,
+    {name="Jupiter",shape=scenes.jupiter,wide=true,color=5,size=100,detail=2,breathe=false,shimmer=false,
         snow=0,speed=100,fps=24,bg="#05070F",ink="#FEDEA5",glow="#A15549",motion=true,motionSpeed=100},
 }
 local function hex(s)
     return type(s)=="string" and string.match(s,"^#%x%x%x%x%x%x$")~=nil
 end
 scenes.hex=hex
-function scenes.utc(date)
-    if type(date)~="string" then return end
-    local y,m,d,h,n=date:match("^(20%d%d)%-(%d%d)%-(%d%d) (%d%d):(%d%d)$")
-    if not y then return end
-    local epoch=os.time({year=tonumber(y),month=tonumber(m),day=tonumber(d),
-        hour=tonumber(h),min=tonumber(n),sec=0})
-    if epoch and os.date("!%Y-%m-%d %H:%M",epoch)==date then return epoch end
-end
-function scenes.wide(s)
-    return if s.wide~=nil then s.wide else s.orbitDate=="now"
-end
 function scenes.encode(s)
     local line=string.format("%d %d %d %d %d %d %d %d %s %d %s %s %s %d %d %d %d",
         s.shape-1,s.color-1,s.size,if s.breathe then 1 else 0,if s.shimmer then 1 else 0,
@@ -54,8 +52,9 @@ function scenes.encode(s)
         scenes.snowColor(s):sub(2),scenes.glowLevel(s),if s.invert then 1 else 0,
         if s.motion then 1 else 0,s.motionSpeed or s.speed)
     if s.shape==scenes.jupiter then
-        local clock=noctalia.state.get("orbitClock")
-        line..=string.format(" %.0f %d %.9f %.9f",clock.epoch,if scenes.wide(s) then 1 else 0,clock.at,clock.phase)
+        line..=string.format(" %d %d %d %s %s",if s.wide==false then 0 else 1,
+            if s.moons==false then 0 else 1,if s.stars==false then 0 else s.starCount or 220,
+            scenes.moonColor(s):sub(2),scenes.starColor(s):sub(2))
     end
     return line
 end
@@ -75,9 +74,10 @@ function scenes.valid(s)
         and (s.motionSpeed==nil or between(s.motionSpeed,1,200))
         and (s.detail==nil or between(s.detail,1,4))
         and (s.wide==nil or type(s.wide)=="boolean")
-        and (s.hold==nil or (type(s.hold)=="table" and type(s.hold.phase)=="number"
-            and s.hold.phase>=0 and s.hold.phase<1e10
-            and (s.hold.epoch==0 or between(s.hold.epoch,946684800,4102444799))))
-        and (s.orbitDate==nil or s.orbitDate=="now" or scenes.utc(s.orbitDate)~=nil)
+        and (s.moons==nil or type(s.moons)=="boolean")
+        and (s.stars==nil or type(s.stars)=="boolean")
+        and (s.starCount==nil or between(s.starCount,1,600))
+        and (s.moonColor==nil or hex(s.moonColor))
+        and (s.starColor==nil or hex(s.starColor))
 end
 return scenes

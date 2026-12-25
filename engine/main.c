@@ -207,7 +207,7 @@ static int update(struct output *o,double time,double start) {
     commits++;
     // Keep an absolute deadline. Reset after a pause instead of catching up
     // on missed frames. The compositor must still signal frame_done.
-    double period=1./(o->returning ? fmax(SLIDE_FPS,scene.fps) : scene.fps);
+    double period=1./(o->returning ? fmax(SLIDE_FPS,scene.fps) : frame_rate());
     if(o->dirty || o->next+period<=time) o->next=time;
     o->next+=period;
     b->busy=1; o->dirty=0;
@@ -325,6 +325,7 @@ int main(int argc,char **argv) {
         printf("1080p: %.2f ms/frame\n",(now()-start)*1000/frames);
         // An incremental frame must be identical to a full redraw.
         struct snow_cache cache={0};
+        scene.shape=0;
         scene.motion=scene.breathe=scene.shimmer=0;
         scene.snow=240;
         uint32_t *full=calloc(1920*1080,4);

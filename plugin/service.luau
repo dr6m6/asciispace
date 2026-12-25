@@ -91,30 +91,7 @@ local function showLayer()
     noctalia.layer.show("background")
 end
 
--- The orbit has its own clock so a paused observation stays at the same
--- UTC instant, even with shimmer running or the desktop switched off.
-local orbit
-local function orbitClock(restart)
-    if scene.shape~=scenes.jupiter then orbit=nil;return end
-    local t=os.clock()
-    if restart or not orbit or orbit.date~=scene.orbitDate then
-        local epoch=if scene.orbitDate=="now" then os.time() else scenes.utc(scene.orbitDate) or 0
-        local saved=not orbit and not restart and not scene.motion and scene.hold
-        orbit={date=scene.orbitDate,epoch=if saved then saved.epoch else epoch,
-            phase=if saved then saved.phase else 0}
-    else
-        orbit.phase+=(t-orbit.at)*orbit.rate
-    end
-    orbit.at=t
-    orbit.rate=if scene.motion then (scene.motionSpeed or scene.speed)/100 else 0
-    -- Store the paused instant with the template, never the running clock
-    -- or the monotonic timestamp from this particular boot.
-    scene=table.clone(scene)
-    scene.hold=if scene.motion then nil else {epoch=orbit.epoch,phase=orbit.phase}
-    state.set("orbitClock",table.clone(orbit))
-end
-local function apply(startup,restart)
-    orbitClock(restart)
+local function apply(startup)
     if not enabled then
         if running then
             stopping=not shown
@@ -183,9 +160,6 @@ end)
 state.watch("edit",function(value)
     if scenes.valid(value) then scene=value; apply() end
 end)
-state.watch("restartOrbit",function()
-    if scene.shape==scenes.jupiter then apply(false,true) end
-end)
 state.watch("store",function(value)
     if type(value)=="table" then library.add(value.name,value.scene) end
 end)
@@ -193,7 +167,7 @@ state.watch("remove",library.remove)
 state.watch("restore",library.restore)
 state.watch("load",function(id)
     local value=library.load(id)
-    if scenes.valid(value) then orbit=nil;scene=value;apply() end
+    if scenes.valid(value) then scene=value; apply() end
 end)
 function onIpc(event,payload)
     if event=="toggle" then enabled=not enabled
