@@ -28,7 +28,7 @@ in direct mode [the renderer](../engine/main.c) creates a background layer-shell
 
 the two animation clocks keep their phase across speed edits. the fourth field selects a particle type. 0 and 1 retain snow for older settings, 2 selects petals, 3 dandelion seeds and 4 autumn leaves. the particle layer shares one clock and one count across seasons. the renderer reads new settings via atomic file replacement and inotify.
 
-### cosmos
+### space
 
 [space.h](../engine/space.h) projects the eight stylized scenes on a bounded grid. the renderer interpolates intensity and accent color on the selected text grid, then adds grain per glyph. this keeps most trigonometry independent of character density. all scenes use the existing glyphs, cached overlays, settings transport and effects clock. no video assets or extra runtime packages are required.
 

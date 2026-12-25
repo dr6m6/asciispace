@@ -126,13 +126,13 @@ select **live scenes** below the preview. try **luna** for a cratered globe that
 
 **saturn** has a moon that passes behind the planet. **jelly** pulses and trails its tentacles. **bloom** opens in layers and **tide** moves the reflection of a sunset on water.
 
-**abyss**, **eclipse** and **galaxy** are also in live scenes. find the nine configurable space scenes under **cosmos**.
+**abyss**, **eclipse** and **galaxy** are also in live scenes. find the nine configurable scenes under **space**.
 
 **nature** adds northern lights, falling cherry blossoms, a gliding manta ray, a blinking eye and mountain peaks in drifting fog.
 
 switching scenes keeps your scale, glow level, detail and seasonal effects. if the figure is still, turn on the first toggle in **motion**. loading a template restores its saved settings. older templates for retired scenes use luna with the original settings.
 
-### cosmos
+### space
 
 choose a scene, then adjust it in **scene**. open **image → original colors** to restore its palette without changing the model, size, detail, motion, seasonal effects or glow level. the eight compositions below are stylized animations. [jupiter](#jupiter) uses an orbital model.
 
@@ -147,11 +147,11 @@ choose a scene, then adjust it in **scene**. open **image → original colors** 
 | pulsar | axis tilt, beam width, field lines |
 | sun | flares, corona, spots |
 
-each of these eight scenes remembers its own palette, including an accent color. on leaving these scenes, the previous palette returns. all nine scenes share the star controls. use **motion → animate scene** to hold the main figure still while the stars move. the animations run at up to 24 fps. see the [renderer measurements](docs/benchmarks.md#cosmos).
+each of these eight scenes remembers its own palette, including an accent color. on leaving these scenes, the previous palette returns. all nine scenes share the star controls. use **motion → animate scene** to hold the main figure still while the stars move. the animations run at up to 24 fps. see the [renderer measurements](docs/benchmarks.md#space).
 
 ### jupiter
 
-choose **cosmos → jupiter** to keep your current palette and scale. the **jupiter** template starts with warm colors and a wide view. the planet and its four galilean moons start at the current time. at normal speed the changes are subtle over a few seconds. everything runs offline.
+choose **space → jupiter** to keep your current palette and scale. the **jupiter** template starts with warm colors and a wide view. the planet and its four galilean moons start at the current time. at normal speed the changes are subtle over a few seconds. everything runs offline.
 
 - the wide view compresses distances outside the disc to keep the moons in view. a moon may pass behind jupiter.
 - **image → scale** resizes the planet and its moons. try 51% for a small jupiter. stars cover the entire screen at every scale.
@@ -175,7 +175,7 @@ motion speed goes from **1% to 200%** in steps of one percentage point. it also 
 
 ### switch palettes
 
-a palette saves the text, glow and background colors along with any custom moon, star and accent colors. star one to mark it as a favorite and apply its colors. the eight new cosmos scenes each remember their own edits. other scenes share one palette. for monochrome wallpapers, try **mono**, **graphite** or **paper**. you can delete any palette and restore the defaults later.
+a palette saves the text, glow and background colors along with any custom moon, star and accent colors. star one to mark it as a favorite and apply its colors. the eight new space scenes each remember their own edits. other scenes share one palette. for monochrome wallpapers, try **mono**, **graphite** or **paper**. you can delete any palette and restore the defaults later.
 
 ![the same moth in mono, paper, frost and dusk as the palette changes](docs/demos/palettes.gif)
 

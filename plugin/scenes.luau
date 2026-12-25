@@ -29,7 +29,7 @@ scenes.models={
         controls={{"Flares","flares"},{"Corona","corona"},{"Sunspots","sunspots"}}},
 }
 for id,model in pairs(scenes.models) do scenes.names[id]=model.name end
-function scenes.cosmos(id) return id==scenes.jupiter or scenes.models[id]~=nil end
+function scenes.isSpace(id) return id==scenes.jupiter or scenes.models[id]~=nil end
 function scenes.moving(s)
     if scenes.models[s.shape] then return s.spaceMotion~=false end
     return s.motion==true
@@ -127,7 +127,7 @@ function scenes.encode(s)
         if scenes.moving(s) then 1 else 0,s.motionSpeed or s.speed)
     if s.shape==7 and (s.framing or s.alignX or s.alignY) then
         line..=string.format(" %d %d %d",s.framing or 1,s.alignX or 50,s.alignY or 50)
-    elseif scenes.cosmos(s.shape) then
+    elseif scenes.isSpace(s.shape) then
         local model=scenes.models[s.shape]
         -- The low bit formerly indicated wide framing.
         local sky=1+(if s.starTwinkle~=false then 2 else 0)+(if s.starDrift~=false then 4 else 0)

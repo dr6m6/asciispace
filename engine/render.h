@@ -302,7 +302,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *s
             unsigned k=((unsigned)j<<16)+(unsigned)i;
             double density=0,tint=0;
             if(space){
-                density=cosmos_sample(&rows,(i+.5)*dx,k,&tint);
+                density=space_sample(&rows,(i+.5)*dx,k,&tint);
                 if(density<.001) continue;
                 static const char ramp[]=" .:-+xoXH8#@";
                 cell[1]=byte(235*density);

@@ -78,7 +78,7 @@ run `JUPITER=stars nix shell --inputs-from . nixpkgs#sway-unwrapped --command py
 
 each row includes the planet. the renderer reuses it between orbit updates. faster orbits and planet effects can make the globe itself the main cost. a separate six-second sample on the active desktop at 73% scale, 1200× orbit speed, 96% fx speed and 276 stars with both effects enabled measured 6.80% of one core and 19.37 mib for the renderer. these numbers exclude the compositor, gpu and shell.
 
-### cosmos
+### space
 
 version 0.11.0, direct wayland output on a ryzen 5 7500f. each scene ran on headless sway at 1920 × 1080 and 144 hz with the panel closed. these six-second samples follow 0.8 seconds of warmup. settings were ultra detail, 100% scale, speed and glow, the whirlpool palette, and 220 stars with twinkle and drift. shimmer and seasonal particles were off. cpu and rss cover the renderer only. frame counts measure submissions to the compositor.
 
@@ -98,8 +98,8 @@ version 0.11.0, direct wayland output on a ryzen 5 7500f. each scene ran on head
 for a lighter wallpaper, lower **motion → fps limit** or turn off **animate scene** and **shimmer**. in the last row the renderer reuses the galaxy and only updates the stars. run both sets after building the plugin.
 
 ```sh
-COSMOS=1 nix shell --inputs-from . nixpkgs#sway-unwrapped --command python3 tests/bench.py
-COSMOS=budget nix shell --inputs-from . nixpkgs#sway-unwrapped --command python3 tests/bench.py
+SPACE=1 nix shell --inputs-from . nixpkgs#sway-unwrapped --command python3 tests/bench.py
+SPACE=budget nix shell --inputs-from . nixpkgs#sway-unwrapped --command python3 tests/bench.py
 ```
 
 ## experimental video playback

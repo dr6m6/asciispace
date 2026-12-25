@@ -7,9 +7,9 @@ local selecting=false
 local render
 local preview=require("./preview.luau")
 local palettes=require("./palettes.luau")
-local tab=if scenes.cosmos(s.shape) then "Scene" else "Image"
+local tab=if scenes.isSpace(s.shape) then "Scene" else "Image"
 local editing
-local collections={"Shapes","Live scenes","Cosmos","Nature"}
+local collections={"Shapes","Live scenes","Space","Nature"}
 local members={{1,2,3,4,5,6},{8,9,10,11,13,14,16,17},{scenes.jupiter,27,28,29,30,31,32,33,34},{21,22,23,24,25}}
 local function collection(shape)
     for i,ids in ipairs(members) do
@@ -22,8 +22,8 @@ local function sync()
     local previous=s.shape
     s=table.clone(state.get("scene") or s)
     if previous~=s.shape then group=collection(s.shape) end
-    if scenes.cosmos(s.shape) and previous~=s.shape then tab="Scene" end
-    if not scenes.cosmos(s.shape) and tab=="Scene" then tab="Image" end
+    if scenes.isSpace(s.shape) and previous~=s.shape then tab="Scene" end
+    if not scenes.isSpace(s.shape) and tab=="Scene" then tab="Image" end
     if s.shape~=7 and tab=="Framing" then tab="Image" end
     s.glowLevel=scenes.glowLevel(s)
     s.motionSpeed=s.motionSpeed or s.speed
@@ -426,7 +426,7 @@ local function settings()
         end
         add(toggle(if s.shape==scenes.jupiter then "Planet shimmer" else "Shimmer",
             s.shimmer,function(v) edit("shimmer",v) end))
-        if scenes.cosmos(s.shape) and s.stars~=false then
+        if scenes.isSpace(s.shape) and s.stars~=false then
             add(toggle("Star twinkle",s.starTwinkle~=false,function(v) edit("starTwinkle",v) end))
             add(toggle("Star drift",s.starDrift~=false,function(v) edit("starDrift",v) end))
         end
@@ -453,7 +453,7 @@ local function settings()
         end
         add(label("Detail"))
         add(choices("detail",scenes.details))
-        if scenes.cosmos(s.shape) then
+        if scenes.isSpace(s.shape) then
             add(button("Original colors",function() scenes.originalColors(s);submit() end,false))
         end
     end
@@ -472,7 +472,7 @@ local function source()
         local row=math.ceil(index/columns)
         table.insert(shapes[row],button(name,function()
             editing=nil
-            if scenes.cosmos(i) then tab="Scene" end
+            if scenes.isSpace(i) then tab="Scene" end
             scenes.select(s,i)
             submit()
         end,s.shape==i))
@@ -525,7 +525,7 @@ render=function()
     local active=state.get("active")==true
     local tabs={}
     local names={"Image","Motion","Seasons","Palettes"}
-    if scenes.cosmos(s.shape) then table.insert(names,3,"Scene") end
+    if scenes.isSpace(s.shape) then table.insert(names,3,"Scene") end
     if s.shape==7 then table.insert(names,3,"Framing") end
     for _,name in ipairs(names) do
         table.insert(tabs,button(name,function() tab=name;editing=nil;deleting=nil;render() end,tab==name))

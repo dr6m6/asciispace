@@ -66,11 +66,11 @@ if os.environ.get("JUPITER"):
         settings=scenes[0][-1]
         scenes=[(f"orbit-{rate}x",0,0,0,120,settings,rate) for rate in (1,60,300,1200,3600)]
 
-if os.environ.get("COSMOS"):
+if os.environ.get("SPACE"):
     scenes=[]
     names=["whirlpool","nursery","comet","binary","helix","sombrero","pulsar","sun"]
     cases=[(shape,name,24,1) for shape,name in enumerate(names,26)]
-    if os.environ["COSMOS"]=="budget":
+    if os.environ["SPACE"]=="budget":
         cases=[(26,"whirlpool-12",12,1),(26,"stars-only",24,0)]
     for shape,name,cap,motion in cases:
         settings=f"{shape} 5 100 0 0 0 80 {cap} 030711 4 C0EFFF 4169CF FFFFFF 100 0 {motion} 100 7 1 220 FFDB9C C0EFFF"

@@ -228,7 +228,7 @@ static void project_rows(struct projection_rows *rows,double y,double left,doubl
         rows->last=row;
     }
 }
-static double cosmos_sample(const struct projection_rows *rows,double x,unsigned seed,double *tint) {
+static double space_sample(const struct projection_rows *rows,double x,unsigned seed,double *tint) {
     double u=x*.5+HALF_WIDTH;
     int i=(int)u;
     const struct radiance *a=rows->a+i,*b=rows->b+i;
