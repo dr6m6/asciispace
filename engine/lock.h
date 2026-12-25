@@ -46,6 +46,7 @@ static int stream_frames(const char *dir,int width,int height,int lift,int deskt
     uint32_t *thumb=studio ? malloc(400*225*sizeof(*thumb)) : NULL;
     if(studio && !thumb) return 1;
     int crop=0;
+    studio_file=studio;
     if(stream && !open_stream(&output,studio ? 400 : w,studio ? 225 : h)) return 1;
     int mirror=desktop==2 ? backdrop_fd(w,h) : -1;
     int slots[2]={-1,-1},index=0,changed=1,active=0;

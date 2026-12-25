@@ -82,16 +82,6 @@ static double bloom(double x,double y,double t) {
     return light;
 }
 
-static double helix(double x,double y,double t) {
-    double u=.8*x-.6*y, v=.6*x+.8*y;
-    if(fabs(u)>87) return 0;
-    double a=u*.082+t*M_PI/3;
-    double w=25*cos(a),z=sin(a);
-    double strand=fmax(line_at(v-w,3.8)*(.7+.3*z),line_at(v+w,3.8)*(.7-.3*z));
-    double rung=line_at(remainder(u,6),.95)*fade(fabs(w)-fabs(v));
-    return fmax(strand,rung*.53)*fade((87-fabs(u))*.12);
-}
-
 static double tide(double x,double y,double t) {
     double a=t*M_PI/4;
     if(y<1){
@@ -135,14 +125,13 @@ static void halo_pass(unsigned char *cells,int source,int dest,int rx,int ry) {
 static const unsigned char *scenery(double t) {
     static unsigned char cells[ROWS*COLS*4];
     static double (*const sample[])(double,double,double)={
-        [LUNA]=luna,[SATURN]=saturn,[JELLY]=jelly,[BLOOM]=bloom,[HELIX]=helix,[TIDE]=tide,
-        [ABYSS]=abyss,[ECLIPSE]=eclipse,[GALAXY]=galaxy,[CRYSTAL]=crystal,[SAND]=sand,
-        [ROSE]=rose,[AURORA]=aurora,[MANTA]=manta,[EYE]=eye,[PEAKS]=peaks
+        [LUNA]=luna,[SATURN]=saturn,[JELLY]=jelly,[BLOOM]=bloom,[TIDE]=tide,
+        [ABYSS]=abyss,[ECLIPSE]=eclipse,[GALAXY]=galaxy,
+        [AURORA]=aurora,[MANTA]=manta,[EYE]=eye,[PEAKS]=peaks
     };
-    if(scene.shape==TORUS || scene.shape==SAKURA){
+    if(scene.shape==SAKURA){
         memset(strokes,0,sizeof strokes);
-        if(scene.shape==TORUS) torus(t);
-        else sakura(t);
+        sakura(t);
     }
     static const char ramp[]=".,':-+;!x*/oVXYZAHNMW8%#@&$";
     for(int j=0;j<ROWS;j++) for(int i=0;i<COLS;i++){

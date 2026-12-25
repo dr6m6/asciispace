@@ -299,7 +299,8 @@ int main(int argc,char **argv) {
         atexit(remove_backdrop);
         return stream_frames(argv[2],atoi(argv[3]),atoi(argv[4]),0,atoi(argv[5]) ? 2 : 1,1,NULL);
     }
-    if(argc==6 && !strcmp(argv[1],"--studio") && !strncmp(argv[5],"preview-",8) && !strchr(argv[5],'/'))
+    if(argc==6 && !strcmp(argv[1],"--studio") && !strncmp(argv[5],"preview-",8) &&
+       argv[5][8] && !argv[5][8+strspn(argv[5]+8,"0123456789")])
         return stream_frames(argv[2],atoi(argv[3]),atoi(argv[4]),0,0,1,argv[5]);
     if(argc==9 && !strcmp(argv[1],"--preview"))
         return preview(argv[2],argv[3],atoi(argv[4]),atoi(argv[5]),atoi(argv[6]),atof(argv[7]),atof(argv[8]));
@@ -314,7 +315,7 @@ int main(int argc,char **argv) {
         scene.motion=1;
         int frames=0;
         for(int shape=0;shape<SHAPE_COUNT;shape++){
-            if(shape==6) continue;
+            if(shape==6 || !supported_shape(shape)) continue;
             scene.shape=shape;
             for(int i=0;i<20;i++){
                 draw(pixels,1920,1080,i/12.,NULL);

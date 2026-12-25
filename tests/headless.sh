@@ -80,7 +80,8 @@ mkdir -p "$dir"
 touch "$dir/lockscreen.toml"
 printf '[include]\nfiles = ["%s/lockscreen.toml"]\n' "$dir" > "$XDG_CONFIG_HOME/noctalia/zz-asciispace.toml"
 session="$dir/session.json"
-echo '{"favorite":{"bg":"#020308","breathe":true,"color":4,"fps":29,"shape":3,"shimmer":true,"size":94,"snow":44,"speed":80}}' > "$session"
+# Removed shape 12 should restore as Luna without losing its settings.
+echo '{"enabled":false,"scene":{"bg":"#03060B","color":6,"size":71,"fps":24,"snow":0,"shape":12,"breathe":false,"shimmer":false,"speed":81,"motion":true,"motionSpeed":137,"glowLevel":112},"favorite":{"bg":"#020308","breathe":true,"color":4,"fps":29,"shape":3,"shimmer":true,"size":94,"snow":44,"speed":80}}' > "$session"
 if [[ -n ${BACKEND:-} ]]; then
     echo '{"enabled":true,"scene":{"bg":"#03060B","color":6,"size":96,"fps":24,"snow":0,"shape":8,"breathe":false,"shimmer":false,"speed":100,"motion":true}}' > "$session"
 fi
@@ -144,8 +145,9 @@ sleep .55
 preview after
 ! cmp -s "$HOME/before.png" "$HOME/after.png" || exit 1
 grep -q '"enabled":false' "$session"
-# Live scenes open in motion, with no secondary effects. A single
-# toggle should leave a still frame and the desktop switch untouched.
+grep -q '"shape":8' "$session"
+grep -q '"motionSpeed":137' "$session"
+# A single toggle leaves a still frame when there are no secondary effects.
 click 655 645
 click 578 688
 grep -q '"shape":8' "$session"
@@ -164,7 +166,10 @@ preview frozen
 cmp "$HOME/still.png" "$HOME/frozen.png"
 click 825 735
 grep -q '"shape":13' "$session"
-grep -q '"motion":true' "$session"
+grep -q '"motion":false' "$session"
+grep -q '"size":71' "$session"
+grep -q '"motionSpeed":137' "$session"
+grep -q '"glowLevel":112' "$session"
 grep -q '"enabled":false' "$session"
 click 760 645
 click 569 688
@@ -197,7 +202,7 @@ sleep .4
 grep -q '"imageVersion":3' "$session"
 click 1350 715
 grep -q '"detail":4' "$session"
-grep -q '"size":100' "$session"
+grep -q '"size":94' "$session"
 click 1385 632
 grep -q '"invert":true' "$session"
 click 880 320
@@ -212,7 +217,6 @@ click 1386 370
 grep -q '"snow":44,' "$session"
 drag 472 1020
 grep -q '"speed":1[,}]' "$session"
-click 1300 472
 click 995 525
 click 1110 556
 grep -q '"snowColor":"#' "$session"
@@ -235,6 +239,36 @@ grim "$HOME/motion.png"
 # Image motion has no shape-specific toggle.
 drag 535 1370
 grep -q '"fps":120' "$session"
+# Picking a scene changes only its ID. Reimport also advances imageVersion.
+cp "$session" "$HOME/custom.json"
+cp "$dir/scene" "$HOME/custom-clock"
+click 655 645
+click 578 688
+grep -q '"shape":8' "$session"
+cp "$session" "$HOME/custom-luna.json"
+click 860 645
+click 825 735
+grep -q '"shape":25' "$session"
+cp "$session" "$HOME/custom-peaks.json"
+click 810 604
+sleep .45
+python3 - "$dir" <<'PYTEST'
+import json,sys
+from pathlib import Path
+home,root=Path.home(),Path(sys.argv[1])
+def read(p):
+    return json.loads(p.read_text())["scene"]
+before=read(home/"custom.json")
+assert before["snow"]==44 and before["speed"]==1 and before["motionSpeed"]==80
+for name,shape in (("luna",8),("peaks",25)):
+    assert read(home/f"custom-{name}.json")==dict(before,shape=shape)
+assert read(root/"session.json")==dict(before,imageVersion=before["imageVersion"]+1)
+def clock(p):
+    return list(map(float,p.read_text().splitlines()[1].split()[1:]))
+a,m,s=clock(home/"custom-clock")
+b,n,t=clock(root/"scene")
+assert b>a and abs(n-m-(b-a)*.8)<1e-5 and abs(t-s-(b-a)*.01)<1e-5
+PYTEST
 click 1264 251
 grim "$HOME/browse.png"
 click 1324 304
@@ -301,6 +335,8 @@ grep -q '"motionSpeed":200' "$session"
 grim "$HOME/moth.png"
 noctalia msg panel-close
 sleep .6
+if ps -C asciispace -o args | grep -qF -- "--studio $dir"; then exit 1; fi
+if compgen -G "$dir/preview-*" >/dev/null; then exit 1; fi
 grep -Fxq 'transition = []' "$dir/lockscreen.toml"
 backdrop=$(sed -n 's/^wallpaper = "\(.*\)"$/\1/p' "$dir/lockscreen.toml")
 [[ "$backdrop" == "$XDG_RUNTIME_DIR"/asciispace-lock-*.bmp ]]

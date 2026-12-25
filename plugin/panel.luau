@@ -65,28 +65,13 @@ local function import(path)
         if opened then preview.start(render) end
         group=1
         s.shape=7
-        s.size=100
         s.detail=s.detail or 3
         s.imageVersion=(s.imageVersion or 0)+1
-        palettes.apply(s,palettes.get().preferred)
         submit()
     end)
     if not ok then failure("failed to start ffmpeg") end
 end
 local function edit(key,value)
-    if key=="shape" then
-        s.size=math.min(s.size,100)
-        if s.shape~=value then
-            local preset=scenes.live[value]
-            if preset then
-                s.ink,s.glow,s.bg=preset.ink,preset.glow,preset.bg
-                s.size,s.glowLevel=96,preset.level
-                s.motion,s.motionSpeed=true,100
-                s.breathe,s.shimmer,s.snow=false,false,0
-            end
-            palettes.apply(s,palettes.get().preferred)
-        end
-    end
     s[key]=value
     submit()
 end
@@ -289,7 +274,7 @@ local function paletteList()
                 controlSize="sm",onChange=function(v) paletteName=v end,onSubmit=function(v) paletteName=v;add() end}),
             ui.button({text="Save colors",controlSize="sm",variant="primary",onClick=add}),
         }),
-        label("Star a palette for new images and shapes."),
+        label("Star a palette to mark it and apply its colors."),
     }
     for index=(palettePage-1)*5+1,math.min(palettePage*5,#data.items) do
         local p=data.items[index]
@@ -309,7 +294,7 @@ local function paletteList()
             table.insert(row,ui.button({text="Delete",controlSize="sm",variant="destructive",
                 onClick=function() palettes.remove(index);deleting=nil;render() end}))
         else
-            table.insert(row,ui.button({glyph="star",controlSize="sm",tooltip="Use for new images and shapes",
+            table.insert(row,ui.button({glyph="star",controlSize="sm",tooltip="Mark as favorite and apply",
                 variant=if data.preferred==index then "primary" else "outline",
                 onClick=function()
                     if palettes.prefer(index) and palettes.get().preferred==index then apply() end
@@ -337,7 +322,6 @@ local function paletteList()
 end
 
 local snowCount=44
-local motions={"Split","Flap wings","Spin","Bend","Orbit","Unfurl"}
 local function settings()
     if editing then return editor() end
     if tab=="Palettes" then return paletteList() end
@@ -354,8 +338,7 @@ local function settings()
         add(color("Snow color","snowColor"))
     elseif tab=="Motion" then
         if not picture then
-            local live=scenes.live[s.shape]
-            add(toggle(if live then live.motion else motions[s.shape],s.motion,function(v) edit("motion",v) end))
+            add(toggle(scenes.motions[s.shape],s.motion,function(v) edit("motion",v) end))
         end
         add(toggle("Breathe",s.breathe,function(v) edit("breathe",v) end))
         add(toggle("Shimmer",s.shimmer,function(v) edit("shimmer",v) end))
@@ -369,7 +352,7 @@ local function settings()
         }))
         add(ui.separator({color="on_surface/0.18"}))
         add(adjust("Glow level","glowLevel",0,200,1,"%"))
-        add(adjust("Scale","size",25,if picture then 200 else 100,1,"%"))
+        add(adjust("Scale","size",25,200,1,"%"))
         if picture then
             add(toggle("Invert image",s.invert,function(v) edit("invert",v) end))
             add(label("Detail"))
@@ -380,7 +363,7 @@ local function settings()
 end
 
 local function source()
-    local shapes={}
+    local shapes={{},{}}
     local tabs={}
     for i,name in ipairs(collections) do
         table.insert(tabs,button(name,function() group=i;render() end,group==i))
@@ -388,8 +371,9 @@ local function source()
     local first=if group==1 then 1 else 8+6*(group-2)
     for i=first,first+5 do
         local name=scenes.names[i]
-        if (i-first)%3==0 then table.insert(shapes,{}) end
-        table.insert(shapes[#shapes],button(name,function() edit("shape",i) end,s.shape==i))
+        if not name then continue end
+        local row=if #shapes[1]<3 then 1 else 2
+        table.insert(shapes[row],button(name,function() edit("shape",i) end,s.shape==i))
     end
     local quick={}
     local lib=state.get("library") or {items={}}

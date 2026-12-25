@@ -61,6 +61,7 @@ int main(void){
     for(int shape=0;shape<SHAPE_COUNT;shape++){
         char text[100];
         snprintf(text,sizeof(text),"%d 2 100 0 0 110 100 30 000000 3 ff0000 0000ff 00ff00 0",shape);
+        if(!supported_shape(shape)){assert(!parse(text));continue;}
         assert(parse(text));
         draw(pixels,W,H,0,NULL);
         unsigned snow=0,ink=0;

@@ -3,8 +3,12 @@
 #include <stdio.h>
 #include <string.h>
 #include "assets.h"
-enum { LUNA=7, SATURN, JELLY, BLOOM, HELIX, TIDE,
-       ABYSS, TORUS, ECLIPSE, GALAXY, CRYSTAL, SAND, ROSE, AURORA, SAKURA, MANTA, EYE, PEAKS, SHAPE_COUNT };
+// IDs are persisted by the plugin. Never renumber surviving scenes.
+enum { LUNA=7, SATURN, JELLY, BLOOM, TIDE=12, ABYSS, ECLIPSE=15, GALAXY,
+       AURORA=20, SAKURA, MANTA, EYE, PEAKS, SHAPE_COUNT };
+static int supported_shape(int shape) {
+    return (unsigned)shape<SHAPE_COUNT && shape!=11 && shape!=14 && !(shape>=17 && shape<=19);
+}
 
 enum { SLIDE_FPS=60, BLUR_RADIUS=9 };
 static const double slide_duration=.70;
@@ -31,9 +35,9 @@ static int parse_at(const char *s,double t) {
     if(n<17) a.motion_speed=a.speed;
     if ((n!=9 && n!=12 && n!=14 && n!=17) || (unsigned)a.glow_level>200 || a.detail<1 || a.detail>4 ||
         (unsigned)a.invert>1 || (unsigned)a.motion>1 || a.motion_speed<1 || a.motion_speed>200 ||
-        (unsigned)a.shape>=SHAPE_COUNT ||
+        !supported_shape(a.shape) ||
         (unsigned)a.palette>=sizeof(palettes)/sizeof(*palettes) ||
-        a.size<25 || a.size>(a.shape==6?200:100) || (unsigned)a.breathe>1 || (unsigned)a.shimmer>1 ||
+        a.size<25 || a.size>200 || (unsigned)a.breathe>1 || (unsigned)a.shimmer>1 ||
         (unsigned)a.snow>240 || a.speed<1 || a.speed>200 || a.fps<4 || a.fps>120)
         return 0;
     if(a.shape==6 && !load_picture()) return 0;

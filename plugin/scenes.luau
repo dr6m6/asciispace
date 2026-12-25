@@ -1,28 +1,22 @@
 local scenes = {}
+-- Stable one-based IDs, including the image slot at 7. Removed shapes
+-- leave gaps so existing templates always select the same drawing.
 scenes.names = {"Rift", "Moth", "Star", "Quill", "Moon", "Thorn", "Image",
-    "Luna", "Saturn", "Jelly", "Bloom", "Helix", "Tide",
-    "Abyss", "Torus", "Eclipse", "Galaxy", "Crystal", "Sand", "Rose", "Aurora", "Sakura", "Manta", "Eye", "Peaks"}
--- Keep the image slot at 7 so saved templates retain their meaning.
-scenes.live = {
-    [8]={motion="Rotate",ink="#F0FAFF",glow="#6D92C4",bg="#03060B",level=105},
-    [9]={motion="Orbit",ink="#FFF0C9",glow="#DF6223",bg="#0B0504",level=118},
-    [10]={motion="Swim",ink="#D9FDFF",glow="#009BC6",bg="#020610",level=146},
-    [11]={motion="Open petals",ink="#FFE0EE",glow="#D12067",bg="#0D0309",level=124},
-    [12]={motion="Twist",ink="#D3FFED",glow="#0CBE83",bg="#020907",level=121},
-    [13]={motion="Ripples",ink="#F9DFFF",glow="#9851F3",bg="#090412",level=136},
-    [14]={motion="Swirl",ink="#FFF2CE",glow="#F0691A",bg="#080403",level=143},
-    [15]={motion="Spin",ink="#D2F6FF",glow="#2B91EB",bg="#020611",level=124},
-    [16]={motion="Move shadow",ink="#FFEADB",glow="#F24118",bg="#0C0302",level=165},
-    [17]={motion="Revolve",ink="#F3E3FF",glow="#9154FB",bg="#070412",level=155},
-    [18]={motion="Rotate",ink="#DEF9FF",glow="#3199EB",bg="#030914",level=118},
-    [19]={motion="Turn over",ink="#FFF6DA",glow="#D78221",bg="#0B0804",level=123},
-    [20]={motion="Open petals",ink="#FFE1E4",glow="#E12241",bg="#0C0206",level=139},
-    [21]={motion="Drift",ink="#D9FFFA",glow="#08D9A6",bg="#020908",level=139},
-    [22]={motion="Fall",ink="#FFE3F0",glow="#DF579D",bg="#0C050A",level=132},
-    [23]={motion="Glide",ink="#DEF6FF",glow="#1585DF",bg="#020917",level=142},
-    [24]={motion="Blink",ink="#E6FFDF",glow="#589E67",bg="#030A09",level=128},
-    [25]={motion="Move fog",ink="#ECF6FF",glow="#608ABA",bg="#030610",level=115},
-}
+    "Luna", "Saturn", "Jelly", "Bloom", [13]="Tide", [14]="Abyss", [16]="Eclipse", [17]="Galaxy",
+    [21]="Aurora", [22]="Sakura", [23]="Manta", [24]="Eye", [25]="Peaks"}
+scenes.motions = {"Split","Flap wings","Spin","Bend","Orbit","Unfurl",
+    [8]="Rotate",[9]="Orbit",[10]="Swim",[11]="Open petals",[13]="Ripples",
+    [14]="Swirl",[16]="Move shadow",[17]="Revolve",[21]="Drift",
+    [22]="Fall",[23]="Glide",[24]="Blink",[25]="Move fog"}
+local retired={[12]=true,[15]=true,[18]=true,[19]=true,[20]=true}
+function scenes.restore(s)
+    if type(s)=="table" and retired[s.shape] then
+        local copy=table.clone(s)
+        copy.shape=8
+        return copy
+    end
+    return s
+end
 scenes.details = {"Coarse","Classic","Fine","Ultra"}
 -- The original palette indices remain readable in saved scenes.
 local inks = {"#FFDEE6","#DBF5FF","#D6FFDB","#F8E6FF","#FFF1C7","#F4F7FF"}
@@ -51,8 +45,8 @@ function scenes.valid(s)
     local function between(x,a,b)
         return type(x)=="number" and x%1==0 and x>=a and x<=b
     end
-    return type(s)=="table" and between(s.shape,1,#scenes.names) and between(s.color,1,6)
-        and between(s.size,25,if s.shape==7 then 200 else 100) and between(s.snow,0,240)
+    return type(s)=="table" and scenes.names[s.shape]~=nil and between(s.color,1,6)
+        and between(s.size,25,200) and between(s.snow,0,240)
         and between(s.speed,1,200) and between(s.fps,4,120)
         and type(s.shimmer)=="boolean" and type(s.breathe)=="boolean"
         and hex(s.bg) and (s.ink==nil or hex(s.ink)) and (s.glow==nil or hex(s.glow))

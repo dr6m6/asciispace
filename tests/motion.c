@@ -32,9 +32,11 @@ int main(void){
     draw(second,W,H,.6,NULL);
     assert(!memcmp(first,second,sizeof first));
     assert(parse(legacy));
+    int count=0;
     for(int shape=0;shape<SHAPE_COUNT;shape++){
-        if(shape==6) continue;
+        if(shape==6 || !supported_shape(shape)) continue;
         struct snow_cache cache={0};
+        count++;
         scene.shape=shape;
         scene.speed=75;
         scene.motion_speed=100;
@@ -61,6 +63,11 @@ int main(void){
         draw(second,W,H,2,NULL);
         assert(!memcmp(first,second,sizeof(first)));
     }
+    assert(count==19);
+    assert(parse("7 3 200 0 0 0 100 24 000000"));
+    draw(first,W,H,0,NULL);
+    assert(span(first)>100);
+    assert(!parse("7 3 201 0 0 0 100 24 000000"));
     // A raised lock-screen moth must move the glyphs and glow together.
     assert(parse("1 3 30 0 0 0 100 24 000000"));
     scene.lift=H/3;
@@ -119,5 +126,5 @@ int main(void){
     for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
     assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
     assert(!set_slide(.25,0,0) && !scene.radius);
-    puts("ok: 24 moving scenes, wing span, independent speed, idle frames");
+    puts("ok: 19 moving scenes, wing span, independent speed, idle frames");
 }

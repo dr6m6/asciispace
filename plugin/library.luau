@@ -24,11 +24,10 @@ local function save(nextData)
 end
 function library.publish()
     local items=table.clone(data.items)
-    -- Localize the original auto-named slot for display only.
+    -- Display a fallback without rewriting saved templates.
     for index,item in ipairs(items) do
-        if item.id==1 and item.name=="моя" then
-            items[index]={id=item.id,name="My scene",scene=item.scene}
-        end
+        local name=if item.id==1 and item.name=="моя" then "My scene" else item.name
+        items[index]={id=item.id,name=name,scene=scenes.restore(item.scene)}
     end
     local hidden=0
     for i,preset in ipairs(scenes.presets) do
@@ -66,7 +65,7 @@ function library.load(id)
                 noctalia.notifyError("asciispace","Template image unavailable")
                 return
             end
-            return item.scene
+            return scenes.restore(item.scene)
         end
     end
 end

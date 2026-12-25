@@ -14,21 +14,6 @@ static void dab(double x,double y,double radius,double light) {
     }
 }
 
-static void torus(double t) {
-    double a=t*M_PI/6,tilt=.87+.43*sin(a);
-    double c=cos(tilt),s=sin(tilt),roll=.47*cos(a);
-    for(int family=0;family<2;family++){
-        int rings=family?12:28,steps=family?480:176;
-        for(int j=0;j<rings;j++) for(int i=0;i<steps;i++){
-            double u=2*M_PI*(family?(double)i/steps:(double)j/rings)+a;
-            double v=2*M_PI*(family?(double)j/rings:(double)i/steps)+a;
-            double r=50+22*cos(v),x=r*cos(u),y=r*sin(u)*c-22*sin(v)*s;
-            double z=r*sin(u)*s+22*sin(v)*c;
-            dab(x*cos(roll)-y*sin(roll),x*sin(roll)+y*cos(roll),.91,.56+.006*z);
-        }
-    }
-}
-
 static void branch(double x,double y,double a,double len,int depth,unsigned seed,double wind) {
     double bend=.42*(unit(seed)-.5)+wind*.026;
     for(int i=0;i<36;i++){
@@ -100,70 +85,6 @@ static double galaxy(double x,double y,double t) {
     double dust=pow(.5+.5*cos(arm+.66*sin(.41*r+arm)),3);
     return fade((98-r)/43)*(.98*exp(-sq(r/17))+.11+.72*dust)*(.23+grain*1.04)
         +(grain>.982 ? .63 : 0)*fade((105-r)/21);
-}
-
-static double crystal(double x,double y,double t) {
-    double a=t*M_PI/5;
-    y+=5*sin(a);
-    double h=fabs(y);
-    if(h>66 || fabs(x)>38) return 0;
-    double light=0;
-    for(int i=0;i<6;i++){
-        double p=a+i*M_PI/3,q=p+M_PI/3;
-        double l=36*sin(p),r=36*sin(q);
-        double yl=24+7*cos(p),yr=24+7*cos(q);
-        if(r<=l) continue;
-        double u=fade((x-l)/(r-l)), seam=yl+u*(yr-yl);
-        double k=h>seam ? (66-h)/(66-seam) : 1;
-        double edge=fmin(x-k*l,k*r-x);
-        if(edge<-.6) continue;
-        double face=.36+.23*cos(2*p+.7)+(h>seam?.18:0);
-        double shine=.34*line_at(y+1.4*x-64*sin(a),2.3);
-        light=fmax(light,face+.52*line_at(edge,1)+.52*line_at(h-seam,1)+shine);
-    }
-    return light;
-}
-
-static double sand(double x,double y,double t) {
-    double phase=fmod(t/10+.25,1), turn=fade((phase-.86)/.14);
-    double a=M_PI*turn*turn*(3-2*turn);
-    double u=x*cos(a)+y*sin(a),v=y*cos(a)-x*sin(a);
-    double w=fabs(u),h=fabs(v);
-    if(w>44 || h>67) return 0;
-    if(h>56) return line_at(h-61,3.8)*(.74+.24*cos(h*1.4));
-    double glass=3+31*sq(sin(h*M_PI/105));
-    double frame=.55*line_at(w-39,1.4)+.87*line_at(w-glass,1.45);
-    if(w>glass-2) return frame;
-    double f=fade(phase/.86);
-    double height=54*pow(v<0 ? f : 1-f,.44);
-    double fill=fade(h-height+.8)*(.71+.2*cos(.53*h));
-    double stream=v>0 ? line_at(w,1.3)*(.64+.36*sin(v*1.13-24*t))*fade((1-f)*12) : 0;
-    return fmax(frame,fmax(fill,stream));
-}
-
-static double rose(double x,double y,double t) {
-    double a=t*M_PI/4,open=.5+.5*cos(a);
-    x+=5*sin(y*.04);
-    double stem=y>0 && y<70 ? .64*line_at(x,1.8) : 0;
-    for(int side=-1;side<=1;side+=2){
-        double u=side*x/37;
-        if(u<0 || u>1) continue;
-        double v=y-46-9*side+u*23;
-        double edge=11*sin(M_PI*u);
-        if(fabs(v)<edge) stem=.31+.44*line_at(v,.9)+.25*cos(21*u+fabs(v)*.46);
-    }
-    double v=(y+27)/.93,r=sqrt(x*x+v*v);
-    if(r>49) return stem;
-    double angle=atan2(v,x),light=stem;
-    for(int i=4;i>=0;i--){
-        double scale=7+i*(7.1+2*open);
-        double p=angle+2.4*i+.27*sin(a-.62*i)+.055*r;
-        double bound=scale*(.86+.13*cos((i<2?2:3)*p)+.05*sin(5*p));
-        if(r>bound) continue;
-        double fold=bound-r;
-        light=.16+.72*exp(-fold*.19)+.13*cos(p*3)+.09*sin(1.2*fold);
-    }
-    return light;
 }
 
 static double aurora(double x,double y,double t) {

@@ -208,6 +208,8 @@ local data=noctalia.readFile(file)
 if data then
     local ok,s=pcall(noctalia.json.decode,data)
     if ok and type(s)=="table" then
+        s.scene=scenes.restore(s.scene)
+        s.favorite=scenes.restore(s.favorite)
         if scenes.valid(s.scene) then
             scene=s.scene
             enabled=s.enabled==true

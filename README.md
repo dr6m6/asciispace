@@ -1,6 +1,6 @@
 # asciispace
 
-live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 24 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
+live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 19 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
 
 ![a lilac ascii moth slowly folding and spreading its wings](docs/demos/moth.gif)
 
@@ -124,13 +124,13 @@ you can try a scene with the desktop wallpaper switched off. **fit** shows the w
 
 select **live scenes** below the preview. try **luna** for a cratered globe that turns once every 24 seconds at 100% speed. the rocking crescent is still under **shapes → moon**.
 
-**saturn** has a moon that passes behind the planet. **jelly** pulses and trails its tentacles. **bloom** opens in layers, **helix** twists and **tide** moves the reflection of a sunset on water.
+**saturn** has a moon that passes behind the planet. **jelly** pulses and trails its tentacles. **bloom** opens in layers and **tide** moves the reflection of a sunset on water.
 
-**cosmos** adds a black hole with a swirling disk, a wireframe torus, a solar eclipse, a spiral galaxy, a turning crystal and an hourglass that flips itself over.
+**cosmos** adds a black hole with a swirling disk, a solar eclipse and a spiral galaxy.
 
-**nature** adds an opening rose, northern lights, falling cherry blossoms, a gliding manta ray, a blinking eye and mountain peaks in drifting fog.
+**nature** adds northern lights, falling cherry blossoms, a gliding manta ray, a blinking eye and mountain peaks in drifting fog.
 
-each new selection starts at 96% scale with its own glow, 100% motion speed and no snow, breathing or shimmer. your fps limit stays in effect. a starred palette overrides the scene colors. for a still wallpaper, turn off the first toggle in **motion**. save a template to keep your changes.
+switching scenes or importing a picture keeps your colors, glow, scale, snow and motion settings. if the figure is still, turn on the first toggle in **motion**. loading a template restores its saved settings. older templates for retired scenes use luna with the original settings.
 
 ### slow down the wings
 
@@ -144,7 +144,7 @@ motion speed goes from **1% to 200%** in steps of one percentage point. it also 
 
 ### switch palettes
 
-a palette saves the text, glow and background colors. star one to use it for new shapes and imports. for monochrome wallpapers, try **mono**, **graphite** or **paper**. you can delete any palette and restore the defaults later.
+a palette saves the text, glow and background colors. star one to mark it as a favorite and apply its colors. subsequent edits stay in effect when you switch scenes. for monochrome wallpapers, try **mono**, **graphite** or **paper**. you can delete any palette and restore the defaults later.
 
 ![the same moth in mono, paper, frost and dusk as the palette changes](docs/demos/palettes.gif)
 
@@ -156,7 +156,7 @@ want to keep the whole scene? save a **template**. it includes the brightness ma
 
 choose **use wallpaper** to import noctalia's current static wallpaper, or **choose image** to browse png, jpeg and webp files. paste a file or directory path and press enter. the browser accepts relative paths, absolute paths, `~/` and local `file://` urls. it offers back and forward navigation, mounted drives, gtk bookmarks, hidden files and a list view that skips thumbnails.
 
-images start at 100%, fitted to the screen. scale ranges from 25% to 200% for pictures and 25% to 100% for shapes. zooming in crops around the center. turn off breathe to hold the scale steady.
+at 100%, pictures fit the screen. scale ranges from 25% to 200% across pictures and shapes. zooming in crops around the center. turn off breathe to hold the scale steady.
 
 | detail | cell size | grid for a 16∶9 picture at 1920 × 1080 and 100% |
 |---|---:|---:|

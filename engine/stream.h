@@ -10,8 +10,11 @@ struct pixels {
 };
 static struct sockaddr_un address={.sun_family=AF_UNIX};
 static char socket_dir[sizeof address.sun_path];
+// Panel close normally removes the file. Shell shutdown can skip onClose.
+static const char *studio_file;
 
 static void cleanup_stream(void) {
+    if(studio_file) unlink(studio_file);
     if(address.sun_path[0]) unlink(address.sun_path);
     if(socket_dir[0]) rmdir(socket_dir);
 }
