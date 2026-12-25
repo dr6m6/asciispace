@@ -88,7 +88,9 @@ static void receive_stream(struct pixels *p,double *next) {
 static int send_frame(struct pixels *p,const uint32_t *image) {
     for(int i=0;i<p->w*p->h;i++){
         uint32_t v=image[i];
-        p->rgba[i]=0xff000000|(v&0xff00)|((v&255)<<16)|(v>>16);
+        // Desktop frames are XRGB, thumbnails are ARGB. Drop the high byte
+        // before swapping red and blue so alpha cannot leak into green.
+        p->rgba[i]=0xff000000|(v&0xff00)|((v&255)<<16)|((v>>16)&255);
     }
     uint32_t frame[]={2,0};
     p->requested=0;
