@@ -14,6 +14,7 @@ local function valid(d)
     for _,p in ipairs(d.items) do
         if type(p)~="table" or type(p.name)~="string" or not scenes.hex(p.ink)
             or not scenes.hex(p.glow) or not scenes.hex(p.bg)
+            or (p.accent~=nil and not scenes.hex(p.accent))
             or (p.moonColor~=nil and not scenes.hex(p.moonColor))
             or (p.starColor~=nil and not scenes.hex(p.starColor)) then return false end
     end
@@ -40,7 +41,7 @@ function palettes.apply(s,index)
     local p=data.items[index]
     if not p then return end
     s.ink,s.glow,s.bg=p.ink,p.glow,p.bg
-    s.moonColor,s.starColor=p.moonColor,p.starColor
+    s.moonColor,s.starColor,s.accent=p.moonColor,p.starColor,p.accent
 end
 function palettes.prefer(index)
     return save(data.items,if index==data.preferred then nil else index)
@@ -54,7 +55,7 @@ function palettes.add(s,name)
     local items=table.clone(data.items)
     if name=="" then name="Palette "..(#items+1) end
     table.insert(items,1,{name=name,ink=scenes.ink(s),glow=scenes.glow(s),bg=s.bg,
-        moonColor=s.moonColor,starColor=s.starColor})
+        moonColor=s.moonColor,starColor=s.starColor,accent=s.accent})
     return save(items,data.preferred and data.preferred+1)
 end
 function palettes.remove(index)
@@ -71,7 +72,7 @@ function palettes.restore()
         local found=false
         for _,q in ipairs(items) do
             if p.name==q.name and p.ink==q.ink and p.glow==q.glow and p.bg==q.bg
-                and p.moonColor==q.moonColor and p.starColor==q.starColor then found=true;break end
+                and p.accent==q.accent and p.moonColor==q.moonColor and p.starColor==q.starColor then found=true;break end
         end
         if not found then table.insert(items,p) end
     end

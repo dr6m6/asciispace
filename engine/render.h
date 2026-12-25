@@ -6,7 +6,8 @@
 #include "assets.h"
 // IDs are persisted by the plugin. Never renumber surviving scenes.
 enum { LUNA=7, SATURN, JELLY, BLOOM, TIDE=12, ABYSS, ECLIPSE=15, GALAXY,
-       AURORA=20, SAKURA, MANTA, EYE, PEAKS, JUPITER, SHAPE_COUNT };
+       AURORA=20, SAKURA, MANTA, EYE, PEAKS, JUPITER,
+       WHIRLPOOL, NURSERY, COMET, BINARY, HELIX, SOMBRERO, PULSAR, SUN, SHAPE_COUNT };
 static int supported_shape(int shape) {
     return (unsigned)shape<SHAPE_COUNT && shape!=11 && shape!=14 && !(shape>=17 && shape<=19);
 }
@@ -24,6 +25,8 @@ struct scene {
     double motion_offset,snow_offset;
     int moons,stars,custom_sky,sky_flags,orbit_rate;
     double orbit_at,orbit_utc;
+    double controls[3];
+    int planet_count;
     unsigned char moon_color[3],star_color[3];
     int detail,glow_level,invert,motion,motion_speed;
     unsigned char snow_color[3];
@@ -33,15 +36,28 @@ static struct scene scene;
 static int load_picture(void);
 
 static int parse_at(const char *s,double t) {
-    struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220};
+    struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220,.controls={1,1,1},.planet_count=4};
+    int first;
+    double second,third;
     unsigned ink,glow,moon,star,snow=0xf4f7ff;
     int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x %d %lf %lf",&a.shape,&a.palette,&a.size,
                &a.season,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
                &a.invert,&a.motion,&a.motion_speed,&a.sky_flags,&a.moons,&a.stars,&moon,&star,
-               &a.orbit_rate,&a.orbit_at,&a.orbit_utc);
-    if(n==25 && a.orbit_rate>1 && a.orbit_rate<=3600 &&
-       a.orbit_at>=0 && a.orbit_at<1e10 && a.orbit_utc>=0 && a.orbit_utc<1e14) n=22;
-    if(n==22 && a.shape==JUPITER && (unsigned)a.sky_flags<=7 && (unsigned)a.moons<=1 &&
+               &first,&second,&third);
+    if(n==25 && a.shape==JUPITER && first>1 && first<=3600 &&
+       second>=0 && second<1e10 && third>=0 && third<1e14){
+        a.orbit_rate=first; a.orbit_at=second; a.orbit_utc=third;
+        n=22;
+    } else if(n==25 && a.shape>=WHIRLPOOL && (unsigned)first<=200 &&
+              second>=0 && second<=200 && third>=0 && third<=200){
+        if(a.shape==NURSERY){
+            if(first<1 || first>4) return 0;
+            a.planet_count=first;
+        }
+        a.controls[0]=first*.01; a.controls[1]=second*.01; a.controls[2]=third*.01;
+        n=22;
+    }
+    if(n==22 && a.shape>=JUPITER && (unsigned)a.sky_flags<=7 && (unsigned)a.moons<=1 &&
        (unsigned)a.stars<=MAX_STARS){
         a.custom_sky=1;
         for(int c=0;c<3;c++){
@@ -142,17 +158,18 @@ static uint32_t rgb(int r,int g,int b) {
 static int moving_backdrop(void) {
     return scene.shimmer || (scene.shape!=6 && scene.shape!=JUPITER && scene.motion);
 }
-static int animated(void) { return moving_backdrop() || scene.snow || scene.shape==JUPITER; }
 static int moving_stars(void) {
-    return scene.shape==JUPITER && scene.stars && (scene.sky_flags&(TWINKLE|DRIFT));
+    return scene.shape>=JUPITER && scene.stars && (scene.sky_flags&(TWINKLE|DRIFT));
 }
+static int animated(void) { return moving_backdrop() || scene.snow || scene.shape==JUPITER || moving_stars(); }
 // Slow orbits need fewer redraws. Stars and snow can reuse a pose between ticks.
 static inline int orbit_fps(void) {
     int fps=1+scene.orbit_rate/20;
     return fps<30 ? fps : 30;
 }
 static inline int frame_rate(void) {
-    if(scene.shape!=JUPITER || moving_backdrop() || scene.snow) return scene.fps;
+    if(scene.shape>=WHIRLPOOL && moving_backdrop()) return scene.fps>24 ? 24 : scene.fps;
+    if(scene.shape<JUPITER || moving_backdrop() || scene.snow) return scene.fps;
     int fps=orbit_fps();
     if(moving_stars()){
         int stars=(scene.sky_flags&DRIFT) ? 30 : 12;
@@ -199,6 +216,7 @@ static void restore_patches(struct patches *p,uint32_t *dst,int w) {
 
 #include "jupiter.h"
 #include "seasons.h"
+#include "space.h"
 
 // Filter only the figure and glow, before drawing snow. Copy one column
 // at a time so subsequent samples never read already blurred pixels.
@@ -234,7 +252,8 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *s
     for(int i=0;i<w*h;i++) dst[i]=bg;
     if(scene.shape==6){draw_picture(dst,w,h,time);return;}
     const double center_y=h*.5-scene.lift;
-    const double pitch=fmin(w/210.,h/120./1.5)*scene.size*.01;
+    const int space=scene.shape>=WHIRLPOOL;
+    const double pitch=(space ? fmin(w/320.,h/200.) : fmin(w/210.,h/180.))*scene.size*.01;
     const int level=scene.detail-1;
     // The small fonts fill more of each cell, especially at 3x4.
     const double ink=level==3 ? .64 : level==2 ? .89 : 1.;
@@ -246,13 +265,14 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *s
         sky->planet=jupiter_at(utc,pitch,widths[level]);
         sky->center_y=center_y;
         sky->spacing=pitch;
-    } else grid=scene.shape>=LUNA ? scenery(motion) : grids[scene.shape];
+    } else if(!space) grid=scene.shape>=LUNA ? scenery(motion) : grids[scene.shape];
     const struct pose pose=pose_at(time);
 
     // Scale changes the figure, detail changes the sampling grid. Ultra's
     // 3x4 cells need their own vertical stride to keep circles round.
     const double dx=widths[level]/pitch,dy=heights[level]/pitch;
-    int nx=fmin(COLS*.5/dx,w*.5/cw),ny=ROWS*.75/dy;
+    int nx=fmin(COLS*.5/dx,w*.5/cw),ny=(space ? 100 : ROWS*.75)/dy;
+    if(space) project_space(motion,nx*dx,ny*dy);
     int left=w,right=0,top=h,bottom=0;
     for(int j=-ny;j<ny;j++){
         double v=(j+.5)*dy;
@@ -263,7 +283,16 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *s
             unsigned char cell[4];
             int x0=(int)(w*.5+i*cw),x1=(int)(w*.5+(i+1)*cw);
             unsigned k=((unsigned)j<<16)+(unsigned)i;
-            if(planet_view){
+            double density=0,tint=0;
+            if(space){
+                density=cosmos_sample((i+.5)*dx,v,k,&tint);
+                if(density<.001) continue;
+                static const char ramp[]=" .:-+xoXH8#@";
+                cell[1]=byte(235*density);
+                cell[0]=density<.064 ? ' ' : ramp[glyph_index(cell[1],hash(k))];
+                cell[2]=byte(217*density);
+                cell[3]=0;
+            } else if(planet_view){
                 if(!jupiter_cell(&sky->planet,(i+.5)*dx,v,k,cell)) continue;
             } else if(!sample_cell(&pose,grid,(i+.5)*dx,v,cell)) continue;
             if(cell[0]==' ' && (!scene.glow_level || (!cell[2] && !cell[3]))) continue;
@@ -277,7 +306,17 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *s
             double shine=cell[1]/255.*(1.11+.22*pulse);
             double halo=(cell[2]*.21+cell[3]*.71)/255.*(.9+.12*unit(k+50));
             unsigned fg[3], glow[3];
-            if(planet_view){
+            if(space){
+                const unsigned char *accent=scene.custom_sky ? scene.moon_color : pal[0];
+                density*=1+.22*pulse;
+                halo=fade(density*.85*strength);
+                for(int c=0;c<3;c++){
+                    double text=pal[0][c]+tint*(accent[c]-pal[0][c]);
+                    double gas=pal[1][c]+tint*.8*(accent[c]-pal[1][c]);
+                    glow[c]=byte(base[c]+halo*(gas-base[c]));
+                    fg[c]=glow[c]+(text-glow[c])*fade(density*1.35+.10);
+                }
+            } else if(planet_view){
                 const unsigned char *accent=scene.custom_sky ? scene.moon_color : pal[0];
                 double moon=cell[3]/255.;
                 halo=cell[2]/140.;
@@ -340,9 +379,9 @@ static void draw_at(uint32_t *dst,int w,int h,double t,struct frame_cache *cache
             cache->utc=utc;
         }
     }
-    if(scene.shape==JUPITER && scene.stars && (!reuse || moving_stars())){
+    if(scene.shape>=JUPITER && scene.stars && (!reuse || moving_stars())){
         double motion=scene.motion_offset+t*scene.motion_speed*.01;
-        draw_stars(dst,w,h,&sky->planet,sky->center_y,sky->spacing,motion,moving_stars() ? patches : NULL);
+        draw_stars(dst,w,h,scene.shape==JUPITER ? &sky->planet : NULL,sky->center_y,sky->spacing,motion,moving_stars() ? patches : NULL);
     }
     const unsigned bg=scene.background;
     const double time=scene.snow_offset+t*scene.speed*.01;

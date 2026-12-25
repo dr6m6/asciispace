@@ -124,6 +124,40 @@ static void check_jupiter(void) {
     assert(!parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 0 1 601 FFFFFF FFFFFF"));
 }
 
+static void check_models(void){
+    // Each control must change the selected scene independently of animation.
+    char line[256];
+    for(int id=WHIRLPOOL;id<=SUN;id++){
+        int count=id==NURSERY ? 4 : 100;
+        snprintf(line,sizeof line,"%d 5 100 0 0 0 80 120 000000 4 ABCDEF 765432 FFFFFF 100 0 1 100 7 1 0 FF9372 FFFFFF %d 100 100",id,count);
+        assert(parse(line) && frame_rate()==24);
+        draw(first,W,H,.8,NULL);
+        for(int i=0;i<3;i++){
+            assert(parse(line));
+            if(id==NURSERY && i==0) scene.planet_count=1;
+            else scene.controls[i]=0;
+            draw(second,W,H,.8,NULL);
+            assert(memcmp(first,second,sizeof first));
+        }
+        scene.motion=0;
+        assert(!animated());
+        scene.stars=MAX_STARS;
+        scene.snow=MAX_FLAKES;
+        scene.season=LEAVES;
+        struct frame_cache cache={0};
+        assert(animated());
+        draw(first,W,H,.8,&cache);
+        draw(first,W,H,1.3,&cache);
+        draw(second,W,H,1.3,NULL);
+        assert(!memcmp(first,second,sizeof first));
+    }
+    // The outer planet clears the projected disk at the maximum tilt.
+    assert(parse("27 5 100 0 0 0 80 120 000000 4 ABCDEF 765432 FFFFFF 100 0 1 100 7 1 0 FF9372 FFFFFF 4 100 200"));
+    double tint;
+    assert(projection(.341*117*.65,.94*117*.65,M_PI/2-7.5,&tint)>1);
+    assert(!parse("27 5 100 0 0 0 80 120 000000 4 ABCDEF 765432 FFFFFF 100 0 1 100 7 1 0 FF9372 FFFFFF 5 100 100"));
+    assert(!parse("26 5 100 0 0 0 80 120 000000 4 ABCDEF 765432 FFFFFF 100 0 1 100 7 1 0 FF9372 FFFFFF 100 nan 100"));
+}
 static void check_seasons(void){
     struct frame_cache cache={0};
     assert(!parse("1 1 100 5 0 240 80 24 000000"));
@@ -196,6 +230,7 @@ int main(void){
     check_jupiter();
     check_stars();
     check_seasons();
+    check_models();
     // Retired zoom flag is accepted but cannot animate a saved still scene.
     assert(parse("1 1 100 1 0 0 75 15 000000 3 ffffff 777777 ffffff 0") && !animated());
     draw(first,W,H,1.9,NULL);
@@ -263,7 +298,7 @@ int main(void){
         }
         scene.detail=3;
     }
-    assert(count==20);
+    assert(count==28);
     assert(parse("7 3 200 0 0 0 100 24 000000"));
     draw(first,W,H,0,NULL);
     assert(span(first)>100);
@@ -326,5 +361,5 @@ int main(void){
     for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
     assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
     assert(!set_slide(.25,0,0) && !scene.radius);
-    puts("ok: 20 moving scenes, wing span, independent speed, idle frames");
+    puts("ok: 28 moving scenes, wing span, independent speed, idle frames");
 }

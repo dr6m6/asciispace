@@ -173,7 +173,7 @@ click 1350 673
 grep -q '"detail":4' "$session"
 preview ultra
 if cmp -s "$HOME/coarse.png" "$HOME/ultra.png"; then exit 1; fi
-click 825 735
+click 560 735
 grep -q '"shape":13' "$session"
 grep -q '"detail":4' "$session"
 grep -q '"motion":false' "$session"
@@ -181,11 +181,16 @@ grep -q '"size":71' "$session"
 grep -q '"motionSpeed":137' "$session"
 grep -q '"glowLevel":112' "$session"
 grep -q '"enabled":false' "$session"
-click 760 645
-click 569 688
+# The three fixed cosmic compositions now live with the other live scenes.
+click 660 735
 grep -q '"shape":14' "$session"
+click 760 735
+grep -q '"shape":16' "$session"
+click 860 735
+grep -q '"shape":17' "$session"
+click 760 645
 # Jupiter uses the current palette and wall time even with shape motion off.
-click 715 730
+click 575 665
 grep -q '"shape":26' "$session"
 grep -q '"motion":false' "$session"
 grep -q '"detail":4' "$session"
@@ -256,9 +261,53 @@ PYTEST
 drag 369 1020
 grep -q '"orbitSpeed":1,' "$session"
 test "$(head -1 "$dir/scene" | wc -w)" -eq 22
+click 990 318
+click 1180 715
+grep -q '"ink":"#FEDEA5"' "$session"
+if grep -q '"moonColor"' "$session"; then exit 1; fi
+# Open all the new models on an active desktop.
+for shape in {27..34}; do
+    i=$((shape-26))
+    click $((575+i%3*135)) $((665+i/3*38))
+    grep -q "\"shape\":$shape" "$session"
+    grep -q "^$((shape-1)) " "$dir/scene"
+    test "$(head -1 "$dir/scene" | wc -w)" -eq 25
+    grim "$HOME/space-$shape.png"
+done
+click 710 665
+click 1290 372
+grep -q '"arms":' "$session"
+click 995 528
+click 1080 556
+click 1377 370
+click 990 318
+click 995 372
+click 1080 556
+click 1377 370
+cp "$session" "$HOME/custom-space.json"
+click 575 665
+python3 - "$session" <<'PYTEST'
+import json,sys
+s=json.load(open(sys.argv[1]))["scene"]
+assert s["shape"]==26 and s["ink"]=="#FEDEA5" and s["bg"]=="#05070F"
+PYTEST
+click 710 665
+python3 - "$HOME/custom-space.json" "$session" <<'PYTEST'
+import json,sys
+before,after=(json.load(open(name))["scene"] for name in sys.argv[1:])
+assert before==after
+PYTEST
+click 990 318
+click 1180 715
+python3 - "$HOME/custom-space.json" "$session" <<'PYTEST'
+import json,sys
+before,after=(json.load(open(name))["scene"] for name in sys.argv[1:])
+assert before["ink"]!="#C0EFFF" and before["accent"]!="#FFDB9C"
+assert after==dict(before,ink="#C0EFFF",glow="#4169CF",bg="#030711",accent="#FFDB9C")
+PYTEST
 click 1385 250
 sleep .6
-click 860 645
+click 860 630
 click 825 735
 grep -q '"shape":25' "$session"
 click 715 810

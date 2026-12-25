@@ -8,6 +8,32 @@ scenes.motions = {"Split","Flap wings","Spin","Bend","Orbit","Unfurl",
     [8]="Rotate",[9]="Orbit",[10]="Swim",[11]="Open petals",[13]="Ripples",
     [14]="Swirl",[16]="Move shadow",[17]="Revolve",[21]="Drift",
     [22]="Fall",[23]="Glide",[24]="Blink",[25]="Move fog"}
+-- Each model supplies the original background, ink, glow and accent.
+-- The three controls follow the same order as the projection in space.h.
+scenes.models={
+    [27]={name="Whirlpool",colors={"#030711","#C0EFFF","#4169CF","#FFDB9C"},
+        controls={{"Arm density","arms"},{"Companion","companion"},{"Tilt","spiralTilt"}}},
+    [28]={name="Nursery",colors={"#080712","#FFCB98","#B85A43","#CFEEFF"},
+        controls={{"Planets","planets",4},{"Disk density","diskDensity"},{"Tilt","diskTilt"}}},
+    [29]={name="Comet",colors={"#020910","#83DCFF","#1183AC","#FFDFA7"},
+        controls={{"Dust tail","dustTail"},{"Ion tail","ionTail"},{"Nucleus","nucleus"}}},
+    [30]={name="Binary",colors={"#080410","#ADEDFF","#3159E8","#FF7846"},
+        controls={{"Separation","separation"},{"Orbit tilt","binaryTilt"},{"Gas stream","gasStream"}}},
+    [31]={name="Helix",colors={"#050811","#7FFFE2","#009DA9","#FF7D54"},
+        controls={{"Shell width","shellWidth"},{"Core glow","coreGlow"},{"Filaments","filaments"}}},
+    [32]={name="Sombrero",colors={"#060610","#97AFFF","#684887","#FFDC99"},
+        controls={{"Disk tilt","galaxyTilt"},{"Dust lane","dustLane"},{"Core light","coreLight"}}},
+    [33]={name="Pulsar",colors={"#030411","#ACFFFF","#2479FF","#CE7CFF"},
+        controls={{"Axis tilt","axisTilt"},{"Beam width","beamWidth"},{"Field lines","fieldLines"}}},
+    [34]={name="Sun",colors={"#0C0305","#FF7240","#DE3611","#FFE6A3"},
+        controls={{"Flares","flares"},{"Corona","corona"},{"Sunspots","sunspots"}}},
+}
+for id,model in pairs(scenes.models) do scenes.names[id]=model.name end
+function scenes.cosmos(id) return id==scenes.jupiter or scenes.models[id]~=nil end
+function scenes.moving(s)
+    if scenes.models[s.shape] then return s.spaceMotion~=false end
+    return s.motion==true
+end
 local retired={[12]=true,[15]=true,[18]=true,[19]=true,[20]=true}
 function scenes.restore(s)
     if type(s)~="table" then return s end
@@ -31,6 +57,7 @@ local glows = {"#86182C","#226AD2","#19AA66","#8136DC","#DE530C","#7181A0"}
 function scenes.ink(s) return s.ink or inks[s.color] end
 function scenes.glow(s) return s.glow or glows[s.color] end
 function scenes.moonColor(s) return s.moonColor or scenes.ink(s) end
+function scenes.accent(s) return s.accent or scenes.ink(s) end
 function scenes.starColor(s) return s.starColor or scenes.ink(s) end
 scenes.seasons={"Snow","Petals","Seeds","Leaves"}
 scenes.seasonKeys={"snowColor","petalColor","seedColor","leafColor"}
@@ -47,23 +74,68 @@ scenes.presets = {
     {name="Jupiter",shape=scenes.jupiter,color=5,size=100,detail=2,shimmer=false,
         snow=0,speed=100,fps=24,bg="#05070F",ink="#FEDEA5",glow="#A15549",motion=true,motionSpeed=100},
 }
+function scenes.originalColors(s)
+    local model=scenes.models[s.shape]
+    if model then
+        local c=model.colors
+        s.bg,s.ink,s.glow,s.accent=c[1],c[2],c[3],c[4]
+    elseif s.shape==scenes.jupiter then
+        local jupiter=scenes.presets[4]
+        s.bg,s.ink,s.glow,s.moonColor=jupiter.bg,jupiter.ink,jupiter.glow,nil
+    end
+    s.starColor=nil
+end
 local function hex(s)
     return type(s)=="string" and string.match(s,"^#%x%x%x%x%x%x$")~=nil
 end
 scenes.hex=hex
+-- Models have distinct native palettes. Switching between them should not
+-- overwrite a custom palette from another scene or an imported picture.
+local colorKeys={"bg","ink","glow","accent","starColor"}
+local function validColors(colors)
+    if type(colors)~="table" or not hex(colors.bg) then return false end
+    for _,key in ipairs(colorKeys) do
+        if colors[key]~=nil and not hex(colors[key]) then return false end
+    end
+    return true
+end
+function scenes.select(s,id)
+    if s.shape==id then return end
+    local from=if scenes.models[s.shape] then tostring(s.shape) else "base"
+    local to=if scenes.models[id] then tostring(id) else "base"
+    s.shape=id
+    if from==to then return end
+    local saved=if type(s.modelColors)=="table" then table.clone(s.modelColors) else {}
+    local current={}
+    for _,key in ipairs(colorKeys) do current[key]=s[key] end
+    saved[from]=current
+    local nextColors=saved[to]
+    saved[to]=nil
+    s.modelColors=saved
+    if validColors(nextColors) then
+        for _,key in ipairs(colorKeys) do s[key]=nextColors[key] end
+    elseif scenes.models[id] then
+        scenes.originalColors(s)
+    end
+end
 function scenes.encode(s)
     local line=string.format("%d %d %d %d %d %d %d %d %s %d %s %s %s %d %d %d %d",
         s.shape-1,s.color-1,s.size,if (s.season or 1)==1 then 0 else s.season,if s.shimmer then 1 else 0,
         s.snow,s.speed,s.fps,s.bg:sub(2),s.detail or 3,scenes.ink(s):sub(2),scenes.glow(s):sub(2),
         scenes.fallColor(s):sub(2),scenes.glowLevel(s),if s.invert then 1 else 0,
-        if s.motion then 1 else 0,s.motionSpeed or s.speed)
-    if s.shape==scenes.jupiter then
-        -- Bit 0 keeps the wide framing for readers of the old format.
+        if scenes.moving(s) then 1 else 0,s.motionSpeed or s.speed)
+    if scenes.cosmos(s.shape) then
+        local model=scenes.models[s.shape]
+        -- The low bit formerly indicated wide framing.
         local sky=1+(if s.starTwinkle~=false then 2 else 0)+(if s.starDrift~=false then 4 else 0)
         line..=string.format(" %d %d %d %s %s",sky,
             if s.moons==false then 0 else 1,if s.stars==false then 0 else s.starCount or 220,
-            scenes.moonColor(s):sub(2),scenes.starColor(s):sub(2))
-        if (s.orbitSpeed or 1)>1 then
+            (if model then scenes.accent(s) else scenes.moonColor(s)):sub(2),scenes.starColor(s):sub(2))
+        if model then
+            for _,control in ipairs(model.controls) do
+                line..=string.format(" %d",s[control[2]] or control[3] or 100)
+            end
+        elseif (s.orbitSpeed or 1)>1 then
             local orbit=noctalia.state.get("orbitClock")
             line..=string.format(" %d %.9f %.6f",s.orbitSpeed,orbit.at,orbit.utc)
         end
@@ -74,7 +146,16 @@ function scenes.valid(s)
     local function between(x,a,b)
         return type(x)=="number" and x%1==0 and x>=a and x<=b
     end
-    return type(s)=="table" and scenes.names[s.shape]~=nil and between(s.color,1,6)
+    if type(s)~="table" or not scenes.names[s.shape] then return false end
+    for _,model in pairs(scenes.models) do
+        for _,c in ipairs(model.controls) do
+            local v=s[c[2]]
+            if v~=nil and not between(v,if c[3] then 1 else 0,c[3] or 200) then return false end
+        end
+    end
+    return between(s.color,1,6)
+        and (s.spaceMotion==nil or type(s.spaceMotion)=="boolean")
+        and (s.accent==nil or hex(s.accent))
         and between(s.size,25,200) and between(s.snow,0,240)
         and between(s.speed,1,200) and between(s.fps,4,120)
         and type(s.shimmer)=="boolean"

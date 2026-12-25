@@ -90,7 +90,7 @@ static int jupiter_cell(const struct jupiter *p,double u,double v,unsigned k,uns
 
 // The field stays in screen coordinates. Brighter stars drift faster.
 static void draw_stars(uint32_t *dst,int w,int h,const struct jupiter *p,double cy,double spacing,double t,struct patches *patches) {
-    double radius=p->radius*spacing;
+    double radius=p ? p->radius*spacing : 1;
     // Mask the full glyph, including the fractional edge of a drifting dot.
     double margin=5/radius;
     const unsigned char *color=scene.custom_sky ? scene.star_color : scene.colors[0];
@@ -105,15 +105,19 @@ static void draw_stars(uint32_t *dst,int w,int h,const struct jupiter *p,double 
             x-=floor(x/w)*w;
             y-=floor(y/h)*h;
         }
-        double u=(x-w*.5)/radius,v=(y-cy)/radius;
-        double a=cos(.37)*u-sin(.37)*v,b=sin(.37)*u+cos(.37)*v;
-        if(sq(a)+sq(b/.935)<=sq(1+margin/.935)) continue;
-        int hidden=0;
-        if(scene.moons) for(int m=0;m<4;m++){
-            struct vec pos=p->view.moons[m].pos;
-            if(sq(a-pos.x)+sq(b-pos.y)<sq(fmax(.08,p->min_moon)+margin)) hidden=1;
+        if(!p){
+            if(x<0 || x>=w || y<0 || y>=h || (dst[(int)y*w+(int)x]&0xffffff)!=scene.background) continue;
+        } else {
+            double u=(x-w*.5)/radius,v=(y-cy)/radius;
+            double a=cos(.37)*u-sin(.37)*v,b=sin(.37)*u+cos(.37)*v;
+            if(sq(a)+sq(b/.935)<=sq(1+margin/.935)) continue;
+            int hidden=0;
+            if(scene.moons) for(int m=0;m<4;m++){
+                struct vec pos=p->view.moons[m].pos;
+                if(sq(a-pos.x)+sq(b-pos.y)<sq(fmax(.08,p->min_moon)+margin)) hidden=1;
+            }
+            if(hidden) continue;
         }
-        if(hidden) continue;
         double pulse=1;
         if(scene.sky_flags&TWINKLE){
             double phase=unit(seed+3)*2*M_PI;

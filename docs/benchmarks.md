@@ -78,6 +78,30 @@ run `JUPITER=stars nix shell --inputs-from . nixpkgs#sway-unwrapped --command py
 
 each row includes the planet. the renderer reuses it between orbit updates. faster orbits and planet effects can make the globe itself the main cost. a separate six-second sample on the active desktop at 73% scale, 1200× orbit speed, 96% fx speed and 276 stars with both effects enabled measured 6.80% of one core and 19.37 mib for the renderer. these numbers exclude the compositor, gpu and shell.
 
+### cosmos
+
+version 0.11.0, direct wayland output on a ryzen 5 7500f. each scene ran on headless sway at 1920 × 1080 and 144 hz with the panel closed. these six-second samples follow 0.8 seconds of warmup. settings were ultra detail, 100% scale, speed and glow, the whirlpool palette, and 220 stars with twinkle and drift. shimmer and seasonal particles were off. cpu and rss cover the renderer only. frame counts measure submissions to the compositor.
+
+| scene | submitted fps | cpu (% of one core) | rss (mib) |
+|---|---:|---:|---:|
+| whirlpool | 24.0 | 14.50 | 19.45 |
+| nursery | 24.0 | 13.94 | 19.48 |
+| comet | 24.0 | 9.60 | 19.39 |
+| binary | 24.0 | 9.88 | 19.43 |
+| helix | 24.0 | 13.47 | 19.39 |
+| sombrero | 24.0 | 12.42 | 19.35 |
+| pulsar | 24.0 | 10.10 | 19.33 |
+| sun | 24.0 | 17.87 | 19.39 |
+| whirlpool, 12 fps limit | 12.0 | 7.52 | 19.43 |
+| whirlpool, only stars moving | 24.0 | 0.23 | 19.51 |
+
+for a lighter wallpaper, lower **motion → fps limit** or turn off **animate scene** and **shimmer**. in the last row the renderer reuses the galaxy and only updates the stars. run both sets after building the plugin.
+
+```sh
+COSMOS=1 nix shell --inputs-from . nixpkgs#sway-unwrapped --command python3 tests/bench.py
+COSMOS=budget nix shell --inputs-from . nixpkgs#sway-unwrapped --command python3 tests/bench.py
+```
+
 ## experimental video playback
 
 the plugin imports still images. the following measurements come from a separate prototype that compared video playback approaches. they describe the original test machine and clips. the prototype, video files and external recordings are outside this repository.

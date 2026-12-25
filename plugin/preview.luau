@@ -85,7 +85,8 @@ function preview.change(s)
     preview.failed=false
     if ui.pixelStream then stream(s);return end
     frame=scenes.encode(s)
-    panel.setNeedsFrameTick(s.shape==scenes.jupiter or s.shimmer or s.snow>0 or (s.shape~=7 and s.motion==true))
+    local stars=scenes.cosmos(s.shape) and s.stars~=false and (s.starTwinkle~=false or s.starDrift~=false)
+    panel.setNeedsFrameTick(s.shape==scenes.jupiter or stars or s.shimmer or s.snow>0 or (s.shape~=7 and scenes.moving(s)))
     request()
 end
 function preview.tick(s,delta)

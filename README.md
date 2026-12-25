@@ -1,6 +1,6 @@
 # asciispace
 
-live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 20 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
+live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 28 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
 
 ![a lilac ascii moth slowly folding and spreading its wings](docs/demos/moth.gif)
 
@@ -94,11 +94,11 @@ monitor = "HDMI-A-1"
 raise_shape = 32
 ```
 
-`raise_shape` moves built-in shapes up by a percentage of screen height (0–35, default 0). use 32 for a small moth above a centered clock. larger shapes move less to stay on screen. snow and imported pictures keep their positions. run `noctalia config validate` and `noctalia msg config-reload` to check and apply the layout. to remove the widget, delete its id from the order and remove its two tables.
+`raise_shape` moves built-in shapes up by a percentage of screen height (0–35, default 0). use 32 for a small moth above a centered clock. larger shapes move less to stay on screen. seasonal particles and imported pictures keep their positions. run `noctalia config validate` and `noctalia msg config-reload` to check and apply the layout. to remove the widget, delete its id from the order and remove its two tables.
 
 #### smooth lock and unlock
 
-with `raise_shape` above zero, the figure eases up over 700 ms and slides back down on unlock. the slide targets 60 fps and adds motion blur to the moving figure. the snow stays sharp. once the figure settles, the usual frame rate resumes. noctalia's own transitions can freeze a screenshot over this movement.
+with `raise_shape` above zero, the figure eases up over 700 ms and slides back down on unlock. the slide targets 60 fps and adds motion blur to the moving figure. seasonal particles stay sharp. once the figure settles, the usual frame rate resumes. noctalia's own transitions can freeze a screenshot over this movement.
 
 to skip those transitions, run this once after setting up the widget. while the scene is active, noctalia will use the first display's ascii wallpaper without blur or tint until the live widget appears. this applies to every lock screen. a brief gap is still possible while the compositor switches surfaces.
 
@@ -126,11 +126,28 @@ select **live scenes** below the preview. try **luna** for a cratered globe that
 
 **saturn** has a moon that passes behind the planet. **jelly** pulses and trails its tentacles. **bloom** opens in layers and **tide** moves the reflection of a sunset on water.
 
-**cosmos** adds a black hole with a swirling disk, a solar eclipse, a spiral galaxy and [jupiter](#jupiter).
+**abyss**, **eclipse** and **galaxy** are also in live scenes. find the nine configurable space scenes under **cosmos**.
 
 **nature** adds northern lights, falling cherry blossoms, a gliding manta ray, a blinking eye and mountain peaks in drifting fog.
 
-switching scenes or importing a picture keeps your colors, glow, scale, detail, snow and motion settings. if the figure is still, turn on the first toggle in **motion**. loading a template restores its saved settings. older templates for retired scenes use luna with the original settings.
+switching scenes keeps your scale, glow level, detail and seasonal effects. if the figure is still, turn on the first toggle in **motion**. loading a template restores its saved settings. older templates for retired scenes use luna with the original settings.
+
+### cosmos
+
+choose a scene, then adjust it in **scene**. open **image → original colors** to restore its palette without changing the model, size, detail, motion, seasonal effects or glow level. the eight compositions below are stylized animations. [jupiter](#jupiter) uses an orbital model.
+
+| scene | controls |
+|---|---|
+| whirlpool | spiral arms, companion galaxy, tilt |
+| nursery | one to four planets, disk density, tilt |
+| comet | dust tail length, ion tail brightness, nucleus size |
+| binary | separation, orbital tilt, gas stream |
+| helix | shell width, core glow, filaments |
+| sombrero | disk tilt, dust lane, core light |
+| pulsar | axis tilt, beam width, field lines |
+| sun | flares, corona, spots |
+
+each of these eight scenes remembers its own palette, including an accent color. on leaving these scenes, the previous palette returns. all nine scenes share the star controls. use **motion → animate scene** to hold the main figure still while the stars move. the animations run at up to 24 fps. see the [renderer measurements](docs/benchmarks.md#cosmos).
 
 ### jupiter
 
@@ -142,7 +159,7 @@ choose **cosmos → jupiter** to keep your current palette and scale. the **jupi
 - **moon color** and **star color** follow the text color by default. choose a custom tint for either, or use **follow text color** to link it again.
 - **motion → orbit speed** speeds up the planet and its moons together. try 60× for one minute per second or 3600× for one hour per second. moving between accelerated speeds keeps the current positions. return to 1× to sync with the system clock. templates save the rate and start from the current time.
 - **motion → star twinkle** varies the brightness of each star. **star drift** moves brighter stars faster to suggest depth. both start enabled and can be switched off independently. enable **scene → stars** to see these controls.
-- **motion → fx speed** controls planet shimmer and both star effects. changing orbit speed leaves the stars at their own pace. for [low cpu use](docs/benchmarks.md#star-effects), leave planet shimmer and snow off. at 1×, a still sky then needs one update per second, twinkle up to 12 and drift up to 30.
+- **motion → fx speed** controls planet shimmer and both star effects. changing orbit speed leaves the stars at their own pace. for [low cpu use](docs/benchmarks.md#star-effects), leave planet shimmer and seasonal particles off. at 1×, a still sky then needs one update per second, twinkle up to 12 and drift up to 30.
 
 moon positions and shadows are approximate. the discs and shadows are enlarged for legibility. the cloud patterns and background stars are decorative.
 
@@ -154,15 +171,15 @@ to match the moth above, pick **dusk** from quick templates. set scale to 94% an
 
 motion speed goes from **1% to 200%** in steps of one percentage point. it also controls shimmer. the **fps limit** sets how often the renderer draws the scene, from 5 to 120 frames per second.
 
-**seasons** adds falling snow, spring petals, summer dandelion seeds or autumn leaves. each type keeps its own color. amount (0–240) and fall speed (1–200%) are shared. turn off particles, shape motion and shimmer for a still frame. jupiter keeps moving at the selected orbit speed.
+**seasons** adds falling snow, spring petals, summer dandelion seeds or autumn leaves. each type keeps its own color. amount (0–240) and fall speed (1–200%) are shared. turn off particles, scene motion, shimmer, star drift and twinkle for a still frame. jupiter keeps moving at the selected orbit speed.
 
 ### switch palettes
 
-a palette saves the text, glow and background colors along with any custom moon and star colors. star one to mark it as a favorite and apply its colors. subsequent edits stay in effect when you switch scenes. for monochrome wallpapers, try **mono**, **graphite** or **paper**. you can delete any palette and restore the defaults later.
+a palette saves the text, glow and background colors along with any custom moon, star and accent colors. star one to mark it as a favorite and apply its colors. the eight new cosmos scenes each remember their own edits. other scenes share one palette. for monochrome wallpapers, try **mono**, **graphite** or **paper**. you can delete any palette and restore the defaults later.
 
 ![the same moth in mono, paper, frost and dusk as the palette changes](docs/demos/palettes.gif)
 
-under **image**, pick colors with the rgb sliders, a hex value or the system picker. glow ranges from 0% to 200%. **invert image** flips the brightness of an imported picture and keeps your palette and snow color.
+under **image**, pick colors with the rgb sliders, a hex value or the system picker. glow ranges from 0% to 200%. **invert image** flips the brightness of an imported picture and keeps your palette and seasonal colors.
 
 want to keep the whole scene? save a **template**. it includes the brightness map for an imported picture. the first three templates appear below the preview.
 
