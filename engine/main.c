@@ -168,10 +168,31 @@ static int read_scene(double t) {
     }
     return valid;
 }
-static int run(const char *dir) {
-    if(chdir(dir)) return 1;
+static int watch_scene(const char *dir) {
+    if(chdir(dir)) return -1;
     int watch=inotify_init1(IN_CLOEXEC|IN_NONBLOCK);
-    if(watch<0 || inotify_add_watch(watch,".",IN_MOVED_TO|IN_CLOSE_WRITE|IN_DELETE)<0) return 1;
+    if(watch<0 || inotify_add_watch(watch,".",IN_MOVED_TO|IN_CLOSE_WRITE|IN_DELETE)<0) return -1;
+    return watch;
+}
+static int scene_changed(int watch,int stats) {
+    char events[8192] __attribute__((aligned(__alignof__(struct inotify_event))));
+    ssize_t n=read(watch,events,sizeof(events));
+    int changed=0;
+    for(ssize_t p=0;p<n;){
+        struct inotify_event *e=(struct inotify_event*)(events+p);
+        if((e->len && !strcmp(e->name,"scene")) || (e->mask&IN_Q_OVERFLOW)) changed=1;
+        if(stats && e->len && !strcmp(e->name,"sample"))
+            printf("commits %llu\n",commits);
+        p+=sizeof(*e)+e->len;
+    }
+    return changed;
+}
+
+#include "lock.h"
+
+static int run(const char *dir) {
+    int watch=watch_scene(dir);
+    if(watch<0) return 1;
     if(!read_scene(0)) return 1;
     struct wl_display *d=wl_display_connect(NULL);
     if(!d) return 1;
@@ -201,23 +222,15 @@ static int run(const char *dir) {
         int result=poll(pf,2,delay);
         if(result<0 && errno==EINTR) continue;
         if(result<0 || pf[0].revents&(POLLHUP|POLLERR)) return 1;
-        if(pf[1].revents&POLLIN){
-            char events[8192] __attribute__((aligned(__alignof__(struct inotify_event))));
-            ssize_t n=read(watch,events,sizeof(events));
-            for(ssize_t p=0;p<n;){
-                struct inotify_event *e=(struct inotify_event*)(events+p);
-                if(e->len && !strcmp(e->name,"scene") && !read_scene(now()-start)) return 0;
-                if(stats && e->len && !strcmp(e->name,"sample"))
-                    printf("commits %llu\n",commits);
-                p+=sizeof(*e)+e->len;
-            }
-        }
+        if((pf[1].revents&POLLIN) && scene_changed(watch,stats) && !read_scene(now()-start)) return 0;
         if((pf[0].revents&POLLIN) && wl_display_dispatch(d)<0) return 1;
     }
 }
 
 int main(int argc,char **argv) {
     setvbuf(stdout,NULL,_IOLBF,0);
+    if(argc==6 && !strcmp(argv[1],"--lock"))
+        return lock_frames(argv[2],atoi(argv[3]),atoi(argv[4]),atoi(argv[5]));
     if(argc==9 && !strcmp(argv[1],"--preview"))
         return preview(argv[2],argv[3],atoi(argv[4]),atoi(argv[5]),atoi(argv[6]),atof(argv[7]),atof(argv[8]));
     if(argc==2 && !strcmp(argv[1],"--check")){

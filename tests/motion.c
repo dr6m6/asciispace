@@ -54,6 +54,12 @@ int main(void){
         draw(second,W,H,2,NULL);
         assert(!memcmp(first,second,sizeof(first)));
     }
+    // A raised lock-screen moth must move the glyphs and glow together.
+    assert(parse("1 3 30 0 0 0 100 24 000000"));
+    scene.lift=H/3;
+    draw(first,W,H,0,NULL);
+    assert(span(first)>0);
+    for(int i=W*H/3;i<W*H;i++) assert(!first[i]);
     scene.shape=6;
     scene.motion=1;
     assert(!animated());

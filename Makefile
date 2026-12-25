@@ -19,7 +19,7 @@ build/%.h: build/%.xml
 build/%.c: build/%.xml
 	wayland-scanner private-code $< $@
 
-plugin/asciispace: engine/main.c engine/preview.h engine/render.h engine/motion.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
+plugin/asciispace: engine/main.c engine/lock.h engine/preview.h engine/render.h engine/motion.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
 	$(CC) $(CFLAGS) $(filter %.c,$^) $(LDLIBS) -o build/asciispace
 	mv build/asciispace $@
 

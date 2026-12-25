@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$PWD
-export HOME=$(mktemp -d "$root/build/check.XXXXXX")
+HOME=$(mktemp -d "$root/build/check.XXXXXX")
+export HOME
 echo "$HOME" > build/last
 export XDG_RUNTIME_DIR="$HOME/run" XDG_CONFIG_HOME="$HOME/.config" XDG_STATE_HOME="$HOME/.local/state" XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache"
-unset WAYLAND_DISPLAY DISPLAY NIRI_SOCKET SWAYSOCK NOCTALIA_CONFIG_HOME NOCTALIA_STATE_HOME NOCTALIA_DATA_HOME
+export DBUS_SYSTEM_BUS_ADDRESS=unix:path="$HOME/unavailable"
+unset XDG_SESSION_ID WAYLAND_DISPLAY DISPLAY NIRI_SOCKET SWAYSOCK NOCTALIA_CONFIG_HOME NOCTALIA_STATE_HOME NOCTALIA_DATA_HOME
 export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 LIBGL_ALWAYS_SOFTWARE=1 XDG_CURRENT_DESKTOP=sway
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_STATE_HOME/noctalia" "$XDG_CONFIG_HOME/noctalia" "$XDG_DATA_HOME/noctalia/plugins"
 chmod 700 "$XDG_RUNTIME_DIR"
@@ -24,6 +26,31 @@ auto_update = "none"
 offline_mode = true
 [wallpaper.default]
 path = "color:#182033"
+[lockscreen]
+transition = []
+[lockscreen_widgets]
+enabled = true
+schema_version = 2
+widget_order = ["asciispace", "clock", "login"]
+[lockscreen_widgets.widget.asciispace]
+type = "dr6m6/asciispace:lock"
+output = "HEADLESS-1"
+cx = 960.0
+cy = 540.0
+box_width = 1920.0
+box_height = 1080.0
+[lockscreen_widgets.widget.asciispace.settings]
+background = false
+[lockscreen_widgets.widget.clock]
+type = "clock"
+output = "HEADLESS-1"
+cx = 960.0
+cy = 480.0
+[lockscreen_widgets.widget.login]
+type = "login_box"
+output = "HEADLESS-1"
+cx = 960.0
+cy = 700.0
 [control_center]
 shortcuts = [{type="dr6m6/asciispace:toggle"}]
 TOML
@@ -221,5 +248,34 @@ sleep 2
 cat "$session"
 grep -q '"enabled":false' "$session"
 if ps -C asciispace -o args |grep -q "$HOME"; then exit 1; fi
+# Only send lock IPC to the test shell on our private headless display.
+[[ "$HOME" == "$root"/build/check.?????? && "$XDG_RUNTIME_DIR" == "$HOME/run" ]]
+[[ "$WAYLAND_DISPLAY" == wayland-* && -S "$HOME/run/noctalia-$WAYLAND_DISPLAY.sock" ]]
+swaymsg -t get_outputs | grep -q HEADLESS-1
+# A previous crash can leave a valid scene behind with the plugin switched off.
+echo "1 3 82 1 1 147 60 15 090410" > "$dir/scene"
+noctalia msg session lock
+sleep 1
+noctalia msg status | grep -q '"locked": true'
+if ps -C asciispace -o args | grep -q "$HOME"; then exit 1; fi
+# Compare a region away from the clock, caret and other animated controls.
+corner(){
+    grim -g '0,0 480x1080' "$HOME/$1.png"
+}
+corner inactive
+noctalia msg plugin dr6m6/asciispace:engine all preset 1
+noctalia msg plugin dr6m6/asciispace:engine all on
+sleep 1
+ps -C asciispace -o args | grep -- "--lock $dir"
+corner locked
+sleep .8
+corner moving
+if cmp -s "$HOME/locked.png" "$HOME/moving.png"; then exit 1; fi
+grim "$HOME/lockscreen.png"
+noctalia msg plugin dr6m6/asciispace:engine all off
+sleep .7
+corner restored
+cmp "$HOME/inactive.png" "$HOME/restored.png"
+noctalia msg status | grep -q '"locked": true'
 if grep -E "ui tree: image failed|ERR.*(plugin-panel|asciispace)" "$HOME/noctalia.log"; then exit 1; fi
-echo "ok: widget, preview, files, inversion, colors, detail, snow, templates, palettes, motion, switch off, wallpaper change"
+echo "ok: widget, preview, files, inversion, colors, detail, snow, templates, palettes, motion, switch off, wallpaper change, live lock screen"

@@ -6,6 +6,7 @@
 
 struct scene {
     int shape, palette, size, breathe, shimmer, snow, speed, fps;
+    int lift;
     unsigned background;
     double motion_offset,snow_offset;
     int detail,glow_level,invert,motion,motion_speed;
@@ -85,6 +86,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
     const double phase=scene.breathe ? sin(time*.83) : 0;
     for(int i=0;i<w*h;i++) dst[i]=bg;
     if(scene.shape==6){draw_picture(dst,w,h,time,phase);return;}
+    const double center_y=h*.5-scene.lift;
     const double pitch=fmin(w/210.,h/120./1.5)*scene.size*.01;
     const double spacing=pitch*(1+.021*phase);
     const int size=spacing>=10.8?2:1;
@@ -97,10 +99,10 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
     int nx=(int)(COLS/2/step),ny=(int)(ROWS/2/step);
     for(int j=-ny;j<ny;j++){
         double v=(j+.5)*step;
-        int y=(int)(h*.5+v*spacing*1.5);
+        int y=(int)(center_y+v*spacing*1.5);
         int row=(int)(v+ROWS*.5);
-        int y0=(int)(h*.5+j*step*spacing*1.5);
-        int y1=(int)(h*.5+(j+1)*step*spacing*1.5);
+        int y0=(int)(center_y+j*step*spacing*1.5);
+        int y1=(int)(center_y+(j+1)*step*spacing*1.5);
         if(y0<0 || y1>h) continue;
         for(int i=-nx;i<nx;i++){
             int col=(int)((i+.5)*step+COLS*.5);

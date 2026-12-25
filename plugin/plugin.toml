@@ -1,6 +1,6 @@
 id = "dr6m6/asciispace"
 name = "asciispace"
-version = "0.3.1"
+version = "0.4.0"
 author = "dr6m6"
 plugin_api = 25
 icon = "sparkles"
@@ -25,3 +25,21 @@ position = "center"
 [[widget]]
 id = "asciispace"
 entry = "widget.luau"
+
+[[desktop_widget]]
+id = "lock"
+entry = "lock.luau"
+
+[[desktop_widget.setting]]
+key = "raise_shape"
+type = "int"
+label_key = "lock.raise_shape"
+default = 0
+min = 0
+max = 35
+
+[[desktop_widget.setting]]
+key = "monitor"
+type = "string"
+label_key = "lock.monitor"
+default = ""

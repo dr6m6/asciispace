@@ -10,6 +10,8 @@ nix shell --inputs-from . nixpkgs#sway-unwrapped nixpkgs#grim --command dbus-run
 
 the make target builds the plugin, runs node tests and noctalia's linter, and checks the renderer, image sampling and motion. the headless script starts an isolated 1920 × 1080 sway session. it clicks the bar widget, imports images, drags sliders, saves and removes templates, tests palette preferences, then checks that the system wallpaper returns. find the temporary home and screenshots via `build/last`.
 
+the last headless check locks the private sway session, checks that a stale scene stays hidden, compares frames away from the clock, then switches the plugin off and checks that the original background returns. it never submits a password.
+
 outside nix, pass `WAYLAND_PROTOCOLS="$(pkg-config --variable=pkgdatadir wayland-protocols)"` to make and supply sway and grim yourself.
 
 ## renderer
@@ -21,6 +23,8 @@ the [noctalia plugin](../plugin) uses luau for the studio, service, bar widget a
 [the asset builder](../engine/assets.mjs) generates glyphs and six text grids at build time. [shape motion](../engine/motion.h) maps each destination cell back to the original grid, interpolates the light levels and takes the character from the strongest contributor. the two animation clocks keep their phase across speed edits. the renderer reads new settings via atomic file replacement and inotify.
 
 the studio uses [noctalia's declarative ui](https://docs.noctalia.dev/noctalia/v5.2.0/plugins/development/declarative-ui/). its preview renders at the desktop grid density, then averages pixels for fit or samples the center for 100%. the panel reads local bmp frames from the wayland runtime directory and drops superseded slider positions while a frame is in flight.
+
+noctalia resolves its [lock wallpaper](https://github.com/noctalia-dev/noctalia/blob/8240b170dbbbf47b231170a795b24ae9ac7923f6/src/shell/lockscreen/lock_screen.cpp#L928-L937) from a configured path. the desktop layer is hidden when locked. the optional [lock widget](../plugin/lock.luau) uses the shell's widget host to draw behind the clock. it starts a separate [renderer](../engine/lock.h) with its own animation clock. the renderer alternates two in-memory bmp paths under `/proc/<pid>/fd`, replacing each descriptor only after the new frame is complete. this avoids persistent files and desktop capture. the host stops the stream when the widget is destroyed. the widget has no input handlers.
 
 ## images and storage
 

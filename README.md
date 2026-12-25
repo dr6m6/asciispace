@@ -61,6 +61,33 @@ noctalia msg panel-open dr6m6/asciispace:studio
 
 for quick access, open **settings → bar → widget list → add widget**, leave **named widget** off and choose **asciispace**. left-click the sparkle icon to open the studio. right-click it to toggle the wallpaper. a control center shortcut is available too.
 
+### live lock screen
+
+the optional [lock screen widget](https://docs.noctalia.dev/noctalia/v5.2.0/lockscreen/widgets/) follows the studio switch. it shows the active scene, including imported pictures, to anyone who can see your locked screen. animation runs at up to 24 fps. switching off the wallpaper reveals noctalia's usual lock background.
+
+in your existing `[lockscreen_widgets]` section, put `"asciispace"` **first** in `widget_order`. keep the other ids, including your login box and clock. the editor saves overrides in `~/.local/state/noctalia/settings.toml`, which takes precedence over `~/.config/noctalia/*.toml`.
+
+add this placement for a 1920 × 1080 display. replace both connector names and adjust the dimensions and center to match your logical output size. for additional displays, use separate widget ids.
+
+```toml
+[lockscreen_widgets.widget.asciispace]
+type = "dr6m6/asciispace:lock"
+output = "HDMI-A-1"
+cx = 960.0
+cy = 540.0
+box_width = 1920.0
+box_height = 1080.0
+placement_width = 1920.0
+placement_height = 1080.0
+
+[lockscreen_widgets.widget.asciispace.settings]
+background = false
+monitor = "HDMI-A-1"
+raise_shape = 32
+```
+
+`raise_shape` moves built-in shapes up by a percentage of screen height (0–35, default 0). use 32 for a small moth above a centered clock. larger shapes move less to stay on screen. snow and imported pictures keep their positions. run `noctalia config validate` and `noctalia msg config-reload` to check and apply the layout. to remove the widget, delete its id from the order and remove its two tables.
+
 ## studio
 
 you can try a scene with the desktop wallpaper switched off. **fit** shows the whole scene. **100%** zooms in on the center so you can see individual characters. the preview has its own clock and runs at up to 10 fps between edits.
