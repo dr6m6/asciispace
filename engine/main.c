@@ -293,18 +293,26 @@ int main(int argc,char **argv) {
         return preview(argv[2],argv[3],atoi(argv[4]),atoi(argv[5]),atoi(argv[6]),atof(argv[7]),atof(argv[8]));
     if(argc==2 && !strcmp(argv[1],"--check")){
         uint32_t *pixels=calloc(1920*1080,4);
-        if(!pixels || parse("7 1 90 1 1 40 100 12 000000")) return 1;
+        char invalid[64];
+        snprintf(invalid,sizeof invalid,"%d 1 90 1 1 40 100 12 000000",SHAPE_COUNT);
+        if(!pixels || parse(invalid)) return 1;
         if(!parse("0 1 90 1 1 40 100 120 000000") ||
             parse("0 1 90 1 1 40 100 121 000000")) return 1;
         double start=now();
-        for(int i=0;i<120;i++){
-            scene.shape=i/20; scene.palette=i%6;
-            draw(pixels,1920,1080,i/12.,NULL);
+        scene.motion=1;
+        int frames=0;
+        for(int shape=0;shape<SHAPE_COUNT;shape++){
+            if(shape==6) continue;
+            scene.shape=shape;
+            for(int i=0;i<20;i++){
+                draw(pixels,1920,1080,i/12.,NULL);
+                frames++;
+            }
         }
-        printf("1080p: %.2f ms/frame\n",(now()-start)*1000/120);
+        printf("1080p: %.2f ms/frame\n",(now()-start)*1000/frames);
         // An incremental frame must be identical to a full redraw.
         struct snow_cache cache={0};
-        scene.breathe=scene.shimmer=0;
+        scene.motion=scene.breathe=scene.shimmer=0;
         scene.snow=240;
         uint32_t *full=calloc(1920*1080,4);
         if(!full) return 1;

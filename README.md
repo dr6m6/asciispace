@@ -1,6 +1,6 @@
 # asciispace
 
-live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of six animated shapes or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
+live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of twelve animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
 
 ![a lilac ascii moth slowly folding and spreading its wings](docs/demos/moth.gif)
 
@@ -113,6 +113,14 @@ turn the scene off and on once in the studio. the plugin manages the contents of
 ## studio
 
 you can try a scene with the desktop wallpaper switched off. **fit** shows the whole scene. **100%** zooms in on the center so you can see individual characters. the preview has its own clock and runs at up to 10 fps between edits.
+
+### live scenes
+
+select **live scenes** below the preview. try **luna** for a cratered globe that turns once every 24 seconds at 100% speed. the rocking crescent is still under **shapes → moon**.
+
+**saturn** has a moon that passes behind the planet. **jelly** pulses and trails its tentacles. **bloom** opens in layers, **helix** twists and **tide** moves the reflection of a sunset on water.
+
+each new selection starts at 96% scale with its own glow, 100% motion speed and no snow, breathing or shimmer. your fps limit stays in effect. a starred palette overrides the scene colors. for a still wallpaper, turn off the first toggle in **motion**. save a template to keep your changes.
 
 ### slow down the wings
 

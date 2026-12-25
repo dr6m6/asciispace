@@ -1,5 +1,15 @@
 local scenes = {}
-scenes.names = {"Rift", "Moth", "Star", "Quill", "Moon", "Thorn"}
+scenes.names = {"Rift", "Moth", "Star", "Quill", "Moon", "Thorn", "Image",
+    "Luna", "Saturn", "Jelly", "Bloom", "Helix", "Tide"}
+-- Keep the image slot at 7 so saved templates retain their meaning.
+scenes.live = {
+    [8]={motion="Rotate",ink="#F0FAFF",glow="#6D92C4",bg="#03060B",level=105},
+    [9]={motion="Orbit",ink="#FFF0C9",glow="#DF6223",bg="#0B0504",level=118},
+    [10]={motion="Swim",ink="#D9FDFF",glow="#009BC6",bg="#020610",level=146},
+    [11]={motion="Open petals",ink="#FFE0EE",glow="#D12067",bg="#0D0309",level=124},
+    [12]={motion="Twist",ink="#D3FFED",glow="#0CBE83",bg="#020907",level=121},
+    [13]={motion="Ripples",ink="#F9DFFF",glow="#9851F3",bg="#090412",level=136},
+}
 scenes.details = {"Coarse","Classic","Fine","Ultra"}
 -- The original palette indices remain readable in saved scenes.
 local inks = {"#FFDEE6","#DBF5FF","#D6FFDB","#F8E6FF","#FFF1C7","#F4F7FF"}
@@ -28,7 +38,7 @@ function scenes.valid(s)
     local function between(x,a,b)
         return type(x)=="number" and x%1==0 and x>=a and x<=b
     end
-    return type(s)=="table" and between(s.shape,1,7) and between(s.color,1,6)
+    return type(s)=="table" and between(s.shape,1,#scenes.names) and between(s.color,1,6)
         and between(s.size,25,if s.shape==7 then 200 else 100) and between(s.snow,0,240)
         and between(s.speed,1,200) and between(s.fps,4,120)
         and type(s.shimmer)=="boolean" and type(s.breathe)=="boolean"

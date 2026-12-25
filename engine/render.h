@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "assets.h"
+enum { LUNA=7, SATURN, JELLY, BLOOM, HELIX, TIDE, SHAPE_COUNT };
 
 enum { SLIDE_FPS=60, BLUR_RADIUS=9 };
 static const double slide_duration=.70;
@@ -29,7 +30,7 @@ static int parse_at(const char *s,double t) {
     if(n<17) a.motion_speed=a.speed;
     if ((n!=9 && n!=12 && n!=14 && n!=17) || (unsigned)a.glow_level>200 || a.detail<1 || a.detail>4 ||
         (unsigned)a.invert>1 || (unsigned)a.motion>1 || a.motion_speed<1 || a.motion_speed>200 ||
-        (unsigned)a.shape>sizeof(grids)/sizeof(*grids) ||
+        (unsigned)a.shape>=SHAPE_COUNT ||
         (unsigned)a.palette>=sizeof(palettes)/sizeof(*palettes) ||
         a.size<25 || a.size>(a.shape==6?200:100) || (unsigned)a.breathe>1 || (unsigned)a.shimmer>1 ||
         (unsigned)a.snow>240 || a.speed<1 || a.speed>200 || a.fps<4 || a.fps>120)
@@ -113,6 +114,7 @@ static uint32_t rgb(int r,int g,int b) {
 }
 #include "picture.h"
 #include "motion.h"
+#include "scenery.h"
 
 static int moving_backdrop(void) {
     return scene.breathe || scene.shimmer || (scene.shape!=6 && scene.motion);
@@ -167,7 +169,8 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
     const double pitch=fmin(w/210.,h/120./1.5)*scene.size*.01;
     const double spacing=pitch*(1+.021*phase);
     const int size=spacing>=10.8?2:1;
-    const unsigned char *grid=grids[scene.shape];
+    const int procedural=scene.shape>=LUNA;
+    const unsigned char *grid=procedural ? scenery(scene.motion ? time : 0) : grids[scene.shape];
     const struct pose pose=pose_at(time);
 
     // Project the text grid without allocating a scaled image. At smaller sizes
@@ -187,7 +190,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t) {
             int k=row*COLS+col;
             const unsigned char *cell=&grid[4*k];
             unsigned char sample[4];
-            if(scene.motion){
+            if(scene.motion && !procedural){
                 if(!moving_cell(&pose,grid,(i+.5)*step,v*1.5,sample)) continue;
                 cell=sample;
             }

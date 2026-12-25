@@ -58,7 +58,7 @@ int main(void){
     }
     // Zero strength removes all glow. Only red text and green snow remain.
     assert(!parse("6 2 100 0 0 20 100 30 000000 3 ff0000 0000ff 00ff00 201"));
-    for(int shape=0;shape<=6;shape++){
+    for(int shape=0;shape<SHAPE_COUNT;shape++){
         char text[100];
         snprintf(text,sizeof(text),"%d 2 100 0 0 110 100 30 000000 3 ff0000 0000ff 00ff00 0",shape);
         assert(parse(text));

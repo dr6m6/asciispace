@@ -9,8 +9,11 @@ local preview=require("./preview.luau")
 local palettes=require("./palettes.luau")
 local tab="Image"
 local editing
+local livePage=scenes.live[s.shape]~=nil
 local function sync()
+    local previous=s.shape
     s=table.clone(state.get("scene") or s)
+    if previous~=s.shape then livePage=scenes.live[s.shape]~=nil end
     s.glowLevel=scenes.glowLevel(s)
     s.motionSpeed=s.motionSpeed or s.speed
     s.detail=s.detail or 3
@@ -56,6 +59,7 @@ local function import(path)
         editing=nil
         tab="Image"
         if opened then preview.start(render) end
+        livePage=false
         s.shape=7
         s.size=100
         s.detail=s.detail or 3
@@ -68,7 +72,16 @@ end
 local function edit(key,value)
     if key=="shape" then
         s.size=math.min(s.size,100)
-        if s.shape~=value then palettes.apply(s,palettes.get().preferred) end
+        if s.shape~=value then
+            local preset=scenes.live[value]
+            if preset then
+                s.ink,s.glow,s.bg=preset.ink,preset.glow,preset.bg
+                s.size,s.glowLevel=96,preset.level
+                s.motion,s.motionSpeed=true,100
+                s.breathe,s.shimmer,s.snow=false,false,0
+            end
+            palettes.apply(s,palettes.get().preferred)
+        end
     end
     s[key]=value
     submit()
@@ -337,7 +350,8 @@ local function settings()
         add(color("Snow color","snowColor"))
     elseif tab=="Motion" then
         if not picture then
-            add(toggle(motions[s.shape],s.motion,function(v) edit("motion",v) end))
+            local live=scenes.live[s.shape]
+            add(toggle(if live then live.motion else motions[s.shape],s.motion,function(v) edit("motion",v) end))
         end
         add(toggle("Breathe",s.breathe,function(v) edit("breathe",v) end))
         add(toggle("Shimmer",s.shimmer,function(v) edit("shimmer",v) end))
@@ -363,8 +377,10 @@ end
 
 local function source()
     local shapes={}
-    for i,name in ipairs(scenes.names) do
-        if i%3==1 then table.insert(shapes,{}) end
+    local first=if livePage then 8 else 1
+    for i=first,first+5 do
+        local name=scenes.names[i]
+        if (i-first)%3==0 then table.insert(shapes,{}) end
         table.insert(shapes[#shapes],button(name,function() edit("shape",i) end,s.shape==i))
     end
     local quick={}
@@ -378,7 +394,7 @@ local function source()
     end
     local body={
         ui.row({gap=6,height=32,align="center"},{
-            title(if s.shape==7 then "Image" else scenes.names[s.shape]),
+            title(scenes.names[s.shape]),
             ui.button({text="Fit",variant=if not preview.crop then "primary" else "outline",controlSize="sm",
                 onClick=function() preview.crop=false;preview.change(s);render() end}),
             ui.button({text="100%",variant=if preview.crop then "primary" else "outline",controlSize="sm",
@@ -397,7 +413,10 @@ local function source()
             ui.button({text="Use wallpaper",tooltip="Use current system wallpaper",glyph="photo",enabled=not pending,variant="outline",
                 flexGrow=1,onClick=function() import(wallpaper()) end}),
         }),
-        label("Built-in shapes"),
+        ui.row({gap=6,height=28},{
+            button("Shapes",function() livePage=false;render() end,not livePage),
+            button("Live scenes",function() livePage=true;render() end,livePage),
+        }),
         ui.row({key="shapes1",gap=6,height=32},shapes[1]),
         ui.row({key="shapes2",gap=6,height=32},shapes[2]),
     }
@@ -405,7 +424,7 @@ local function source()
         table.insert(body,label("Quick templates"))
         table.insert(body,ui.row({key="quick",gap=6,height=32},quick))
     end
-    return ui.column({width=400,gap=13},body)
+    return ui.column({width=400,gap=12},body)
 end
 render=function()
     if not opened then return end

@@ -32,7 +32,8 @@ int main(void){
     draw(second,W,H,.6,NULL);
     assert(!memcmp(first,second,sizeof first));
     assert(parse(legacy));
-    for(int shape=0;shape<6;shape++){
+    for(int shape=0;shape<SHAPE_COUNT;shape++){
+        if(shape==6) continue;
         struct snow_cache cache={0};
         scene.shape=shape;
         scene.speed=75;
@@ -41,8 +42,14 @@ int main(void){
         assert(animated());
         draw(first,W,H,0,&cache);
         draw(second,W,H,.8,&cache);
+        assert(span(first)>100);
         assert(!cache.valid && memcmp(first,second,sizeof(first)));
         if(shape==1) assert(span(second)<span(first)*.75);
+        if(shape==LUNA){
+            draw(second,W,H,24,NULL);
+            assert(!memcmp(first,second,sizeof first));
+            draw(second,W,H,.8,NULL);
+        }
         scene.speed=25;
         scene.motion_speed=200;
         draw(first,W,H,.4,&cache);
@@ -112,5 +119,5 @@ int main(void){
     for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
     assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
     assert(!set_slide(.25,0,0) && !scene.radius);
-    puts("ok: six moving silhouettes, wing span, independent speed, idle frames");
+    puts("ok: twelve moving scenes, wing span, independent speed, idle frames");
 }

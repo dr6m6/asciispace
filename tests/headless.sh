@@ -106,6 +106,30 @@ sleep .55
 preview after
 ! cmp -s "$HOME/before.png" "$HOME/after.png" || exit 1
 grep -q '"enabled":false' "$session"
+# Live scenes open in motion, with no secondary effects. A single
+# toggle should leave a still frame and the desktop switch untouched.
+click 800 645
+click 578 688
+grep -q '"shape":8' "$session"
+grep -q '"motion":true' "$session"
+click 1110 318
+preview rotating
+sleep .65
+preview rotated
+if cmp -s "$HOME/rotating.png" "$HOME/rotated.png"; then exit 1; fi
+click 1385 369
+grep -q '"motion":false' "$session"
+sleep .35
+preview still
+sleep .55
+preview frozen
+cmp "$HOME/still.png" "$HOME/frozen.png"
+click 825 735
+grep -q '"shape":13' "$session"
+grep -q '"motion":true' "$session"
+grep -q '"enabled":false' "$session"
+click 715 810
+click 1010 318
 click 1385 250
 grim "$HOME/active.png"
 click 810 604
