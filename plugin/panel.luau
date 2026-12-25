@@ -88,10 +88,10 @@ end
 local function label(text)
     return ui.label({text=text,color="on_surface_variant",fontSize=13})
 end
-local function choices(key,names)
+local function choices(key,names,default)
     local items={}
     for i,name in ipairs(names) do
-        table.insert(items,button(name,function() edit(key,i) end,s[key]==i))
+        table.insert(items,button(name,function() edit(key,i) end,(s[key] or default)==i))
     end
     return ui.row({gap=5,flexGrow=1},items)
 end
@@ -206,8 +206,9 @@ end
 local function swatch(hex)
     return ui.box({fill=hex,width=25,height=25,radius=5,border="on_surface/0.4",borderWidth=1})
 end
-local colors={ink=scenes.ink,glow=scenes.glow,bg=function(v) return v.bg end,snowColor=scenes.snowColor,
+local colors={ink=scenes.ink,glow=scenes.glow,bg=function(v) return v.bg end,
     moonColor=scenes.moonColor,starColor=scenes.starColor}
+for _,key in ipairs(scenes.seasonKeys) do colors[key]=scenes.fallColor end
 local function color(name,key)
     local hex=colors[key](s)
     return ui.row({gap=12,align="center",height=40,onClick=function()
@@ -354,14 +355,17 @@ local function settings()
     local picture=s.shape==7
     local body={}
     local function add(node) table.insert(body,node) end
-    if tab=="Snow" then
-        add(toggle("Snow",s.snow>0,function(on)
+    if tab=="Seasons" then
+        add(toggle("Falling particles",s.snow>0,function(on)
             if not on then snowCount=s.snow end
             edit("snow",if on then snowCount else 0)
         end))
         add(adjust("Amount","snow",0,240,1,""))
         add(adjust("Fall speed","speed",1,200,1,"%"))
-        add(color("Snow color","snowColor"))
+        add(choices("season",scenes.seasons,1))
+        local season=s.season or 1
+        add(color(({"Snow","Petal","Seed","Leaf"})[season].." color",scenes.seasonKeys[season]))
+        add(label(({"Winter · snowflakes","Spring · blossom petals","Summer · dandelion seeds","Autumn · maple leaves"})[season]))
     elseif tab=="Motion" then
         if s.shape==scenes.jupiter then
             local rates=scenes.orbitSpeeds
@@ -465,7 +469,7 @@ render=function()
     if browsing then catalog(state.get("library") or {items={},hidden=0});return end
     local active=state.get("active")==true
     local tabs={}
-    local names={"Image","Motion","Snow","Palettes"}
+    local names={"Image","Motion","Seasons","Palettes"}
     if s.shape==scenes.jupiter then table.insert(names,3,"Scene") end
     for _,name in ipairs(names) do
         table.insert(tabs,button(name,function() tab=name;editing=nil;deleting=nil;render() end,tab==name))

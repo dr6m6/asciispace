@@ -124,6 +124,22 @@ static void check_jupiter(void) {
     assert(!parse("25 4 100 0 0 0 100 24 05070f 2 fedea5 a15549 ffffff 100 0 1 100 0 1 601 FFFFFF FFFFFF"));
 }
 
+static void check_seasons(void){
+    struct frame_cache cache={0};
+    assert(!parse("1 1 100 5 0 240 80 24 000000"));
+    assert(parse("1 1 100 0 0 240 80 24 000000"));
+    for(int id=1;id<=LEAVES;id++){
+        scene.season=id;
+        cache.valid=0;
+        draw(first,W,H,.1,&cache);
+        draw(second,W,H,.8,NULL);
+        assert(memcmp(first,second,sizeof first));
+        draw(first,W,H,.8,&cache);
+        assert(!memcmp(first,second,sizeof first));
+        draw(first,43,35,3,NULL);
+    }
+}
+
 static void check_stars(void) {
     const time_t utc=1700000000;
     struct frame_cache cache={0};
@@ -179,6 +195,7 @@ static void check_stars(void) {
 int main(void){
     check_jupiter();
     check_stars();
+    check_seasons();
     // Retired zoom flag is accepted but cannot animate a saved still scene.
     assert(parse("1 1 100 1 0 0 75 15 000000 3 ffffff 777777 ffffff 0") && !animated());
     draw(first,W,H,1.9,NULL);

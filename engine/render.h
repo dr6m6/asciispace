@@ -17,7 +17,7 @@ enum { SLIDE_FPS=60, BLUR_RADIUS=9 };
 static const double slide_duration=.70;
 
 struct scene {
-    int shape, palette, size, shimmer, snow, speed, fps;
+    int shape, palette, size, season, shimmer, snow, speed, fps;
     int lift;
     int blur[2*BLUR_RADIUS+1],radius;
     unsigned background;
@@ -34,10 +34,9 @@ static int load_picture(void);
 
 static int parse_at(const char *s,double t) {
     struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220};
-    int retired_zoom;
     unsigned ink,glow,moon,star,snow=0xf4f7ff;
     int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x %d %lf %lf",&a.shape,&a.palette,&a.size,
-               &retired_zoom,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
+               &a.season,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
                &a.invert,&a.motion,&a.motion_speed,&a.sky_flags,&a.moons,&a.stars,&moon,&star,
                &a.orbit_rate,&a.orbit_at,&a.orbit_utc);
     if(n==25 && a.orbit_rate>1 && a.orbit_rate<=3600 &&
@@ -56,7 +55,7 @@ static int parse_at(const char *s,double t) {
         (unsigned)a.invert>1 || (unsigned)a.motion>1 || a.motion_speed<1 || a.motion_speed>200 ||
         !supported_shape(a.shape) ||
         (unsigned)a.palette>=sizeof(palettes)/sizeof(*palettes) ||
-        a.size<25 || a.size>200 || (unsigned)retired_zoom>1 || (unsigned)a.shimmer>1 ||
+        a.size<25 || a.size>200 || (unsigned)a.season>4 || (unsigned)a.shimmer>1 ||
         (unsigned)a.snow>MAX_FLAKES || a.speed<1 || a.speed>200 || a.fps<4 || a.fps>120)
         return 0;
     if(a.shape==6 && !load_picture()) return 0;
@@ -179,7 +178,7 @@ struct patch { int pos,width,height; };
 struct patches {
     int count,used;
     struct patch rects[MAX_STARS+MAX_FLAKES];
-    uint32_t pixels[MAX_STARS*6*8+MAX_FLAKES*10*14];
+    uint32_t pixels[MAX_STARS*6*8+MAX_FLAKES*21*21];
 };
 static void save_patch(struct patches *p,const uint32_t *dst,int w,int pos,int width,int height) {
     if(!p) return;
@@ -199,6 +198,7 @@ static void restore_patches(struct patches *p,uint32_t *dst,int w) {
 }
 
 #include "jupiter.h"
+#include "seasons.h"
 
 // Filter only the figure and glow, before drawing snow. Copy one column
 // at a time so subsequent samples never read already blurred pixels.
@@ -347,6 +347,10 @@ static void draw_at(uint32_t *dst,int w,int h,double t,struct frame_cache *cache
     const unsigned bg=scene.background;
     const double time=scene.snow_offset+t*scene.speed*.01;
     for(int i=0;i<scene.snow;i++){
+        if(scene.season>=PETALS){
+            drifting_sprite(dst,w,h,patches,i,time);
+            continue;
+        }
         double z=unit(i+812);
         int x=w*unit(i+22)+sin(time*.61+5*i)*h*.018;
         int y=fmod(unit(i+93)+time*(.023+.066*z),1.)*(h+20)-10;

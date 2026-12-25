@@ -32,7 +32,13 @@ function scenes.ink(s) return s.ink or inks[s.color] end
 function scenes.glow(s) return s.glow or glows[s.color] end
 function scenes.moonColor(s) return s.moonColor or scenes.ink(s) end
 function scenes.starColor(s) return s.starColor or scenes.ink(s) end
-function scenes.snowColor(s) return s.snowColor or "#F4F7FF" end
+scenes.seasons={"Snow","Petals","Seeds","Leaves"}
+scenes.seasonKeys={"snowColor","petalColor","seedColor","leafColor"}
+local tints={"#F4F7FF","#FFAACA","#F5EDBD","#FF9834"}
+function scenes.fallColor(s)
+    local season=s.season or 1
+    return s[scenes.seasonKeys[season]] or tints[season]
+end
 function scenes.glowLevel(s) return s.glowLevel or 100 end
 scenes.presets = {
     {name="Frost", shape=1, color=6, size=94, shimmer=true, snow=44, speed=80, fps=15, bg="#020308"},
@@ -47,9 +53,9 @@ end
 scenes.hex=hex
 function scenes.encode(s)
     local line=string.format("%d %d %d %d %d %d %d %d %s %d %s %s %s %d %d %d %d",
-        s.shape-1,s.color-1,s.size,0,if s.shimmer then 1 else 0,
+        s.shape-1,s.color-1,s.size,if (s.season or 1)==1 then 0 else s.season,if s.shimmer then 1 else 0,
         s.snow,s.speed,s.fps,s.bg:sub(2),s.detail or 3,scenes.ink(s):sub(2),scenes.glow(s):sub(2),
-        scenes.snowColor(s):sub(2),scenes.glowLevel(s),if s.invert then 1 else 0,
+        scenes.fallColor(s):sub(2),scenes.glowLevel(s),if s.invert then 1 else 0,
         if s.motion then 1 else 0,s.motionSpeed or s.speed)
     if s.shape==scenes.jupiter then
         -- Bit 0 keeps the wide framing for readers of the old format.
@@ -73,6 +79,10 @@ function scenes.valid(s)
         and between(s.speed,1,200) and between(s.fps,4,120)
         and type(s.shimmer)=="boolean"
         and hex(s.bg) and (s.ink==nil or hex(s.ink)) and (s.glow==nil or hex(s.glow))
+        and (s.season==nil or between(s.season,1,#scenes.seasons))
+        and (s.petalColor==nil or hex(s.petalColor))
+        and (s.seedColor==nil or hex(s.seedColor))
+        and (s.leafColor==nil or hex(s.leafColor))
         and (s.snowColor==nil or hex(s.snowColor))
         and (s.glowLevel==nil or between(s.glowLevel,0,200))
         and (s.invert==nil or type(s.invert)=="boolean")

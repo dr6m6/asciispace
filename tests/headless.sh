@@ -301,7 +301,19 @@ click 1386 370
 grep -q '"snow":44,' "$session"
 drag 472 1020
 grep -q '"speed":1[,}]' "$session"
-click 995 525
+click 1340 523
+grep -q '"season":4' "$session"
+click 995 572
+click 1080 556
+grep -q '"leafColor":"#' "$session"
+click 1377 370
+click 1110 523
+grep -q '"season":2' "$session"
+click 1230 523
+grep -q '"season":3' "$session"
+click 990 523
+grep -q '"season":1' "$session"
+click 995 572
 click 1110 556
 grep -q '"snowColor":"#' "$session"
 click 1000 318

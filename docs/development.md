@@ -26,7 +26,7 @@ in direct mode [the renderer](../engine/main.c) creates a background layer-shell
 
 [the asset builder](../engine/assets.mjs) generates glyphs and six text grids at build time. [shape motion](../engine/motion.h) maps each destination cell back to the original grid, interpolates the light levels and takes the character from the strongest contributor. the [five live scenes](../engine/scenery.h) and [eight cosmos and nature scenes](../engine/collection.h) generate the same four channels at runtime, leaving slot 6 (zero-based) for imported pictures. this keeps occlusion and changing lighting in the renderer without shipping frame sequences. luna uses a small procedural albedo map wrapped around a sphere, inspired by the [nasa cgi moon kit](https://svs.gsfc.nasa.gov/4720/). the craters are fictional. no external maps are required.
 
-the two animation clocks keep their phase across speed edits. the renderer reads new settings via atomic file replacement and inotify.
+the two animation clocks keep their phase across speed edits. the fourth field selects a particle type. 0 and 1 retain snow for older settings, 2 selects petals, 3 dandelion seeds and 4 autumn leaves. the particle layer shares one clock and one count across seasons. the renderer reads new settings via atomic file replacement and inotify.
 
 ### jupiter
 

@@ -154,7 +154,7 @@ to match the moth above, pick **dusk** from quick templates. set scale to 94% an
 
 motion speed goes from **1% to 200%** in steps of one percentage point. it also controls shimmer. the **fps limit** sets how often the renderer draws the scene, from 5 to 120 frames per second.
 
-**snow** has its own color, flake count and fall speed (1–200%). turn off snow, shape motion and shimmer for a still frame. jupiter keeps moving at the selected orbit speed.
+**seasons** adds falling snow, spring petals, summer dandelion seeds or autumn leaves. each type keeps its own color. amount (0–240) and fall speed (1–200%) are shared. turn off particles, shape motion and shimmer for a still frame. jupiter keeps moving at the selected orbit speed.
 
 ### switch palettes
 
