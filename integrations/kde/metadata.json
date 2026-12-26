@@ -1,0 +1,14 @@
+{
+  "KPackageStructure": "Plasma/Wallpaper",
+  "KPlugin": {
+    "Id": "io.github.dr6m6.asciispace",
+    "Name": "Asciispace",
+    "Description": "Live ASCII scenes controlled by the local Asciispace studio",
+    "Icon": "asciispace",
+    "Authors": [{"Name": "dr6m6"}],
+    "Website": "https://github.com/dr6m6/asciispace",
+    "License": "GPL-3.0-only",
+    "Version": "0.13.0"
+  },
+  "X-KDE-ParentApp": "org.kde.plasmashell"
+}

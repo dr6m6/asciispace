@@ -1,3 +1,4 @@
+local renderer=require("./renderer.luau")
 -- Noctalia owns the lock surface, input and widget lifetime. Only supply pixels.
 local function quote(s)
     return "'" .. string.gsub(s,"'","'\\''") .. "'"
@@ -12,7 +13,7 @@ for _,out in ipairs(noctalia.outputs()) do
         if out.name==monitor or (monitor=="" and out.focused) then break end
     end
 end
-local command=table.concat({"exec",quote(noctalia.pluginDir().."/asciispace"),"--lock",
+local command=table.concat({"exec",quote(renderer.binary),"--lock",
     quote(noctalia.pluginDataDir()),tostring(width),tostring(height),tostring(lift)}," ")
 if ui.pixelStream then command..=" stream" end
 local state=noctalia.state

@@ -1,0 +1,8 @@
+{
+  "uuid": "asciispace@dr6m6",
+  "name": "Asciispace",
+  "description": "Show the local Asciispace wallpaper behind your windows. Start the scene in the standalone studio.",
+  "url": "https://github.com/dr6m6/asciispace",
+  "shell-version": ["48", "49", "50", "51"],
+  "version": 1
+}

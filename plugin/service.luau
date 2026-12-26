@@ -1,3 +1,4 @@
+local renderer=require("./renderer.luau")
 local scenes = require("./scenes.luau")
 local state = noctalia.state
 local dir = noctalia.pluginDataDir()
@@ -7,7 +8,7 @@ local library = require("./library.luau")
 local legacy=nil
 local enabled, running, stopping = false, false, false
 local wallpapers = {}
-local native = noctalia.layer~=nil and noctalia.getConfig("native_layer")==true
+local native = not renderer.bundled or noctalia.layer~=nil and noctalia.getConfig("native_layer")==true
 local shown=false
 local layerStart,layout=0,""
 
@@ -118,7 +119,7 @@ local function apply(startup)
     if stopping then publish(); return end
     -- Noctalia's declarative layer is click-through. Switch only while
     -- this scene needs a pointer, keeping the configured backend intact.
-    local wantLayer=native and not (scenes.isPet(scene.shape) and scene.interact~=false and scenes.moving(scene))
+    local wantLayer=native and not (renderer.bundled and scenes.isPet(scene.shape) and scene.interact~=false and scenes.moving(scene))
     if shown and not wantLayer then
         restore()
     elseif running and not shown and wantLayer then
@@ -140,7 +141,7 @@ local function apply(startup)
         -- During startup the shell still has to map its own background.
         -- Map ours last so disabling the plugin always reveals that surface.
         local defer=if startup then "sleep 0.65; " else ""
-        local cmd=defer..quote(noctalia.pluginDir().."/asciispace").." "..quote(dir).." ; echo exited"
+        local cmd=defer..quote(renderer.binary).." "..quote(dir).." ; echo exited"
         running=noctalia.runStream(cmd,function(line)
             local path=line:match("^backdrop (/.*%.bmp)$")
             if path and enabled and not stopping then setBackdrop(path) end

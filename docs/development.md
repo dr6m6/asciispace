@@ -102,3 +102,31 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
 AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
 ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
+
+## standalone app
+
+[controller.mjs](../desktop/controller.mjs) and [scenes.mjs](../desktop/scenes.mjs) let the cli and studio share validated scene settings and templates. the desktop process observes atomic changes to its own scene file, so an edit doesn't restart the renderer. the plugin keeps its own data and uses the same scene protocol. use one wallpaper controller at a time.
+
+firefox provides the file picker, keyboard navigation and a canvas preview without an embedded browser or npm dependency. the node.js server binds to ipv4 loopback on a random port. the launcher passes a private token in the url fragment, which the page moves into tab storage. the server checks the host, origin and authorization header, accepts bytes for imports, and serves a fixed list of resources. see [fetch metadata](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Fetch_metadata) and [child process lifetime](https://nodejs.org/api/child_process.html#optionsdetached). the preview asks the renderer for an 800 × 450 bmp sampled from a 1080p frame. exports use the existing png encoder on a full-size render.
+
+direct output uses the existing wayland path on sway, niri and hyprland. gnome and plasma own their desktop surfaces. their adapters reuse the native renderer with a 20 fps cap and an atomic bmp under `$XDG_RUNTIME_DIR/asciispace`. this costs an extra copy but avoids a separate engine per shell or a network service for the desktop. [gnome](../integrations/gnome/extension.js) monitors the file, uploads bytes through [st.imagecontent](https://gnome.pages.gitlab.gnome.org/gnome-shell/st/method.ImageContent.set_bytes.html) and attaches actors to the shell's background group. this internal group can change across gnome releases. [plasma](../integrations/kde/contents/ui/main.qml) uses [wallpaperitem](https://github.com/KDE/plasma-workspace/blob/master/wallpapers/color/contents/ui/main.qml) and [qt quick image](https://doc.qt.io/qt-6/qml-qtquick-image.html#retainWhileLoading-prop). it periodically reloads the file while visible, including for a still scene.
+
+the backend follows `XDG_CURRENT_DESKTOP`. for a custom session set `ASCIISPACE_BACKEND` to `wayland`, `kde` or `gnome` before launch. `ASCIISPACE_WIDTH` and `ASCIISPACE_HEIGHT` change the aspect ratio of the shared desktop frame, default 1920 × 1080. restart the renderer to change backends or dimensions. the area is capped at 1080p.
+
+### tests
+
+```sh
+nix develop --command make -j3 check-desktop
+node tests/studio-firefox.mjs
+python3 tests/nested.py sway
+python3 tests/nested.py niri
+python3 tests/nested.py hyprland
+python3 tests/nested.py gnome
+python3 tests/nested.py kde
+```
+
+the firefox test uses an isolated profile. set `FIREFOX` to a firefox binary that shares the test's network namespace. the nested tests need sway, grim and the programs listed in [nested.py](../tests/nested.py). each starts private compositors with an empty home and checks actual desktop frames before, during and after a scene switch. for plasma, include the desktop and workspace share directories in XDG_DATA_DIRS and the desktop qml modules in QML_IMPORT_PATH when using split nix packages.
+
+### noctalia community package
+
+use the [thumbnail generator](https://assets.noctalia.dev/plugins/thumbnail-generator.html) and save a 960 × 540 webp in `out/community/thumbnail.webp`. run `integrations/noctalia/prepare.sh` to stage a single plugin in a fresh directory under build. the script prints the root path. the catalog version uses the external `asciispace-render` command for pixel streams, with no executable or standalone studio shipped inside the plugin. put that command on PATH, set `PLUGIN_DIR` to the staged asciispace directory and run the headless test. follow the [community validation instructions](https://github.com/noctalia-dev/community-plugins#manifest-validation) on the staged root before submission.

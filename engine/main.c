@@ -295,6 +295,7 @@ static int scene_changed(int watch,const char *file,int stats,int desktop,int *r
 
 #include "stream.h"
 #include "lock.h"
+#include "desktop.h"
 
 static int run(const char *dir) {
     int watch=watch_scene(dir);
@@ -334,7 +335,12 @@ static int run(const char *dir) {
 }
 
 int main(int argc,char **argv) {
+    if(argc==7 && !strcmp(argv[1],"--frame"))
+        return desktop_frame(argv[2],argv[3],atoi(argv[4]),atoi(argv[5]),atof(argv[6]));
     setvbuf(stdout,NULL,_IOLBF,0);
+    if(argc==5 && !strcmp(argv[1],"--wallpaper"))
+        return wallpaper(argv[2],atoi(argv[3]),atoi(argv[4]));
+    if(argc==2 && !strcmp(argv[1],"--clear-wallpaper")) return wallpaper(NULL,0,0);
     if((argc==6 || argc==7) && !strcmp(argv[1],"--lock"))
         return stream_frames(argv[2],atoi(argv[3]),atoi(argv[4]),atoi(argv[5]),0,argc==7,NULL);
     if(argc==6 && !strcmp(argv[1],"--layer")){

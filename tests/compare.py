@@ -8,7 +8,7 @@ import time
 backend, shell, directory = sys.argv[1:]
 home = Path.home()
 matches = []
-for pid in subprocess.check_output(["pgrep", "-x", "asciispace"], text=True).split():
+for pid in subprocess.check_output(["pgrep", "-x", "asciispace(-rend)?"], text=True).split():
     try:
         args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
     except FileNotFoundError:

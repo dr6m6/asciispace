@@ -1,3 +1,4 @@
+local renderer=require("./renderer.luau")
 -- Noctalia owns one runtime per output and stops its stream on hide.
 local state=noctalia.state
 local name=layer.outputName()
@@ -12,7 +13,7 @@ local function start()
     for i,out in ipairs(noctalia.outputs()) do
         if out.name~=name then continue end
         local w,h=out.width,out.height
-        local cmd=table.concat({quote(noctalia.pluginDir().."/asciispace"),"--layer",
+        local cmd=table.concat({quote(renderer.binary),"--layer",
             quote(noctalia.pluginDataDir()),tostring(w),tostring(h),if i==1 then "1" else "0",
             "; echo exited"}," ")
         local backdrop

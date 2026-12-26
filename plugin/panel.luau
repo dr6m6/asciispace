@@ -1,3 +1,4 @@
+local renderer=require("./renderer.luau")
 local scenes=require("./scenes.luau")
 local state=noctalia.state
 local s=table.clone(state.get("scene") or scenes.presets[1])
@@ -351,15 +352,18 @@ local function petSettings()
             submit()
         end,scenes.ink(s)==c[2] and scenes.glow(s)==c[3] and scenes.accent(s)==c[4]))
     end
-    return ui.column({key="pet",gap=14},{
+    local body={
         label("Coat"),ui.row({gap=5},coats),color(if s.shape==scenes.hamster then "Paws and ears" else "Accent","accent"),
         ui.separator({color="on_surface/0.18"}),
-        toggle("Mouse interaction",s.interact~=false,function(v) edit("interact",v) end),
         toggle("Paw prints",s.tracks~=false,function(v) edit("tracks",v) end),
-        label("Hold right on the desktop and move to lead your pet."),
-        label("Hold left and stroke its back to pet it."),
-        label("Mouse interaction uses direct Wayland output."),
-    })
+    }
+    if renderer.bundled then
+        table.insert(body,5,toggle("Mouse interaction",s.interact~=false,function(v) edit("interact",v) end))
+        table.insert(body,label("Hold right on the desktop and move to lead your pet."))
+        table.insert(body,label("Hold left and stroke its back to pet it."))
+        table.insert(body,label("Mouse interaction uses direct Wayland output."))
+    end
+    return ui.column({key="pet",gap=14},body)
 end
 local function sceneSettings()
     if scenes.isPet(s.shape) then return petSettings() end

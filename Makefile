@@ -1,3 +1,8 @@
+PREFIX ?= /usr/local
+prefix_dir = $(DESTDIR)$(PREFIX)
+app_dir = $(prefix_dir)/lib/asciispace
+WAYLAND_PROTOCOLS ?= $(shell pkg-config --variable=pkgdatadir wayland-protocols)
+
 CFLAGS += -std=gnu11 -O3 -Wall -Wextra -Werror -Ibuild $(shell pkg-config --cflags wayland-client)
 LDLIBS += $(shell pkg-config --libs wayland-client wayland-cursor) -lm
 all: plugin/asciispace
@@ -19,20 +24,22 @@ build/%.h: build/%.xml
 build/%.c: build/%.xml
 	wayland-scanner private-code $< $@
 
-plugin/asciispace: engine/main.c engine/pointer.h engine/lock.h engine/stream.h engine/preview.h engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/reef.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
-	$(CC) $(CFLAGS) $(filter %.c,$^) $(LDLIBS) -o build/asciispace
+plugin/asciispace: engine/main.c engine/desktop.h engine/pointer.h engine/lock.h engine/stream.h engine/preview.h engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/reef.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $(filter %.c,$^) $(LDLIBS) -o build/asciispace
 	mv build/asciispace $@
 
 build/%-test: tests/%.c engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/reef.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h
-	$(CC) $(CFLAGS) -Iengine $< -lm -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -Iengine $< -lm -o $@
 
-check: all build/picture-test build/motion-test
+check-desktop: all build/picture-test build/motion-test
 	node --test
-	noctalia plugins lint plugin
 	plugin/asciispace --check
 	build/picture-test
 	build/motion-test
-.PHONY: all check
+
+check: check-desktop
+	noctalia plugins lint plugin
+.PHONY: all check check-desktop
 
 # Keep an installable copy for Noctalia hosts predating [[layer]].
 legacy: all
@@ -42,3 +49,29 @@ legacy: all
 	sed -e 's/^plugin_api = 40$$/plugin_api = 25/' -e '/^\[\[setting\]\]/,$$d' plugin/plugin.toml > build/legacy/plugin.toml
 	sed 's/^local native = .*/local native = false/' plugin/service.luau > build/legacy/service.luau
 .PHONY: legacy
+
+build/wayland-license.txt: build/layer.xml build/xdg.xml build/viewporter.xml
+	sed -n '/<copyright>/,/<\/copyright>/{ /copyright>/!p; }' $^ > $@
+
+install: all build/wayland-license.txt
+	install -Dm755 asciispace "$(app_dir)/asciispace"
+	install -Dm644 png.mjs "$(app_dir)/png.mjs"
+	install -Dm644 -t "$(app_dir)/desktop" desktop/*.mjs
+	install -Dm644 -t "$(app_dir)/desktop/ui" desktop/ui/*
+	install -Dm755 plugin/asciispace "$(app_dir)/plugin/asciispace"
+	install -Dm644 -t "$(app_dir)/plugin" plugin/plugin.toml plugin/*.luau plugin/browse.mjs plugin/astronomy-license.txt
+	install -Dm644 -t "$(app_dir)/plugin/translations" plugin/translations/*.json
+	install -d "$(prefix_dir)/bin"
+	ln -sfnT ../lib/asciispace/asciispace "$(prefix_dir)/bin/asciispace"
+	ln -sfnT ../lib/asciispace/plugin/asciispace "$(prefix_dir)/bin/asciispace-render"
+	install -Dm644 -t "$(prefix_dir)/share/applications" packaging/asciispace.desktop
+	install -Dm644 -t "$(prefix_dir)/share/icons/hicolor/scalable/apps" packaging/asciispace.svg
+	install -Dm644 -t "$(prefix_dir)/share/licenses/asciispace" LICENSE plugin/astronomy-license.txt build/wayland-license.txt
+	install -Dm644 -t "$(prefix_dir)/share/doc/asciispace" README.md docs/packages.md
+	install -Dm644 -t "$(prefix_dir)/share/gnome-shell/extensions/asciispace@dr6m6" integrations/gnome/*
+	install -Dm644 -t "$(prefix_dir)/share/plasma/wallpapers/io.github.dr6m6.asciispace" integrations/kde/metadata.json
+	install -Dm644 -t "$(prefix_dir)/share/plasma/wallpapers/io.github.dr6m6.asciispace/contents/ui" integrations/kde/contents/ui/*
+
+dist: check-desktop
+	bash packaging/dist.sh
+.PHONY: install dist

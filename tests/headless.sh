@@ -54,7 +54,11 @@ cy = 700.0
 [control_center]
 shortcuts = [{type="dr6m6/asciispace:toggle"}]
 TOML
-if [[ -n ${BACKEND:-} ]]; then
+# The store plugin always uses a pixel stream from the external renderer.
+if [[ ! -x "${PLUGIN_DIR:-$root/plugin}/asciispace" ]]; then
+    [[ ${BACKEND:-native} == native ]]
+    command -v asciispace-render
+elif [[ -n ${BACKEND:-} ]]; then
     [[ "$BACKEND" == native || "$BACKEND" == direct ]]
     echo '[plugin_settings."dr6m6/asciispace"]' >> "$XDG_CONFIG_HOME/noctalia/config.toml"
     echo "native_layer = $([[ $BACKEND == native ]] && echo true || echo false)" >> "$XDG_CONFIG_HOME/noctalia/config.toml"
@@ -97,14 +101,14 @@ if [[ -n ${BACKEND:-} ]]; then
     sleep .8
     test ! -s "$dir/lockscreen.toml"
     grep -qx off "$dir/scene"
-    if ps -C asciispace -o args | grep -q "$HOME"; then exit 1; fi
+    if ps -C asciispace,asciispace-rend -o args | grep -q "$HOME"; then exit 1; fi
     grim -g '800,450 300x160' "$HOME/off.png"
     noctalia msg plugin dr6m6/asciispace:engine all on
     sleep .8
     if [[ $BACKEND == native ]]; then
         swaymsg output HEADLESS-1 mode 1280x720
         sleep 1
-        ps -C asciispace -o args | grep -F -- "--layer $dir 1280 720"
+        ps -C asciispace,asciispace-rend -o args | grep -F -- "--layer $dir 1280 720"
         swaymsg output HEADLESS-1 mode 1920x1080
         sleep 1
     fi
@@ -114,7 +118,7 @@ if [[ -n ${BACKEND:-} ]]; then
     sleep 1
     grim -g '800,450 300x160' "$HOME/disabled.png"
     cmp "$HOME/off.png" "$HOME/disabled.png"
-    if ps -C asciispace -o args | grep -q "$HOME"; then exit 1; fi
+    if ps -C asciispace,asciispace-rend -o args | grep -q "$HOME"; then exit 1; fi
     exit 0
 fi
 grim "$HOME/static.png"
@@ -334,10 +338,15 @@ grep -q '^35 .* 1 16752007 1$' "$dir/scene"
 grim "$HOME/hamster.png"
 click 1170 408
 grep -q '"glow":"#D2D3E2"' "$session"
-click 1385 560
-grep -q '"tracks":false' "$session"
-click 1385 516
-grep -q '"interact":false' "$session"
+if [[ -x "${PLUGIN_DIR:-$root/plugin}/asciispace" ]]; then
+    click 1385 560
+    grep -q '"tracks":false' "$session"
+    click 1385 516
+    grep -q '"interact":false' "$session"
+else
+    click 1385 516
+    grep -q '"tracks":false' "$session"
+fi
 click 770 645
 click 710 685
 click 1210 372
@@ -608,7 +617,7 @@ grep -q '"motionSpeed":200' "$session"
 grim "$HOME/moth.png"
 noctalia msg panel-close
 sleep .6
-if ps -C asciispace -o args | grep -qF -- "--studio $dir"; then exit 1; fi
+if ps -C asciispace,asciispace-rend -o args | grep -qF -- "--studio $dir"; then exit 1; fi
 if compgen -G "$dir/preview-*" >/dev/null; then exit 1; fi
 grep -Fxq 'transition = []' "$dir/lockscreen.toml"
 backdrop=$(sed -n 's/^wallpaper = "\(.*\)"$/\1/p' "$dir/lockscreen.toml")
@@ -620,7 +629,7 @@ grim "$HOME/frame.png"
 sleep 1
 grim "$HOME/next.png"
 if cmp -s "$HOME/frame.png" "$HOME/next.png"; then exit 1; fi
-ps -C asciispace -o pid,pcpu,rss,args | grep "$HOME"
+ps -C asciispace,asciispace-rend -o pid,pcpu,rss,args | grep "$HOME"
 noctalia msg panel-open dr6m6/asciispace:studio
 sleep .55
 click 1386 250
@@ -636,7 +645,7 @@ noctalia msg wallpaper-set "$HOME/frame.png"
 sleep 2
 cat "$session"
 grep -q '"enabled":false' "$session"
-if ps -C asciispace -o args |grep -q "$HOME"; then exit 1; fi
+if ps -C asciispace,asciispace-rend -o args |grep -q "$HOME"; then exit 1; fi
 # Only send lock IPC to the test shell on our private headless display.
 [[ "$HOME" == "$root"/build/check.?????? && "$XDG_RUNTIME_DIR" == "$HOME/run" ]]
 [[ "$WAYLAND_DISPLAY" == wayland-* && -S "$HOME/run/noctalia-$WAYLAND_DISPLAY.sock" ]]
@@ -646,7 +655,7 @@ echo "1 3 82 1 1 147 60 15 090410" > "$dir/scene"
 noctalia msg session lock
 sleep 1
 noctalia msg status | grep -q '"locked": true'
-if ps -C asciispace -o args | grep -q "$HOME"; then exit 1; fi
+if ps -C asciispace,asciispace-rend -o args | grep -q "$HOME"; then exit 1; fi
 # Compare a region away from the clock, caret and other animated controls.
 corner(){
     grim -g '0,0 480x1080' "$HOME/$1.png"
@@ -655,7 +664,7 @@ corner inactive
 noctalia msg plugin dr6m6/asciispace:engine all preset 1
 noctalia msg plugin dr6m6/asciispace:engine all on
 sleep 1
-ps -C asciispace -o args | grep -- "--lock $dir"
+ps -C asciispace,asciispace-rend -o args | grep -- "--lock $dir"
 corner locked
 sleep .8
 corner moving

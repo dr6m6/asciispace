@@ -1,3 +1,4 @@
+local renderer=require("./renderer.luau")
 local scenes=require("./scenes.luau")
 local preview={crop=false}
 local path,previous
@@ -7,7 +8,7 @@ local busy=false
 local elapsed,last=0,-1000
 local motion,snow=0,0
 local dir=noctalia.pluginDataDir()
-local binary=noctalia.pluginDir().."/asciispace"
+local binary=renderer.binary
 
 -- Only edits cross the filesystem. Keep one stream and one UI node alive
 -- while the studio is open, including changes to the crop and scene.
