@@ -11,6 +11,8 @@ static double softnoise(double x,double y){
 static double dust(double x,double y){
     return .48*softnoise(x,y)+.32*softnoise(x*2.9,y*2.9)+.2*softnoise(x*8.1,y*8.1);
 }
+#include "koi.h"
+
 static double vortex(double x,double y,double time,double arms,double twist,double grain,double density,double *tint){
     double r=hypot(x,y);
     if(r>115) return 0;
@@ -119,6 +121,15 @@ static double projection(double x,double y,double t,double *tint){
         k=(inner+outer)*(.4+.9*n)*(.27+.5*m+.6*g+.4*third*rays);
         k+=second*(1.6*gauss(r/1.7)+.32*gauss(r/5));
         *tint=fade((shell-40)/22);
+        if(scene.color_wave>0){
+            // Two outward color waves per loop, with a faster luminous crest.
+            double a=atan2(y,x);
+            double ray=cos(.175*r-3*t+1.6*sin(3*a-2*t)+.75*sin(5*a+t));
+            double wave=.5+.5*cos(.106*r-2*t+2*sin(2*a-t)+.25*ray);
+            double target=fade(.38*(*tint)+.79*wave*wave-.05);
+            *tint+=scene.color_wave*(target-*tint);
+            k*=1+scene.color_wave*(-.15+.22*ray+.60*pow(.5+.5*ray,7));
+        }
         break;
     }
     case SOMBRERO:{ // Disk seen edge on, with a bright bulge behind a dust lane.
@@ -192,6 +203,7 @@ static struct extent space_extent(void){
     case WHIRLPOOL: return (struct extent){166,140,190};
     case COMET: return (struct extent){120,MAX_EXTENT,330};
     case NURSERY: return (struct extent){138,138,104};
+    case KOI: return (struct extent){144,144,122};
     case HELIX: return (struct extent){122,122,122};
     case SUN: return (struct extent){116,116,116};
     case SOMBRERO: return (struct extent){194,194,126};

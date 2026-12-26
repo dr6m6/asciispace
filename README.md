@@ -1,6 +1,6 @@
 # asciispace
 
-live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 28 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
+live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 29 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
 
 ![a lilac ascii moth slowly folding and spreading its wings](docs/demos/moth.gif)
 
@@ -122,15 +122,19 @@ you can try a scene with the desktop wallpaper switched off. **fit** shows the w
 
 ### live scenes
 
-select **live scenes** below the preview. try **luna** for a cratered globe that turns once every 24 seconds at 100% speed. the rocking crescent is still under **shapes → moon**.
+select **live** below the preview. try **luna** for a cratered globe that turns once every 24 seconds at 100% speed. the rocking crescent is still under **shapes → moon**.
 
 **saturn** has a moon that passes behind the planet. **jelly** pulses and trails its tentacles. **bloom** opens in layers and **tide** moves the reflection of a sunset on water.
 
-**abyss**, **eclipse** and **galaxy** are also in live scenes. find the nine configurable scenes under **space**.
+**abyss**, **eclipse** and **galaxy** are also under **live**. find the nine configurable scenes under **space**.
 
 **nature** adds northern lights, falling cherry blossoms, a gliding manta ray, a blinking eye and mountain peaks in drifting fog.
 
 switching scenes keeps your scale, glow level, detail and seasonal effects. if the figure is still, turn on the first toggle in **motion**. loading a template restores its saved settings. older templates for retired scenes use luna with the original settings.
+
+### animals
+
+open **animals → koi** for two fish circling a pond. under **scene**, adjust how far the tails swing, how much of each fish has contrasting markings, and the strength of the ripples. set **motes** to zero for clear water or pick a color for the specks. **motion → swim** pauses the fish and water together, independently of space animation. the **koi** template restores the turquoise and orange pair at 103% scale.
 
 ### space
 
@@ -146,6 +150,8 @@ choose a scene, then adjust it in **scene**. open **image → original colors** 
 | sombrero | disk tilt, dust lane, core light |
 | pulsar | axis tilt, beam width, field lines |
 | sun | flares, corona, spots |
+
+in **helix**, **motion → color wave** sends the accent through the shells. set it to 0% for the original lighting. older helix templates start at 0%. load **templates → helix** for the blue and rose version at full strength.
 
 each of these eight scenes remembers its own palette, including an accent color. on leaving these scenes, the previous palette returns. all nine scenes share the star controls. use **motion → animate scene** to hold the main figure still while the stars move. the animations run at up to 24 fps. see the [renderer measurements](docs/benchmarks.md#space).
 
@@ -177,7 +183,7 @@ motion speed goes from **1% to 200%** in steps of one percentage point. it also 
 
 the four swatches show text, glow, background and accent. the eight stylized space scenes use the accent for details such as spiral cores and comet dust. change it under **scene → accent** or choose **follow text color**. **dusk** pairs lilac with rose, **frost** pairs ice blue with mint, and **mono**, **graphite** and **paper** use shades of gray.
 
-saving a palette also keeps custom moon and star colors. star a palette to mark it as a favorite and apply its colors. the eight stylized space scenes each remember their own edits. other scenes share one palette. you can delete any palette and restore the defaults later.
+saving a palette also keeps custom moon and star colors. star a palette to mark it as a favorite and apply its colors. koi and the eight stylized space scenes each remember their own edits. other scenes share one palette. you can delete any palette and restore the defaults later.
 
 ![the same moth in mono, paper, frost and dusk as the palette changes](docs/demos/palettes.gif)
 

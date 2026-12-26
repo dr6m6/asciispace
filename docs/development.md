@@ -34,6 +34,12 @@ the two animation clocks keep their phase across speed edits. the fourth field s
 
 the designs draw on the geometry of [spiral and edge-on galaxies](https://science.nasa.gov/universe/galaxies/types/) and [comet tails](https://science.nasa.gov/solar-system/comets/facts/). these animations loop in 12 seconds at 100% speed. the astronomical position calculations below are specific to jupiter. the other eight reuse the five sky fields with an accent instead of the moon color, then append the three controls in the order defined in [scenes.luau](../plugin/scenes.luau).
 
+helix appends a percentage after the three controls. zero or an absent field retains the old lighting. the two color waves and three light crests use the same phase as the shell motion.
+
+### animals
+
+[koi.h](../engine/koi.h) samples each glyph directly to keep the fins and scales visible. the angle around the pond gives distance along the spine. radial displacement increases towards the tail and lags behind the head. the two fish, fins and ripples share a 12-second loop. the renderer reuses the space color pass and the sky fields for static motes. the last three fields control tail sweep, markings and ripple intensity.
+
 ### jupiter
 
 [orbits.h](../engine/orbits.h) uses the position terms for earth, jupiter and the four galilean moons from [astronomy engine v2.1.19](https://github.com/cosinekitty/astronomy/blob/v2.1.19/source/c/astronomy.c). the truncated vsop87 and l1.2 series fit in the binary and work across dates without fetching ephemerides or installing packages. the observer is at earth's center. the calculation uses a fixed 69.184 s offset from utc to terrestrial time, accounts for light travel from jupiter and projects shadows onto an oblate spheroid. [motion tests](../tests/motion.c) compare two times with independent projections of [jpl horizons](https://ssd.jpl.nasa.gov/horizons/) vectors.

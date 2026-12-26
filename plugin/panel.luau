@@ -7,10 +7,10 @@ local selecting=false
 local render
 local preview=require("./preview.luau")
 local palettes=require("./palettes.luau")
-local tab=if scenes.isSpace(s.shape) then "Scene" else "Image"
+local tab=if scenes.hasSettings(s.shape) then "Scene" else "Image"
 local editing
-local collections={"Shapes","Live scenes","Space","Nature"}
-local members={{1,2,3,4,5,6},{8,9,10,11,13,14,16,17},{scenes.jupiter,27,28,29,30,31,32,33,34},{21,22,23,24,25}}
+local collections={"Shapes","Live","Space","Nature","Animals"}
+local members={{1,2,3,4,5,6},{8,9,10,11,13,14,16,17},{scenes.jupiter,27,28,29,30,31,32,33,34},{21,22,23,24,25},{scenes.koi}}
 local function collection(shape)
     for i,ids in ipairs(members) do
         if table.find(ids,shape) then return i end
@@ -22,8 +22,8 @@ local function sync()
     local previous=s.shape
     s=table.clone(state.get("scene") or s)
     if previous~=s.shape then group=collection(s.shape) end
-    if scenes.isSpace(s.shape) and previous~=s.shape then tab="Scene" end
-    if not scenes.isSpace(s.shape) and tab=="Scene" then tab="Image" end
+    if scenes.hasSettings(s.shape) and previous~=s.shape then tab="Scene" end
+    if not scenes.hasSettings(s.shape) and tab=="Scene" then tab="Image" end
     if s.shape~=7 and tab=="Framing" then tab="Image" end
     s.glowLevel=scenes.glowLevel(s)
     s.motionSpeed=s.motionSpeed or s.speed
@@ -336,7 +336,7 @@ local function paletteList()
     return ui.column({key="palettes",gap=12},body)
 end
 
-local function spaceSettings()
+local function sceneSettings()
     local model=scenes.models[s.shape]
     local body={}
     if model then
@@ -351,6 +351,11 @@ local function spaceSettings()
         if s.moons~=false then table.insert(body,color("Moon color","moonColor")) end
     end
     table.insert(body,ui.separator({color="on_surface/0.18"}))
+    if s.shape==scenes.koi then
+        table.insert(body,slider("Motes",s.motes or 65,0,600,1,"",function(v) edit("motes",v) end))
+        table.insert(body,color("Mote color","starColor"))
+        return ui.column({key="koi",gap=14},body)
+    end
     table.insert(body,toggle("Stars",s.stars~=false,function(v) edit("stars",v) end))
     if s.stars~=false then
         table.insert(body,slider("Amount",s.starCount or 220,1,600,1,"",function(v) edit("starCount",v) end))
@@ -391,7 +396,7 @@ end
 local snowCount=44
 local function settings()
     if editing then return editor() end
-    if tab=="Scene" then return spaceSettings() end
+    if tab=="Scene" then return sceneSettings() end
     if tab=="Framing" then return framingSettings() end
     if tab=="Palettes" then return paletteList() end
     local picture=s.shape==7
@@ -420,10 +425,15 @@ local function settings()
             add(label(if rate==1 then "Jupiter and its moons follow the system clock."
                 else "1 second = "..unit..". Set 1× to return to now."))
             add(ui.separator({color="on_surface/0.18"}))
+        elseif s.shape==scenes.koi then
+            add(toggle("Swim",scenes.moving(s),function(v) edit("swim",v) end))
         elseif scenes.models[s.shape] then
             add(toggle("Animate scene",scenes.moving(s),function(v) edit("spaceMotion",v) end))
         elseif not picture then
             add(toggle(scenes.motions[s.shape],s.motion,function(v) edit("motion",v) end))
+        end
+        if s.shape==scenes.helix then
+            add(slider("Color wave",s.colorWave or 100,0,100,1,"%",function(v) edit("colorWave",v) end))
         end
         add(toggle(if s.shape==scenes.jupiter then "Planet shimmer" else "Shimmer",
             s.shimmer,function(v) edit("shimmer",v) end))
@@ -435,6 +445,7 @@ local function settings()
         add(ui.separator({color="on_surface/0.18"}))
         add(adjust("FPS limit","fps",5,120,1,""))
         add(label(if s.shape==scenes.jupiter then "FX speed controls effects on the planet and stars."
+            elseif s.shape==scenes.koi then "Fish and ripples move together at up to 24 fps."
             elseif scenes.models[s.shape] then "Speed also controls stars. Scene animation runs up to 24 fps."
             else "Frame limit applies to the whole wallpaper."))
     else
@@ -454,7 +465,7 @@ local function settings()
         end
         add(label("Detail"))
         add(choices("detail",scenes.details))
-        if scenes.isSpace(s.shape) then
+        if scenes.hasSettings(s.shape) then
             add(button("Original colors",function() scenes.originalColors(s);submit() end,false))
         end
     end
@@ -473,7 +484,7 @@ local function source()
         local row=math.ceil(index/columns)
         table.insert(shapes[row],button(name,function()
             editing=nil
-            if scenes.isSpace(i) then tab="Scene" end
+            if scenes.hasSettings(i) then tab="Scene" end
             scenes.select(s,i)
             submit()
         end,s.shape==i))
@@ -526,7 +537,7 @@ render=function()
     local active=state.get("active")==true
     local tabs={}
     local names={"Image","Motion","Seasons","Palettes"}
-    if scenes.isSpace(s.shape) then table.insert(names,3,"Scene") end
+    if scenes.hasSettings(s.shape) then table.insert(names,3,"Scene") end
     if s.shape==7 then table.insert(names,3,"Framing") end
     for _,name in ipairs(names) do
         table.insert(tabs,button(name,function() tab=name;editing=nil;deleting=nil;render() end,tab==name))

@@ -146,7 +146,7 @@ static void check_space_edges(void){
 static void check_models(void){
     // Each control must change the selected scene independently of animation.
     char line[256];
-    for(int id=WHIRLPOOL;id<=SUN;id++){
+    for(int id=WHIRLPOOL;id<=KOI;id++){
         int count=id==NURSERY ? 4 : 100;
         snprintf(line,sizeof line,"%d 5 100 0 0 0 80 120 000000 4 ABCDEF 765432 FFFFFF 100 0 1 100 7 1 0 FF9372 FFFFFF %d 100 100",id,count);
         assert(parse(line) && frame_rate()==24);
@@ -170,6 +170,20 @@ static void check_models(void){
         draw(second,W,H,1.3,NULL);
         assert(!memcmp(first,second,sizeof first));
     }
+    // A missing wave field preserves the original 25-field Helix projection.
+    const char *helix="30 5 100 0 0 0 80 24 000000 3 81FBFF 2349AE FFFFFF 100 0 1 100 1 1 0 FF7397 FFFFFF 100 100 100";
+    assert(parse(helix) && scene.color_wave==0);
+    draw(first,W,H,1,NULL);
+    snprintf(line,sizeof line,"%s 0",helix);
+    assert(parse(line));
+    draw(second,W,H,1,NULL);
+    assert(!memcmp(first,second,sizeof first));
+    snprintf(line,sizeof line,"%s 100",helix);
+    assert(parse(line) && scene.color_wave==1);
+    draw(second,W,H,1,NULL);
+    assert(memcmp(first,second,sizeof first));
+    snprintf(line,sizeof line,"%s 101",helix);
+    assert(!parse(line));
     // The outer planet clears the projected disk at the maximum tilt.
     assert(parse("27 5 100 0 0 0 80 120 000000 4 ABCDEF 765432 FFFFFF 100 0 1 100 7 1 0 FF9372 FFFFFF 4 100 200"));
     double tint;
@@ -291,8 +305,8 @@ int main(void){
         assert(span(first)>100);
         assert(cache.valid==(shape==JUPITER) && memcmp(first,second,sizeof(first)));
         if(shape==1) assert(span(second)<span(first)*.75);
-        if(shape==LUNA){
-            draw(second,W,H,24,NULL);
+        if(shape==LUNA || shape==KOI || shape==HELIX){
+            draw(second,W,H,shape==LUNA ? 24 : 12,NULL);
             assert(!memcmp(first,second,sizeof first));
             draw(second,W,H,.8,NULL);
         }
@@ -318,7 +332,7 @@ int main(void){
         }
         scene.detail=3;
     }
-    assert(count==28);
+    assert(count==29);
     assert(parse("7 3 200 0 0 0 100 24 000000"));
     draw(first,W,H,0,NULL);
     assert(span(first)>100);
@@ -381,5 +395,5 @@ int main(void){
     for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
     assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
     assert(!set_slide(.25,0,0) && !scene.radius);
-    puts("ok: 28 moving scenes, wing span, independent speed, idle frames");
+    puts("ok: 29 moving scenes, wing span, independent speed, idle frames");
 }

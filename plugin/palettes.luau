@@ -57,7 +57,8 @@ function palettes.apply(s,index)
     local p=data.items[index]
     if not p then return end
     s.ink,s.glow,s.bg=p.ink,p.glow,p.bg
-    s.moonColor,s.starColor,s.accent=p.moonColor,p.starColor,p.accent
+    s.starColor,s.accent=p.starColor,p.accent
+    if not scenes.models[s.shape] then s.moonColor=p.moonColor end
 end
 function palettes.prefer(index)
     return save(data.items,if index==data.preferred then nil else index)

@@ -1,4 +1,4 @@
-local scenes = {jupiter=26}
+local scenes = {jupiter=26,helix=31,koi=35}
 -- Stable one-based IDs, including the image slot at 7. Removed shapes
 -- leave gaps so existing templates always select the same drawing.
 scenes.names = {"Rift", "Moth", "Star", "Quill", "Moon", "Thorn", "Image",
@@ -19,7 +19,7 @@ scenes.models={
         controls={{"Dust tail","dustTail"},{"Ion tail","ionTail"},{"Nucleus","nucleus"}}},
     [30]={name="Binary",colors={"#080410","#ADEDFF","#3159E8","#FF7846"},
         controls={{"Separation","separation"},{"Orbit tilt","binaryTilt"},{"Gas stream","gasStream"}}},
-    [31]={name="Helix",colors={"#050811","#7FFFE2","#009DA9","#FF7D54"},
+    [scenes.helix]={name="Helix",colors={"#030610","#81FBFF","#2349AE","#FF7397"},
         controls={{"Shell width","shellWidth"},{"Core glow","coreGlow"},{"Filaments","filaments"}}},
     [32]={name="Sombrero",colors={"#060610","#97AFFF","#684887","#FFDC99"},
         controls={{"Disk tilt","galaxyTilt"},{"Dust lane","dustLane"},{"Core light","coreLight"}}},
@@ -27,18 +27,24 @@ scenes.models={
         controls={{"Axis tilt","axisTilt"},{"Beam width","beamWidth"},{"Field lines","fieldLines"}}},
     [34]={name="Sun",colors={"#0C0305","#FF7240","#DE3611","#FFE6A3"},
         controls={{"Flares","flares"},{"Corona","corona"},{"Sunspots","sunspots"}}},
+    [scenes.koi]={name="Koi",colors={"#020910","#9EFFF4","#167BB2","#FF8151"},
+        controls={{"Tail sweep","tailSweep"},{"Markings","markings"},{"Ripples","ripples"}}},
 }
 for id,model in pairs(scenes.models) do scenes.names[id]=model.name end
-function scenes.isSpace(id) return id==scenes.jupiter or scenes.models[id]~=nil end
+function scenes.hasSettings(id) return id==scenes.jupiter or scenes.models[id]~=nil end
+function scenes.isSpace(id) return scenes.hasSettings(id) and id~=scenes.koi end
 function scenes.moving(s)
+    if s.shape==scenes.koi then return s.swim~=false end
     if scenes.models[s.shape] then return s.spaceMotion~=false end
     return s.motion==true
 end
 local retired={[12]=true,[15]=true,[18]=true,[19]=true,[20]=true}
 function scenes.restore(s)
     if type(s)~="table" then return s end
-    if retired[s.shape] or s.breathe~=nil or s.wide~=nil or s.orbitDate~=nil or s.hold~=nil or s.name=="Triple transit" then
+    local oldHelix=s.shape==scenes.helix and s.colorWave==nil
+    if oldHelix or retired[s.shape] or s.breathe~=nil or s.wide~=nil or s.orbitDate~=nil or s.hold~=nil or s.name=="Triple transit" then
         local copy=table.clone(s)
+        if oldHelix then copy.colorWave=0 end
         if retired[s.shape] then copy.shape=8 end
         copy.breathe=nil
         copy.wide=nil
@@ -86,6 +92,16 @@ function scenes.originalColors(s)
     end
     s.starColor=nil
 end
+local function modelPreset(p)
+    p.color,p.detail,p.fps=3,3,24
+    p.shimmer,p.snow,p.speed,p.motionSpeed=false,0,100,100
+    scenes.originalColors(p)
+    p.starColor=if p.shape==scenes.koi then "#94D1FA" else "#BCD3FF"
+    table.insert(scenes.presets,p)
+end
+modelPreset({name="Helix",shape=scenes.helix,size=96,glowLevel=112,colorWave=100,
+    shellWidth=110,coreGlow=128,filaments=142,starCount=142,starTwinkle=false,starDrift=false})
+modelPreset({name="Koi",shape=scenes.koi,size=103,glowLevel=104,motes=65})
 local function hex(s)
     return type(s)=="string" and string.match(s,"^#%x%x%x%x%x%x$")~=nil
 end
@@ -105,6 +121,7 @@ function scenes.select(s,id)
     local from=if scenes.models[s.shape] then tostring(s.shape) else "base"
     local to=if scenes.models[id] then tostring(id) else "base"
     s.shape=id
+    if id==scenes.helix and s.colorWave==nil then s.colorWave=100 end
     if from==to then return end
     local saved=if type(s.modelColors)=="table" then table.clone(s.modelColors) else {}
     local current={}
@@ -127,17 +144,19 @@ function scenes.encode(s)
         if scenes.moving(s) then 1 else 0,s.motionSpeed or s.speed)
     if s.shape==7 and (s.framing or s.alignX or s.alignY) then
         line..=string.format(" %d %d %d",s.framing or 1,s.alignX or 50,s.alignY or 50)
-    elseif scenes.isSpace(s.shape) then
+    elseif scenes.hasSettings(s.shape) then
         local model=scenes.models[s.shape]
         -- The low bit formerly indicated wide framing.
-        local sky=1+(if s.starTwinkle~=false then 2 else 0)+(if s.starDrift~=false then 4 else 0)
+        local koi=s.shape==scenes.koi
+        local sky=if koi then 1 else 1+(if s.starTwinkle~=false then 2 else 0)+(if s.starDrift~=false then 4 else 0)
         line..=string.format(" %d %d %d %s %s",sky,
-            if s.moons==false then 0 else 1,if s.stars==false then 0 else s.starCount or 220,
+            if s.moons==false then 0 else 1,if koi then s.motes or 65 elseif s.stars==false then 0 else s.starCount or 220,
             (if model then scenes.accent(s) else scenes.moonColor(s)):sub(2),scenes.starColor(s):sub(2))
         if model then
             for _,control in ipairs(model.controls) do
                 line..=string.format(" %d",s[control[2]] or control[3] or 100)
             end
+            if s.shape==scenes.helix then line..=string.format(" %d",s.colorWave or 100) end
         elseif (s.orbitSpeed or 1)>1 then
             local orbit=noctalia.state.get("orbitClock")
             line..=string.format(" %d %.9f %.6f",s.orbitSpeed,orbit.at,orbit.utc)
@@ -157,6 +176,9 @@ function scenes.valid(s)
         end
     end
     return between(s.color,1,6)
+        and (s.colorWave==nil or between(s.colorWave,0,100))
+        and (s.swim==nil or type(s.swim)=="boolean")
+        and (s.motes==nil or between(s.motes,0,600))
         and (s.spaceMotion==nil or type(s.spaceMotion)=="boolean")
         and (s.accent==nil or hex(s.accent))
         and between(s.size,25,200) and between(s.snow,0,240)

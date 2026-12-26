@@ -190,7 +190,7 @@ click 760 735
 grep -q '"shape":16' "$session"
 click 860 735
 grep -q '"shape":17' "$session"
-click 760 645
+click 720 645
 # Jupiter uses the current palette and wall time even with shape motion off.
 click 575 665
 grep -q '"shape":26' "$session"
@@ -228,6 +228,21 @@ assert len(scene)==22 and scene[0]=="25" and scene[17:19]==["7","1"]
 assert int(scene[19])==s["starCount"] and scene[20]==s["moonColor"][1:] and scene[21]==scene[10]
 assert "orbitDate" not in s and "hold" not in s
 PYTEST
+# Applying a palette to Koi must preserve Jupiter's custom moon color.
+click 874 630
+click 710 685
+click 1350 318
+click 1324 450
+click 720 645
+click 575 665
+grep -q '"moonColor":"#' "$session"
+# Start the water controls check with the original colors.
+click 874 630
+click 710 685
+click 990 318
+click 1180 715
+click 720 645
+click 575 665
 # Rate edits share one continuous timeline with the preview, independent of FX.
 click 1110 318
 grim "$HOME/star-motion.png"
@@ -273,10 +288,40 @@ for shape in {27..34}; do
     click $((575+i%3*135)) $((665+i/3*38))
     grep -q "\"shape\":$shape" "$session"
     grep -q "^$((shape-1)) " "$dir/scene"
-    test "$(head -1 "$dir/scene" | wc -w)" -eq 25
+    if [[ $shape == 31 ]]; then
+        test "$(head -1 "$dir/scene" | wc -w)" -eq 26
+        click 1110 318
+        grim "$HOME/helix-motion.png"
+        click 1150 414
+        grep -q '"colorWave":' "$session"
+        test "$(head -1 "$dir/scene" | cut -d' ' -f26)" -lt 100
+        click 1185 318
+    else
+        test "$(head -1 "$dir/scene" | wc -w)" -eq 25
+    fi
     grim "$HOME/space-$shape.png"
 done
+# Koi has its own motion and water controls, independent of the sky.
+click 874 630
+click 710 685
+grep -q '"shape":35' "$session"
+grim "$HOME/koi.png"
+click 1210 372
+click 1190 425
+click 1240 477
+python3 - "$session" "$dir/scene" <<'PYTEST'
+import json,sys
+s=json.load(open(sys.argv[1]))["scene"]
+fields=open(sys.argv[2]).readline().split()
+assert fields[0]=="34" and fields[17:20]==["1","1","65"]
+assert list(map(int,fields[22:]))==[s[k] for k in ("tailSweep","markings","ripples")]
+PYTEST
+click 1110 318
+click 1385 369
+grep -q '"swim":false' "$session"
+click 720 645
 click 710 665
+test "$(head -1 "$dir/scene" | cut -d' ' -f16)" -eq 1
 click 1290 372
 grep -q '"arms":' "$session"
 click 995 528
@@ -334,7 +379,7 @@ click 1364 450
 click 990 318
 click 1385 250
 sleep .6
-click 860 630
+click 795 630
 click 825 735
 grep -q '"shape":25' "$session"
 click 715 810
@@ -437,7 +482,7 @@ click 655 645
 click 578 688
 grep -q '"shape":8' "$session"
 cp "$session" "$HOME/custom-luna.json"
-click 860 645
+click 795 645
 click 825 735
 grep -q '"shape":25' "$session"
 cp "$session" "$HOME/custom-peaks.json"
@@ -493,7 +538,7 @@ click 1383 430
 click 1347 430
 grim "$HOME/hidden.png"
 grep -q '"1":true' "$dir/templates.json"
-click 940 617
+click 940 732
 grep -q '"hidden":{}' "$dir/templates.json"
 click 1325 367
 # Retired framing is discarded on load.
@@ -582,6 +627,19 @@ sleep .8
 corner moving
 if cmp -s "$HOME/locked.png" "$HOME/moving.png"; then exit 1; fi
 grim "$HOME/lockscreen.png"
+for preset in 5 6; do
+    noctalia msg plugin dr6m6/asciispace:engine all preset "$preset"
+    sleep .5
+    if [[ $preset == 5 ]]; then
+        grep -q '^30 .* 110 128 142 100$' "$dir/scene"
+    else
+        grep -q '^34 .* 65 FF8151 94D1FA 100 100 100$' "$dir/scene"
+    fi
+    grim -g '630,260 200x320' "$HOME/lock-$preset.png"
+    sleep .5
+    grim -g '630,260 200x320' "$HOME/move-$preset.png"
+    if cmp -s "$HOME/lock-$preset.png" "$HOME/move-$preset.png"; then exit 1; fi
+done
 noctalia msg plugin dr6m6/asciispace:engine all off
 sleep .7
 for attempt in {1..15}; do

@@ -7,7 +7,7 @@
 // IDs are persisted by the plugin. Never renumber surviving scenes.
 enum { LUNA=7, SATURN, JELLY, BLOOM, TIDE=12, ABYSS, ECLIPSE=15, GALAXY,
        AURORA=20, SAKURA, MANTA, EYE, PEAKS, JUPITER,
-       WHIRLPOOL, NURSERY, COMET, BINARY, HELIX, SOMBRERO, PULSAR, SUN, SHAPE_COUNT };
+       WHIRLPOOL, NURSERY, COMET, BINARY, HELIX, SOMBRERO, PULSAR, SUN, KOI, SHAPE_COUNT };
 static int supported_shape(int shape) {
     return (unsigned)shape<SHAPE_COUNT && shape!=11 && shape!=14 && !(shape>=17 && shape<=19);
 }
@@ -26,7 +26,7 @@ struct scene {
     double motion_offset,snow_offset;
     int moons,stars,custom_sky,sky_flags,orbit_rate;
     double orbit_at,orbit_utc;
-    double controls[3];
+    double controls[3],color_wave;
     int planet_count;
     unsigned char moon_color[3],star_color[3];
     int detail,glow_level,invert,motion,motion_speed;
@@ -40,13 +40,17 @@ static int load_picture(void);
 static int parse_at(const char *s,double t) {
     struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220,.controls={1,1,1},.planet_count=4,
                     .framing=IMAGE_FIT,.align_x=50,.align_y=50};
-    int first,mode,x,y;
+    int first,mode,x,y,wave;
     double second,third;
     unsigned ink,glow,moon,star,snow=0xf4f7ff;
-    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x %d %lf %lf",&a.shape,&a.palette,&a.size,
+    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x %d %lf %lf %d",&a.shape,&a.palette,&a.size,
                &a.season,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
                &a.invert,&a.motion,&a.motion_speed,&mode,&x,&y,&moon,&star,
-               &first,&second,&third);
+               &first,&second,&third,&wave);
+    if(n==26 && a.shape==HELIX && (unsigned)wave<=100){
+        a.color_wave=wave*.01;
+        n=25;
+    }
     if(n==25 && a.shape==JUPITER && first>1 && first<=3600 &&
        second>=0 && second<1e10 && third>=0 && third<1e14){
         a.orbit_rate=first; a.orbit_at=second; a.orbit_utc=third;
@@ -295,14 +299,18 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *s
         int y0=(int)(center_y+j*ch);
         int y1=(int)(center_y+(j+1)*ch);
         if(y0<0 || y1>h) continue;
-        if(space) project_rows(&rows,v,(nx-.5)*dx,(end-.5)*dx);
+        if(space && scene.shape!=KOI) project_rows(&rows,v,(nx-.5)*dx,(end-.5)*dx);
         for(int i=-nx;i<end;i++){
             unsigned char cell[4];
             int x0=(int)(w*.5+i*cw),x1=(int)(w*.5+(i+1)*cw);
             unsigned k=((unsigned)j<<16)+(unsigned)i;
             double density=0,tint=0;
             if(space){
-                density=space_sample(&rows,(i+.5)*dx,k,&tint);
+                double u=(i+.5)*dx;
+                // Thin fins and scales need one sample per character.
+                if(scene.shape==KOI)
+                    density=koi_sample(u,v,rows.time,&tint)*(.75+.5*unit(k));
+                else density=space_sample(&rows,u,k,&tint);
                 if(density<.001) continue;
                 static const char ramp[]=" .:-+xoXH8#@";
                 cell[1]=byte(235*density);
