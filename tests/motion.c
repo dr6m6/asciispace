@@ -143,6 +143,46 @@ static void check_space_edges(void){
     for(int y=0;y<H;y++) for(int x=W/2+220;x<W;x++) lit+=first[y*W+x]!=0;
     assert(lit>0);
 }
+static void check_hamster(void){
+    assert(parse("35 2 100 0 0 0 100 60 07080C 4 FFF2D6 FFAE52 FEFEFE 100 0 1 100 1 16752007"));
+    assert(scene.interact && !scene.stars && frame_rate()==30);
+    assert(!parse("35 2 100 0 0 0 100 60 07080C 4 FFF2D6 FFAE52 FEFEFE 100 0 1 100 2 1"));
+    struct hamster p={0};
+    ham_advance(&p,W,H,0,10);
+    ham_pointer(&p,930,200,10);
+    ham_button(&p,1,1,10);
+    ham_advance(&p,W,H,.10,10.10);
+    assert(!p.following);
+    ham_button(&p,1,0,10.11);
+    ham_advance(&p,W,H,.25,10.25);
+    assert(!p.following && p.x==W*.43);
+    ham_button(&p,1,1,11);
+    ham_advance(&p,W,H,3,14);
+    assert(p.following && hypot(p.x-930,p.y-200)<3);
+    ham_pointer(&p,260,510,14);
+    ham_advance(&p,W,H,7,18);
+    assert(hypot(p.x-260,p.y-510)<3);
+    ham_button(&p,1,0,18);
+    ham_button(&p,0,1,18);
+    ham_pointer(&p,280,510,18.1);
+    ham_advance(&p,W,H,7.003,18.3);
+    assert(p.left && !p.following && p.pet>.9);
+    ham_release(&p);
+    ham_advance(&p,W,H,9,20);
+    assert(!p.left && p.pet<.01);
+    struct hamster old={0},later={0};
+    ham_advance(&old,W,H,35,100);
+    ham_advance(&later,W,H,39,104);
+    assert(hypot(old.x-later.x,old.y-later.y)>10);
+    struct frame_cache cache={0};
+    for(int i=0;i<20;i++){
+        scene.snow=i>5 && i<18?MAX_FLAKES:0;
+        scene.season=i%4+1;
+        draw(first,W,H,i*.17,&cache);
+        draw(second,W,H,i*.17,NULL);
+        assert(!memcmp(first,second,sizeof first));
+    }
+}
 static void check_models(void){
     // Each control must change the selected scene independently of animation.
     char line[256];
@@ -264,6 +304,7 @@ int main(void){
     check_stars();
     check_seasons();
     check_models();
+    check_hamster();
     check_space_edges();
     // Retired zoom flag is accepted but cannot animate a saved still scene.
     assert(parse("1 1 100 1 0 0 75 15 000000 3 ffffff 777777 ffffff 0") && !animated());
@@ -332,7 +373,7 @@ int main(void){
         }
         scene.detail=3;
     }
-    assert(count==29);
+    assert(count==30);
     assert(parse("7 3 200 0 0 0 100 24 000000"));
     draw(first,W,H,0,NULL);
     assert(span(first)>100);
@@ -395,5 +436,5 @@ int main(void){
     for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
     assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
     assert(!set_slide(.25,0,0) && !scene.radius);
-    puts("ok: 29 moving scenes, wing span, independent speed, idle frames");
+    puts("ok: 30 moving scenes, wing span, independent speed, idle frames");
 }

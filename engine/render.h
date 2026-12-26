@@ -7,7 +7,7 @@
 // IDs are persisted by the plugin. Never renumber surviving scenes.
 enum { LUNA=7, SATURN, JELLY, BLOOM, TIDE=12, ABYSS, ECLIPSE=15, GALAXY,
        AURORA=20, SAKURA, MANTA, EYE, PEAKS, JUPITER,
-       WHIRLPOOL, NURSERY, COMET, BINARY, HELIX, SOMBRERO, PULSAR, SUN, KOI, SHAPE_COUNT };
+       WHIRLPOOL, NURSERY, COMET, BINARY, HELIX, SOMBRERO, PULSAR, SUN, KOI, HAMSTER, SHAPE_COUNT };
 static int supported_shape(int shape) {
     return (unsigned)shape<SHAPE_COUNT && shape!=11 && shape!=14 && !(shape>=17 && shape<=19);
 }
@@ -24,7 +24,7 @@ struct scene {
     int blur[2*BLUR_RADIUS+1],radius;
     unsigned background;
     double motion_offset,snow_offset;
-    int moons,stars,custom_sky,sky_flags,orbit_rate;
+    int interact,moons,stars,custom_sky,sky_flags,orbit_rate;
     double orbit_at,orbit_utc;
     double controls[3],color_wave;
     int planet_count;
@@ -47,6 +47,11 @@ static int parse_at(const char *s,double t) {
                &a.season,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
                &a.invert,&a.motion,&a.motion_speed,&mode,&x,&y,&moon,&star,
                &first,&second,&third,&wave);
+    if(n==19 && a.shape==HAMSTER && (unsigned)mode<=1 && (unsigned)x<=0xffffff){
+        a.interact=mode;a.stars=0;a.custom_sky=1;
+        a.moon_color[0]=x>>16;a.moon_color[1]=x>>8;a.moon_color[2]=x;
+        n=17;
+    }
     if(n==26 && a.shape==HELIX && (unsigned)wave<=100){
         a.color_wave=wave*.01;
         n=25;
@@ -55,7 +60,7 @@ static int parse_at(const char *s,double t) {
        second>=0 && second<1e10 && third>=0 && third<1e14){
         a.orbit_rate=first; a.orbit_at=second; a.orbit_utc=third;
         n=22;
-    } else if(n==25 && a.shape>=WHIRLPOOL && (unsigned)first<=200 &&
+    } else if(n==25 && a.shape>=WHIRLPOOL && a.shape<=KOI && (unsigned)first<=200 &&
               second>=0 && second<=200 && third>=0 && third<=200){
         if(a.shape==NURSERY){
             if(first<1 || first>4) return 0;
@@ -70,7 +75,7 @@ static int parse_at(const char *s,double t) {
         a.framing=mode; a.align_x=x; a.align_y=y;
         n=17;
     }
-    if(n==22 && a.shape>=JUPITER && (unsigned)mode<=7 && (unsigned)x<=1 &&
+    if(n==22 && a.shape>=JUPITER && a.shape<=KOI && (unsigned)mode<=7 && (unsigned)x<=1 &&
        (unsigned)y<=MAX_STARS){
         a.sky_flags=mode; a.moons=x; a.stars=y;
         a.custom_sky=1;
@@ -80,6 +85,7 @@ static int parse_at(const char *s,double t) {
         }
         n=17;
     }
+    if(a.shape==HAMSTER) a.stars=0;
     if(n<17) a.motion_speed=a.speed;
     if ((n!=9 && n!=12 && n!=14 && n!=17) || (unsigned)a.glow_level>200 || a.detail<1 || a.detail>4 ||
         (unsigned)a.invert>1 || (unsigned)a.motion>1 || a.motion_speed<1 || a.motion_speed>200 ||
@@ -173,7 +179,7 @@ static int moving_backdrop(void) {
     return scene.shimmer || (scene.shape!=6 && scene.shape!=JUPITER && scene.motion);
 }
 static int moving_stars(void) {
-    return scene.shape>=JUPITER && scene.stars && (scene.sky_flags&(TWINKLE|DRIFT));
+    return scene.shape>=JUPITER && scene.shape!=HAMSTER && scene.stars && (scene.sky_flags&(TWINKLE|DRIFT));
 }
 static int animated(void) { return moving_backdrop() || scene.snow || scene.shape==JUPITER || moving_stars(); }
 // Slow orbits need fewer redraws. Stars and snow can reuse a pose between ticks.
@@ -182,6 +188,7 @@ static inline int orbit_fps(void) {
     return fps<30 ? fps : 30;
 }
 static inline int frame_rate(void) {
+    if(scene.shape==HAMSTER) return scene.fps>30 ? 30 : scene.fps;
     if(scene.shape>=WHIRLPOOL && moving_backdrop()) return scene.fps>24 ? 24 : scene.fps;
     if(scene.shape<JUPITER || moving_backdrop() || scene.snow) return scene.fps;
     int fps=orbit_fps();
@@ -231,6 +238,8 @@ static void restore_patches(struct patches *p,uint32_t *dst,int w) {
 #include "jupiter.h"
 #include "seasons.h"
 #include "space.h"
+static inline double now(void);
+#include "hamster.h"
 
 // Filter only the figure and glow, before drawing snow. Copy one column
 // at a time so subsequent samples never read already blurred pixels.
@@ -386,7 +395,7 @@ static void backdrop(uint32_t *dst,int w,int h,double t,time_t utc,struct sky *s
 
 // Each output buffer keeps its own backdrop and the positions of any
 // overlays that must be erased before drawing the next frame.
-struct frame_cache { int valid; time_t utc; struct sky sky; struct patches patches; };
+struct frame_cache { struct ham_box hamster; int valid; time_t utc; struct sky sky; struct patches patches; };
 
 static void draw_at(uint32_t *dst,int w,int h,double t,struct frame_cache *cache,time_t utc) {
     int still=!moving_backdrop();
@@ -394,17 +403,32 @@ static void draw_at(uint32_t *dst,int w,int h,double t,struct frame_cache *cache
     struct sky *sky=cache ? &cache->sky : &local;
     struct patches *patches=still && cache ? &cache->patches : NULL;
     int reuse=patches && cache->valid && cache->utc==utc;
-    if(reuse){
+    if(scene.shape==HAMSTER){
+        struct ham_box old=cache?cache->hamster:(struct ham_box){0};
+        patches=cache?&cache->patches:NULL;
+        if(!old.w){
+            if(patches) patches->count=patches->used=0;
+            for(int i=0;i<w*h;i++) dst[i]=scene.background;
+        } else {
+            restore_patches(patches,dst,w);
+            int end=fmin(w,old.x+old.w),bottom=fmin(h,old.y+old.h);
+            for(int y=fmax(0,old.y);y<bottom;y++)
+                for(int x=fmax(0,old.x);x<end;x++) dst[y*w+x]=scene.background;
+        }
+        struct ham_box cur=ham_draw(dst,w,h,scene.motion_offset+t*scene.motion_speed*.01);
+        if(cache){cache->hamster=cur;cache->valid=0;}
+    } else if(reuse){
         restore_patches(patches,dst,w);
     } else {
         backdrop(dst,w,h,t,utc,sky);
         if(cache){
+            cache->hamster.w=0;
             cache->patches.count=cache->patches.used=0;
             cache->valid=still;
             cache->utc=utc;
         }
     }
-    if(scene.shape>=JUPITER && scene.stars && (!reuse || moving_stars())){
+    if(scene.shape>=JUPITER && scene.shape!=HAMSTER && scene.stars && (!reuse || moving_stars())){
         double motion=scene.motion_offset+t*scene.motion_speed*.01;
         draw_stars(dst,w,h,scene.shape==JUPITER ? &sky->planet : NULL,sky->center_y,sky->spacing,motion,moving_stars() ? patches : NULL);
     }

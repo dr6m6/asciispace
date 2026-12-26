@@ -230,7 +230,7 @@ assert "orbitDate" not in s and "hold" not in s
 PYTEST
 # Applying a palette to Koi must preserve Jupiter's custom moon color.
 click 874 630
-click 710 685
+click 600 685
 click 1350 318
 click 1324 450
 click 720 645
@@ -238,7 +238,7 @@ click 575 665
 grep -q '"moonColor":"#' "$session"
 # Start the water controls check with the original colors.
 click 874 630
-click 710 685
+click 600 685
 click 990 318
 click 1180 715
 click 720 645
@@ -303,9 +303,18 @@ for shape in {27..34}; do
 done
 # Koi has its own motion and water controls, independent of the sky.
 click 874 630
-click 710 685
+click 600 685
 grep -q '"shape":35' "$session"
 grim "$HOME/koi.png"
+click 828 685
+grep -q '"shape":36' "$session"
+grep -q '^35 .* 1 16752007$' "$dir/scene"
+grim "$HOME/hamster.png"
+click 1170 408
+grep -q '"glow":"#D2D3E2"' "$session"
+click 1385 516
+grep -q '"interact":false' "$session"
+click 600 685
 click 1210 372
 click 1190 425
 click 1240 477

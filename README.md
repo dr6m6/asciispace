@@ -1,6 +1,6 @@
 # asciispace
 
-live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 29 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
+live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 30 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
 
 ![a lilac ascii moth slowly folding and spreading its wings](docs/demos/moth.gif)
 
@@ -35,7 +35,7 @@ with nix on x86-64 linux, use the included development shell.
 nix develop --command make -j3
 ```
 
-on other linux setups, install a c compiler with gnu c11 support, gnu make, pkg-config, wayland client development files, wayland-scanner and wayland-protocols. then build the plugin.
+on other linux setups, install a c compiler with gnu c11 support, gnu make, pkg-config, wayland client and cursor development files, wayland-scanner and wayland-protocols. then build the plugin.
 
 ```sh
 make -j3 WAYLAND_PROTOCOLS="$(pkg-config --variable=pkgdatadir wayland-protocols)"
@@ -134,6 +134,14 @@ switching scenes keeps your scale, glow level, detail and seasonal effects. if t
 
 ### animals
 
+choose **animals → hamster** for a top-down view. **scene** offers golden, winter and smoky coats. use **image** to change the band and fur colors, or **scene** for paws and ears. the **hamster** template starts with ultra detail, 100% scale and a 30 fps limit.
+
+- hold the right mouse button on an empty part of the desktop for 140 ms, then move the pointer. the hamster follows until you release. a quick click leaves its route alone.
+- hold the left button on the hamster and stroke its back. it settles down and closes its eyes.
+- **scene → mouse interaction** turns both gestures off. **motion → run** pauses movement and interaction. turn off shimmer and seasonal particles too for a still frame.
+
+gestures work on the desktop only. while interaction is active the plugin uses direct wayland output, even if you selected noctalia's background layer. the desktop surface receives pointer events instead of the wallpaper beneath it. apps keep their own clicks. in the studio, **100%** follows the hamster. see [performance measurements](docs/benchmarks.md#hamster).
+
 open **animals → koi** for two fish circling a pond. under **scene**, adjust how far the tails swing, how much of each fish has contrasting markings, and the strength of the ripples. set **motes** to zero for clear water or pick a color for the specks. **motion → swim** pauses the fish and water together, independently of space animation. the **koi** template restores the turquoise and orange pair at 103% scale.
 
 ### space
@@ -183,7 +191,7 @@ motion speed goes from **1% to 200%** in steps of one percentage point. it also 
 
 the four swatches show text, glow, background and accent. the eight stylized space scenes use the accent for details such as spiral cores and comet dust. change it under **scene → accent** or choose **follow text color**. **dusk** pairs lilac with rose, **frost** pairs ice blue with mint, and **mono**, **graphite** and **paper** use shades of gray.
 
-saving a palette also keeps custom moon and star colors. star a palette to mark it as a favorite and apply its colors. koi and the eight stylized space scenes each remember their own edits. other scenes share one palette. you can delete any palette and restore the defaults later.
+saving a palette also keeps custom moon and star colors. star a palette to mark it as a favorite and apply its colors. both animals and the eight stylized space scenes each remember their own edits. other scenes share one palette. you can delete any palette and restore the defaults later.
 
 ![the same moth in mono, paper, frost and dusk as the palette changes](docs/demos/palettes.gif)
 

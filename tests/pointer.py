@@ -28,14 +28,17 @@ while True:
         request(4,1,struct.pack("=IIIII",1,960,540,1920,1080))
         request(4,4,b"")
         break
-if len(sys.argv)==1:
+def event(op,*values):
+    ticks=int(time.monotonic()*1000) % 2**32
+    request(4,op,struct.pack("=I"+"I"*len(values),ticks,*values))
+    request(4,4,b"")
+
+if __name__=="__main__" and len(sys.argv)==1:
     time.sleep(120)
-else:
+elif __name__=="__main__":
     y,end=map(int,sys.argv[1:])
     def send(op,*values):
-        ticks=int(time.monotonic()*1000) % 2**32
-        request(4,op,struct.pack("=I"+"I"*len(values),ticks,*values))
-        request(4,4,b"")
+        event(op,*values)
         time.sleep(.045)
     send(1,1190,y,1920,1080)
     send(2,272,1)

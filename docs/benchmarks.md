@@ -1,5 +1,26 @@
 # performance notes
 
+## hamster
+
+run the gesture check on a private 1920 × 1080 sway output after building the plugin.
+
+```sh
+nix shell --inputs-from . nixpkgs#sway-unwrapped nixpkgs#grim --command python3 tests/hamster.py
+```
+
+one run on a 144 hz headless output with pixman, five seconds per row. cpu is the standalone renderer thread as a fraction of one core. these figures exclude the compositor, studio, gpu and test driver. fps counts submitted frames. results vary with the route and host.
+
+| activity | fps | cpu |
+|---|---:|---:|
+| automatic run and pauses | 20.8 | 1.70% |
+| following the pointer | 29.5 | 2.33% |
+| right button held still | 12.0 | 0.91% |
+| petting | 11.9 | 0.95% |
+| small hamster with petals | 30.2 | 0.80% |
+| paused, no effects | 0 | 0.00% |
+
+the first four cases use the golden coat at 100% scale, ultra detail and 30 fps, with shimmer and seasonal effects off. stops use up to 12 fps. the small case uses 27% scale, 200% motion speed, shimmer and 44 petals. the test checks that a single hold reaches two moving targets and that the hamster stays put during strokes.
+
 ## desktop output in noctalia 5.8.0
 
 run each mode separately after building the plugin.

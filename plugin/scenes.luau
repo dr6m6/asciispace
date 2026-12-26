@@ -1,4 +1,4 @@
-local scenes = {jupiter=26,helix=31,koi=35}
+local scenes = {jupiter=26,helix=31,koi=35,hamster=36}
 -- Stable one-based IDs, including the image slot at 7. Removed shapes
 -- leave gaps so existing templates always select the same drawing.
 scenes.names = {"Rift", "Moth", "Star", "Quill", "Moon", "Thorn", "Image",
@@ -8,6 +8,11 @@ scenes.motions = {"Split","Flap wings","Spin","Bend","Orbit","Unfurl",
     [8]="Rotate",[9]="Orbit",[10]="Swim",[11]="Open petals",[13]="Ripples",
     [14]="Swirl",[16]="Move shadow",[17]="Revolve",[21]="Drift",
     [22]="Fall",[23]="Glide",[24]="Blink",[25]="Move fog"}
+scenes.coats={
+    {name="Golden",colors={"#07080C","#FFF2D6","#FFAE52","#FF9D87"}},
+    {name="Winter",colors={"#07080C","#FFFFFF","#D2D3E2","#FFACA6"}},
+    {name="Smoky",colors={"#07080C","#FFF1D7","#807C9E","#F1A298"}},
+}
 -- Each model supplies the original background, ink, glow and accent.
 -- The three controls follow the same order as the projection in space.h.
 scenes.models={
@@ -29,11 +34,13 @@ scenes.models={
         controls={{"Flares","flares"},{"Corona","corona"},{"Sunspots","sunspots"}}},
     [scenes.koi]={name="Koi",colors={"#020910","#9EFFF4","#167BB2","#FF8151"},
         controls={{"Tail sweep","tailSweep"},{"Markings","markings"},{"Ripples","ripples"}}},
+    [scenes.hamster]={name="Hamster",colors=scenes.coats[1].colors,controls={}},
 }
 for id,model in pairs(scenes.models) do scenes.names[id]=model.name end
 function scenes.hasSettings(id) return id==scenes.jupiter or scenes.models[id]~=nil end
-function scenes.isSpace(id) return scenes.hasSettings(id) and id~=scenes.koi end
+function scenes.isSpace(id) return scenes.hasSettings(id) and id~=scenes.koi and id~=scenes.hamster end
 function scenes.moving(s)
+    if s.shape==scenes.hamster then return s.run~=false end
     if s.shape==scenes.koi then return s.swim~=false end
     if scenes.models[s.shape] then return s.spaceMotion~=false end
     return s.motion==true
@@ -102,6 +109,10 @@ end
 modelPreset({name="Helix",shape=scenes.helix,size=96,glowLevel=112,colorWave=100,
     shellWidth=110,coreGlow=128,filaments=142,starCount=142,starTwinkle=false,starDrift=false})
 modelPreset({name="Koi",shape=scenes.koi,size=103,glowLevel=104,motes=65})
+local hamster={name="Hamster",shape=scenes.hamster,size=100,color=3,detail=4,
+    shimmer=false,snow=0,speed=100,motionSpeed=100,fps=30}
+scenes.originalColors(hamster)
+table.insert(scenes.presets,hamster)
 local function hex(s)
     return type(s)=="string" and string.match(s,"^#%x%x%x%x%x%x$")~=nil
 end
@@ -144,6 +155,8 @@ function scenes.encode(s)
         if scenes.moving(s) then 1 else 0,s.motionSpeed or s.speed)
     if s.shape==7 and (s.framing or s.alignX or s.alignY) then
         line..=string.format(" %d %d %d",s.framing or 1,s.alignX or 50,s.alignY or 50)
+    elseif s.shape==scenes.hamster then
+        line..=string.format(" %d %d",if s.interact==false then 0 else 1,tonumber(scenes.accent(s):sub(2),16))
     elseif scenes.hasSettings(s.shape) then
         local model=scenes.models[s.shape]
         -- The low bit formerly indicated wide framing.
@@ -177,6 +190,8 @@ function scenes.valid(s)
     end
     return between(s.color,1,6)
         and (s.colorWave==nil or between(s.colorWave,0,100))
+        and (s.run==nil or type(s.run)=="boolean")
+        and (s.interact==nil or type(s.interact)=="boolean")
         and (s.swim==nil or type(s.swim)=="boolean")
         and (s.motes==nil or between(s.motes,0,600))
         and (s.spaceMotion==nil or type(s.spaceMotion)=="boolean")

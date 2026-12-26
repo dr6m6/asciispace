@@ -57,7 +57,7 @@ static int stream_frames(const char *dir,int width,int height,int lift,int deskt
     for(;;){
         double time=now();
         if(changed){
-            cache.valid=0;
+            cache.valid=0;cache.hamster.w=0;
             if(!active) {entered=time;first=1;}
             active=studio ? read_studio(studio,time-start,&crop) : read_scene(&start);
             // Leave room for the clock without clipping larger shapes.
@@ -78,7 +78,7 @@ static int stream_frames(const char *dir,int width,int height,int lift,int deskt
         if(active && writable && time>=next){
             if(first && stream) entered=time;
             int rising=set_slide(time-entered,from,target);
-            if(rising) cache.valid=0;
+            if(rising){cache.valid=0;cache.hamster.w=0;}
             draw(pixels,w,h,fmax(0,time-start),rising ? NULL : &cache);
             if(mirror>=0 && (index==0 || !animated())){
                 ssize_t size=(ssize_t)w*h*4;

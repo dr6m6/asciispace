@@ -1,5 +1,5 @@
 CFLAGS += -std=gnu11 -O3 -Wall -Wextra -Werror -Ibuild $(shell pkg-config --cflags wayland-client)
-LDLIBS += $(shell pkg-config --libs wayland-client) -lm
+LDLIBS += $(shell pkg-config --libs wayland-client wayland-cursor) -lm
 all: plugin/asciispace
 
 build:
@@ -19,11 +19,11 @@ build/%.h: build/%.xml
 build/%.c: build/%.xml
 	wayland-scanner private-code $< $@
 
-plugin/asciispace: engine/main.c engine/lock.h engine/stream.h engine/preview.h engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
+plugin/asciispace: engine/main.c engine/pointer.h engine/lock.h engine/stream.h engine/preview.h engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
 	$(CC) $(CFLAGS) $(filter %.c,$^) $(LDLIBS) -o build/asciispace
 	mv build/asciispace $@
 
-build/%-test: tests/%.c engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h
+build/%-test: tests/%.c engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h
 	$(CC) $(CFLAGS) -Iengine $< -lm -o $@
 
 check: all build/picture-test build/motion-test

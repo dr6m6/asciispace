@@ -27,7 +27,11 @@ struct output {
     struct wp_viewport *viewport;
     struct wl_callback *frame;
     struct buffer buf[2];
-    int w,h,dirty,returning;
+    struct hamster pet;
+    struct ham_box displayed;
+    struct patch flakes[MAX_FLAKES];
+    int flake_count;
+    int w,h,width,height,dirty,returning;
     double next,return_start,return_height;
 };
 static struct output outputs[16];
@@ -37,6 +41,7 @@ static struct zwlr_layer_shell_v1 *shell;
 static struct wp_viewporter *porter;
 static int init,ready;
 static unsigned long long commits;
+#include "pointer.h"
 
 static void release(void *data,struct wl_buffer *b) {
     (void)b;
@@ -76,6 +81,7 @@ static void allocate(struct buffer *b,int w,int h) {
     int length=w*h*4+b->offset;
     if(fd<0 || ftruncate(fd,length)) {perror("memfd");exit(1);}
     b->cache=calloc(1,sizeof(*b->cache));
+    if(!b->cache){perror("frame cache");exit(1);}
     void *base=mmap(NULL,length,PROT_WRITE|PROT_READ,MAP_SHARED,fd,0);
     if(base==MAP_FAILED) {perror("mmap");exit(1);}
     b->pixels=(uint32_t*)((char*)base+b->offset);
@@ -111,11 +117,13 @@ static void configure(void *data,struct zwlr_layer_surface_v1 *layer,
     int w=fmax(1,width*scale), h=fmax(1,height*scale);
     if(w!=o->w || h!=o->h) free_buffers(o);
     wp_viewport_set_destination(o->viewport,width,height);
+    o->width=width;o->height=height;
     o->w=w; o->h=h; o->dirty=1;
 }
 static void closed(void *data,struct zwlr_layer_surface_v1 *layer) {
     (void)layer;
     struct output *o=data;
+    if(focus==o) unfocus();
     free_buffers(o);
     if(o->frame) wl_callback_destroy(o->frame);
     if(o->layer) zwlr_layer_surface_v1_destroy(o->layer);
@@ -133,9 +141,7 @@ static void attach(struct output *o) {
     zwlr_layer_surface_v1_add_listener(o->layer,&layers,o);
     zwlr_layer_surface_v1_set_anchor(o->layer,15);
     zwlr_layer_surface_v1_set_exclusive_zone(o->layer,-1);
-    struct wl_region *empty=wl_compositor_create_region(compositor);
-    wl_surface_set_input_region(o->surface,empty);
-    wl_region_destroy(empty);
+    input_region(o);
     wl_surface_commit(o->surface);
 }
 static void add(void *data,struct wl_registry *reg,uint32_t id,const char *name,uint32_t version) {
@@ -145,6 +151,11 @@ static void add(void *data,struct wl_registry *reg,uint32_t id,const char *name,
     BIND(wl_shm,shm)
     BIND(zwlr_layer_shell_v1,shell)
     BIND(wp_viewporter,porter)
+    if(!strcmp(name,"wl_seat") && !seat){
+        seat_id=id;
+        seat=wl_registry_bind(reg,id,&wl_seat_interface,1);
+        wl_seat_add_listener(seat,&seat_listener,NULL);
+    }
     if(!strcmp(name,"wl_output")) for(unsigned i=0;i<16;i++) if(!outputs[i].out){
         outputs[i].id=id;
         outputs[i].out=wl_registry_bind(reg,id,&wl_output_interface,1);
@@ -154,6 +165,10 @@ static void add(void *data,struct wl_registry *reg,uint32_t id,const char *name,
 }
 static void removed(void *data,struct wl_registry *reg,uint32_t id) {
     (void)data;(void)reg;
+    if(seat && id==seat_id){
+        capabilities(NULL,seat,0);
+        wl_seat_destroy(seat);seat=NULL;
+    }
     for(int i=0;i<16;i++) if(outputs[i].id==id && outputs[i].out) closed(&outputs[i],NULL);
 }
 static const struct wl_registry_listener registry_listener={add,removed};
@@ -180,6 +195,12 @@ static void resume_desktop(void) {
     }
 }
 
+static void damage_box(struct output *o,struct ham_box box){
+    double sx=(double)o->width/o->w,sy=(double)o->height/o->h;
+    wl_surface_damage(o->surface,floor(box.x*sx)-2,floor(box.y*sy)-2,
+                      ceil(box.w*sx)+5,ceil(box.h*sy)+5);
+}
+
 static int update(struct output *o,double time,double start) {
     if(!o->w || o->frame || (!animated() && !o->dirty && !o->returning)) return -1;
     struct buffer *b=&o->buf[o->buf[0].busy?1:0];
@@ -189,11 +210,28 @@ static int update(struct output *o,double time,double start) {
     if(fresh) allocate(b,o->w,o->h);
     if(!o->return_start) o->return_start=time;
     o->returning=set_slide(time-o->return_start,(int)round(o->h*o->return_height),0);
-    if(b->cache && (o->dirty || o->returning)) b->cache->valid=0;
+    if(o->dirty || o->returning){
+        b->cache->valid=0;
+        b->cache->hamster.w=0;
+    }
+    runner=&o->pet;
     draw(b->pixels,o->w,o->h,time-start,o->returning ? NULL : b->cache);
     if(fresh && b->offset) printf("backdrop %s\n",backdrop_path);
     wl_surface_attach(o->surface,b->wl,0,0);
-    wl_surface_damage(o->surface,0,0,INT32_MAX,INT32_MAX);
+    // Buffer age and the previous on-screen frame need not match.
+    int partial=scene.shape==HAMSTER && !o->returning;
+    const struct patches *particles=&b->cache->patches;
+    if(partial && !o->dirty && o->displayed.w){
+        damage_box(o,o->displayed);
+        damage_box(o,b->cache->hamster);
+        for(int i=0;i<o->flake_count+particles->count;i++){
+            struct patch r=i<o->flake_count?o->flakes[i]:particles->rects[i-o->flake_count];
+            damage_box(o,(struct ham_box){r.pos%o->w,r.pos/o->w,r.width,r.height});
+        }
+    } else wl_surface_damage(o->surface,0,0,INT32_MAX,INT32_MAX);
+    o->flake_count=partial?particles->count:0;
+    if(o->flake_count) memcpy(o->flakes,particles->rects,o->flake_count*sizeof(*o->flakes));
+    o->displayed=partial?b->cache->hamster:(struct ham_box){0};
     if(animated() || o->returning){
         o->frame=wl_surface_frame(o->surface);
         wl_callback_add_listener(o->frame,&frames,o);
@@ -202,7 +240,10 @@ static int update(struct output *o,double time,double start) {
     commits++;
     // Keep an absolute deadline. Reset after a pause instead of catching up
     // on missed frames. The compositor must still signal frame_done.
-    double period=1./(o->returning ? fmax(SLIDE_FPS,scene.fps) : frame_rate());
+    int fps=frame_rate();
+    if(partial && !scene.snow && !scene.shimmer && o->pet.speed<.01 &&
+       (o->pet.wait>0 || o->pet.following) && fps>12) fps=12;
+    double period=1./(o->returning ? fmax(SLIDE_FPS,scene.fps) : fps);
     if(o->dirty || o->next+period<=time) o->next=time;
     o->next+=period;
     b->busy=1; o->dirty=0;
@@ -212,13 +253,20 @@ static int read_scene(double *start) {
     FILE *f=fopen("scene","r");
     if(!f) return 0;
     char line[256]={0};
+    int was_interactive=interactive();
     double time=now();
     int valid=fgets(line,sizeof(line),f)!=NULL && parse_at(line,time-*start);
     if(valid && fgets(line,sizeof(line),f)) parse_clock(line,time,start);
     fclose(f);
     for(int i=0;i<16;i++){
-        outputs[i].dirty=1;
-        for(int j=0;j<2;j++) if(outputs[i].buf[j].cache) outputs[i].buf[j].cache->valid=0;
+        struct output *o=&outputs[i];
+        o->dirty=1;
+        if(was_interactive!=interactive()) input_region(o);
+        if(scene.shape!=HAMSTER) o->pet=(struct hamster){0};
+        for(int j=0;j<2;j++) if(o->buf[j].cache){
+            o->buf[j].cache->valid=0;
+            o->buf[j].cache->hamster.w=0;
+        }
     }
     return valid;
 }

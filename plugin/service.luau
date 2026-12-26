@@ -116,6 +116,17 @@ local function apply(startup)
         return
     end
     if stopping then publish(); return end
+    -- Noctalia's declarative layer is click-through. Switch only while
+    -- this scene needs a pointer, keeping the configured backend intact.
+    local wantLayer=native and not (scene.shape==scenes.hamster and scene.interact~=false and scenes.moving(scene))
+    if shown and not wantLayer then
+        restore()
+    elseif running and not shown and wantLayer then
+        stopping=true
+        if not replace(dir.."/scene","off") then noctalia.removeFile(dir.."/scene") end
+        publish()
+        return
+    end
     local text=timedScene()
     if not replace(dir.."/scene",text) then
         enabled=false
@@ -123,7 +134,7 @@ local function apply(startup)
         apply()
         return
     end
-    if native and not shown then
+    if wantLayer and not shown then
         showLayer()
     elseif not running then
         -- During startup the shell still has to map its own background.

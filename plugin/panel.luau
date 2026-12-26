@@ -10,7 +10,7 @@ local palettes=require("./palettes.luau")
 local tab=if scenes.hasSettings(s.shape) then "Scene" else "Image"
 local editing
 local collections={"Shapes","Live","Space","Nature","Animals"}
-local members={{1,2,3,4,5,6},{8,9,10,11,13,14,16,17},{scenes.jupiter,27,28,29,30,31,32,33,34},{21,22,23,24,25},{scenes.koi}}
+local members={{1,2,3,4,5,6},{8,9,10,11,13,14,16,17},{scenes.jupiter,27,28,29,30,31,32,33,34},{21,22,23,24,25},{scenes.koi,scenes.hamster}}
 local function collection(shape)
     for i,ids in ipairs(members) do
         if table.find(ids,shape) then return i end
@@ -336,7 +336,26 @@ local function paletteList()
     return ui.column({key="palettes",gap=12},body)
 end
 
+local function hamsterSettings()
+    local coats={}
+    for _,coat in ipairs(scenes.coats) do
+        local c=coat.colors
+        table.insert(coats,button(coat.name,function()
+            s.ink,s.glow,s.accent=c[2],c[3],c[4]
+            submit()
+        end,scenes.ink(s)==c[2] and scenes.glow(s)==c[3] and scenes.accent(s)==c[4]))
+    end
+    return ui.column({key="hamster",gap=14},{
+        label("Coat"),ui.row({gap=5},coats),color("Paws and ears","accent"),
+        ui.separator({color="on_surface/0.18"}),
+        toggle("Mouse interaction",s.interact~=false,function(v) edit("interact",v) end),
+        label("Hold right on the desktop and move to lead the hamster."),
+        label("Hold left and stroke its back to pet it."),
+        label("Mouse interaction uses direct Wayland output."),
+    })
+end
 local function sceneSettings()
+    if s.shape==scenes.hamster then return hamsterSettings() end
     local model=scenes.models[s.shape]
     local body={}
     if model then
@@ -425,6 +444,8 @@ local function settings()
             add(label(if rate==1 then "Jupiter and its moons follow the system clock."
                 else "1 second = "..unit..". Set 1× to return to now."))
             add(ui.separator({color="on_surface/0.18"}))
+        elseif s.shape==scenes.hamster then
+            add(toggle("Run",scenes.moving(s),function(v) edit("run",v) end))
         elseif s.shape==scenes.koi then
             add(toggle("Swim",scenes.moving(s),function(v) edit("swim",v) end))
         elseif scenes.models[s.shape] then
@@ -445,12 +466,14 @@ local function settings()
         add(ui.separator({color="on_surface/0.18"}))
         add(adjust("FPS limit","fps",5,120,1,""))
         add(label(if s.shape==scenes.jupiter then "FX speed controls effects on the planet and stars."
+            elseif s.shape==scenes.hamster then "Movement and mouse interaction run at up to 30 fps."
             elseif s.shape==scenes.koi then "Fish and ripples move together at up to 24 fps."
             elseif scenes.models[s.shape] then "Speed also controls stars. Scene animation runs up to 24 fps."
             else "Frame limit applies to the whole wallpaper."))
     else
         add(ui.column({gap=3},{
-            color("Text","ink"),color("Glow","glow"),color("Background","bg"),
+            color(if s.shape==scenes.hamster then "Band" else "Text","ink"),
+            color(if s.shape==scenes.hamster then "Fur" else "Glow","glow"),color("Background","bg"),
         }))
         add(ui.separator({color="on_surface/0.18"}))
         add(adjust("Glow level","glowLevel",0,200,1,"%"))
