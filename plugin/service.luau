@@ -118,7 +118,7 @@ local function apply(startup)
     if stopping then publish(); return end
     -- Noctalia's declarative layer is click-through. Switch only while
     -- this scene needs a pointer, keeping the configured backend intact.
-    local wantLayer=native and not (scene.shape==scenes.hamster and scene.interact~=false and scenes.moving(scene))
+    local wantLayer=native and not (scenes.isPet(scene.shape) and scene.interact~=false and scenes.moving(scene))
     if shown and not wantLayer then
         restore()
     elseif running and not shown and wantLayer then

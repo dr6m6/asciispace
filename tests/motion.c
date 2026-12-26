@@ -174,13 +174,20 @@ static void check_hamster(void){
     ham_advance(&old,W,H,35,100);
     ham_advance(&later,W,H,39,104);
     assert(hypot(old.x-later.x,old.y-later.y)>10);
-    struct frame_cache cache={0};
-    for(int i=0;i<20;i++){
-        scene.snow=i>5 && i<18?MAX_FLAKES:0;
-        scene.season=i%4+1;
-        draw(first,W,H,i*.17,&cache);
-        draw(second,W,H,i*.17,NULL);
-        assert(!memcmp(first,second,sizeof first));
+    assert(!parse("35 2 100 0 0 0 100 60 07080C 4 FFF2D6 FFAE52 FEFEFE 100 0 1 100 1 16752007 2"));
+    for(int id=HAMSTER;id<=PENGUIN;id++){
+        scene.shape=id;
+        struct frame_cache cache={0};
+        for(int i=0;i<32;i++){
+            scene.snow=i>8 && i<28?MAX_FLAKES:0;
+            scene.season=i%4+1;
+            scene.tracks=i<29;
+            draw(first,W,H,i*.17,&cache);
+            draw(second,W,H,i*.17,NULL);
+            assert(!memcmp(first,second,sizeof first));
+            if(i==8) assert(cache.patches.count>0);
+            if(!scene.tracks) assert(!cache.patches.count);
+        }
     }
 }
 static void check_models(void){
@@ -379,7 +386,7 @@ int main(void){
         }
         scene.detail=3;
     }
-    assert(count==30);
+    assert(count==34);
     assert(parse("7 3 200 0 0 0 100 24 000000"));
     draw(first,W,H,0,NULL);
     assert(span(first)>100);
@@ -442,5 +449,5 @@ int main(void){
     for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
     assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
     assert(!set_slide(.25,0,0) && !scene.radius);
-    puts("ok: 30 moving scenes, wing span, independent speed, idle frames");
+    puts("ok: 34 moving scenes, wing span, independent speed, idle frames");
 }

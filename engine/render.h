@@ -7,7 +7,8 @@
 // IDs are persisted by the plugin. Never renumber surviving scenes.
 enum { LUNA=7, SATURN, JELLY, BLOOM, TIDE=12, ABYSS, ECLIPSE=15, GALAXY,
        AURORA=20, SAKURA, MANTA, EYE, PEAKS, JUPITER,
-       WHIRLPOOL, NURSERY, COMET, BINARY, HELIX, SOMBRERO, PULSAR, SUN, KOI, HAMSTER, SHAPE_COUNT };
+       WHIRLPOOL, NURSERY, COMET, BINARY, HELIX, SOMBRERO, PULSAR, SUN, KOI, HAMSTER, CAT, DOG, FOX, PENGUIN, SHAPE_COUNT };
+static int is_pet(int shape){return shape>=HAMSTER && shape<=PENGUIN;}
 static int supported_shape(int shape) {
     return (unsigned)shape<SHAPE_COUNT && shape!=11 && shape!=14 && !(shape>=17 && shape<=19);
 }
@@ -24,7 +25,7 @@ struct scene {
     int blur[2*BLUR_RADIUS+1],radius;
     unsigned background;
     double motion_offset,snow_offset;
-    int interact,moons,stars,custom_sky,sky_flags,orbit_rate;
+    int tracks,interact,moons,stars,custom_sky,sky_flags,orbit_rate;
     double orbit_at,orbit_utc;
     double controls[3],color_wave;
     int planet_count;
@@ -47,8 +48,8 @@ static int parse_at(const char *s,double t) {
                &a.season,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
                &a.invert,&a.motion,&a.motion_speed,&mode,&x,&y,&moon,&star,
                &first,&second,&third,&wave);
-    if(n==19 && a.shape==HAMSTER && (unsigned)mode<=1 && (unsigned)x<=0xffffff){
-        a.interact=mode;a.stars=0;a.custom_sky=1;
+    if((n==19 || (n==20 && (unsigned)y<=1)) && is_pet(a.shape) && (unsigned)mode<=1 && (unsigned)x<=0xffffff){
+        a.tracks=n==19 || y; a.interact=mode;a.stars=0;a.custom_sky=1;
         a.moon_color[0]=x>>16;a.moon_color[1]=x>>8;a.moon_color[2]=x;
         n=17;
     }
@@ -85,7 +86,7 @@ static int parse_at(const char *s,double t) {
         }
         n=17;
     }
-    if(a.shape==HAMSTER) a.stars=0;
+    if(is_pet(a.shape)) a.stars=0;
     if(n<17) a.motion_speed=a.speed;
     if ((n!=9 && n!=12 && n!=14 && n!=17) || (unsigned)a.glow_level>200 || a.detail<1 || a.detail>4 ||
         (unsigned)a.invert>1 || (unsigned)a.motion>1 || a.motion_speed<1 || a.motion_speed>200 ||
@@ -179,7 +180,7 @@ static int moving_backdrop(void) {
     return scene.shimmer || (scene.shape!=6 && scene.shape!=JUPITER && scene.motion);
 }
 static int moving_stars(void) {
-    return scene.shape>=JUPITER && scene.shape!=HAMSTER && scene.stars && (scene.sky_flags&(TWINKLE|DRIFT));
+    return scene.shape>=JUPITER && !is_pet(scene.shape) && scene.stars && (scene.sky_flags&(TWINKLE|DRIFT));
 }
 static int animated(void) { return moving_backdrop() || scene.snow || scene.shape==JUPITER || moving_stars(); }
 // Slow orbits need fewer redraws. Stars and snow can reuse a pose between ticks.
@@ -188,7 +189,7 @@ static inline int orbit_fps(void) {
     return fps<30 ? fps : 30;
 }
 static inline int frame_rate(void) {
-    if(scene.shape==HAMSTER) return scene.fps>30 ? 30 : scene.fps;
+    if(is_pet(scene.shape)) return scene.fps>30 ? 30 : scene.fps;
     if(scene.shape>=WHIRLPOOL && moving_backdrop()) return scene.fps>24 ? 24 : scene.fps;
     if(scene.shape<JUPITER || moving_backdrop() || scene.snow) return scene.fps;
     int fps=orbit_fps();
@@ -403,7 +404,7 @@ static void draw_at(uint32_t *dst,int w,int h,double t,struct frame_cache *cache
     struct sky *sky=cache ? &cache->sky : &local;
     struct patches *patches=still && cache ? &cache->patches : NULL;
     int reuse=patches && cache->valid && cache->utc==utc;
-    if(scene.shape==HAMSTER){
+    if(is_pet(scene.shape)){
         struct ham_box old=cache?cache->hamster:(struct ham_box){0};
         patches=cache?&cache->patches:NULL;
         if(!old.w){
@@ -415,7 +416,7 @@ static void draw_at(uint32_t *dst,int w,int h,double t,struct frame_cache *cache
             for(int y=fmax(0,old.y);y<bottom;y++)
                 for(int x=fmax(0,old.x);x<end;x++) dst[y*w+x]=scene.background;
         }
-        struct ham_box cur=ham_draw(dst,w,h,scene.motion_offset+t*scene.motion_speed*.01);
+        struct ham_box cur=ham_draw(dst,w,h,patches,scene.motion_offset+t*scene.motion_speed*.01);
         if(cache){cache->hamster=cur;cache->valid=0;}
     } else if(reuse){
         restore_patches(patches,dst,w);
@@ -428,7 +429,7 @@ static void draw_at(uint32_t *dst,int w,int h,double t,struct frame_cache *cache
             cache->utc=utc;
         }
     }
-    if(scene.shape>=JUPITER && scene.shape!=HAMSTER && scene.stars && (!reuse || moving_stars())){
+    if(scene.shape>=JUPITER && !is_pet(scene.shape) && scene.stars && (!reuse || moving_stars())){
         double motion=scene.motion_offset+t*scene.motion_speed*.01;
         draw_stars(dst,w,h,scene.shape==JUPITER ? &sky->planet : NULL,sky->center_y,sky->spacing,motion,moving_stars() ? patches : NULL);
     }

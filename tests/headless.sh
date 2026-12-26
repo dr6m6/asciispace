@@ -305,12 +305,25 @@ click 820 685
 grep -q '"shape":35' "$session"
 grim "$HOME/koi.png"
 click 870 645
-click 710 685
+for pet in 37 38 39 40; do
+    case "$pet" in
+        37) click 710 685 ;;
+        38) click 840 685 ;;
+        39) click 610 729 ;;
+        40) click 815 729 ;;
+    esac
+    grep -q "\"shape\":$pet" "$session"
+    grep -q "^$((pet-1)) .* 1$" "$dir/scene"
+    grim "$HOME/pet-$pet.png"
+done
+click 560 685
 grep -q '"shape":36' "$session"
-grep -q '^35 .* 1 16752007$' "$dir/scene"
+grep -q '^35 .* 1 16752007 1$' "$dir/scene"
 grim "$HOME/hamster.png"
 click 1170 408
 grep -q '"glow":"#D2D3E2"' "$session"
+click 1385 560
+grep -q '"tracks":false' "$session"
 click 1385 516
 grep -q '"interact":false' "$session"
 click 770 645

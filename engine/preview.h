@@ -2,7 +2,7 @@
 // thumbnail resolution would change both the glyphs and the silhouette.
 static void thumbnail(const uint32_t *pixels,int w,int h,int crop,uint32_t *dest,int tw,int th,int stride) {
     int ox=(w-tw)/2,oy=(h-th)/2;
-    if(crop && scene.shape==HAMSTER){
+    if(crop && is_pet(scene.shape)){
         ox=ham_limit(round(runner->x)-tw/2,0,w-tw);
         oy=ham_limit(round(runner->y)-th/2,0,h-th);
     }

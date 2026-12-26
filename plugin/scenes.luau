@@ -1,4 +1,4 @@
-local scenes = {jupiter=26,helix=31,koi=35,hamster=36}
+local scenes = {jupiter=26,helix=31,koi=35,hamster=36,cat=37,dog=38,fox=39,penguin=40}
 -- Stable one-based IDs, including the image slot at 7. Removed shapes
 -- leave gaps so existing templates always select the same drawing.
 scenes.names = {"Rift", "Moth", "Star", "Quill", "Moon", "Thorn", "Image",
@@ -34,13 +34,18 @@ scenes.models={
         controls={{"Flares","flares"},{"Corona","corona"},{"Sunspots","sunspots"}}},
     [scenes.koi]={name="Koi",colors={"#020910","#9EFFF4","#167BB2","#FF8151"},
         controls={{"Tail sweep","tailSweep"},{"Markings","markings"},{"Ripples","ripples"}}},
+    [scenes.cat]={name="Cat",colors={"#07080C","#E6DCFA","#A1A6C4","#DD5C64"},controls={}},
+    [scenes.dog]={name="Dog",colors={"#07080C","#FFF6DF","#E7A151","#45989B"},controls={}},
+    [scenes.fox]={name="Fox",colors={"#07080C","#FFF6DF","#E26428","#391F22"},controls={}},
+    [scenes.penguin]={name="Penguin",colors={"#030A11","#F2FFFF","#597AA1","#FFAD54"},controls={}},
     [scenes.hamster]={name="Hamster",colors=scenes.coats[1].colors,controls={}},
 }
 for id,model in pairs(scenes.models) do scenes.names[id]=model.name end
 function scenes.hasSettings(id) return id==scenes.jupiter or scenes.models[id]~=nil end
-function scenes.isSpace(id) return scenes.hasSettings(id) and id~=scenes.koi and id~=scenes.hamster end
+function scenes.isPet(id) return id>=scenes.hamster and id<=scenes.penguin end
+function scenes.isSpace(id) return scenes.hasSettings(id) and id~=scenes.koi and not scenes.isPet(id) end
 function scenes.moving(s)
-    if s.shape==scenes.hamster then return s.run~=false end
+    if scenes.isPet(s.shape) then return s.run~=false end
     if s.shape==scenes.koi then return s.swim~=false end
     if scenes.models[s.shape] then return s.spaceMotion~=false end
     return s.motion==true
@@ -155,8 +160,8 @@ function scenes.encode(s)
         if scenes.moving(s) then 1 else 0,s.motionSpeed or s.speed)
     if s.shape==7 and (s.framing or s.alignX or s.alignY) then
         line..=string.format(" %d %d %d",s.framing or 1,s.alignX or 50,s.alignY or 50)
-    elseif s.shape==scenes.hamster then
-        line..=string.format(" %d %d",if s.interact==false then 0 else 1,tonumber(scenes.accent(s):sub(2),16))
+    elseif scenes.isPet(s.shape) then
+        line..=string.format(" %d %d %d",if s.interact==false then 0 else 1,tonumber(scenes.accent(s):sub(2),16),if s.tracks==false then 0 else 1)
     elseif scenes.hasSettings(s.shape) then
         local model=scenes.models[s.shape]
         -- The low bit formerly indicated wide framing.
@@ -192,6 +197,7 @@ function scenes.valid(s)
     end
     return between(s.color,1,6)
         and (s.run==nil or type(s.run)=="boolean")
+        and (s.tracks==nil or type(s.tracks)=="boolean")
         and (s.interact==nil or type(s.interact)=="boolean")
         and (s.swim==nil or type(s.swim)=="boolean")
         and (s.motes==nil or between(s.motes,0,600))

@@ -29,7 +29,7 @@ struct output {
     struct buffer buf[2];
     struct hamster pet;
     struct ham_box displayed;
-    struct patch flakes[MAX_FLAKES];
+    struct patch flakes[MAX_FLAKES+TRACK_COUNT];
     int flake_count;
     int w,h,width,height,dirty,returning;
     double next,return_start,return_height;
@@ -219,7 +219,7 @@ static int update(struct output *o,double time,double start) {
     if(fresh && b->offset) printf("backdrop %s\n",backdrop_path);
     wl_surface_attach(o->surface,b->wl,0,0);
     // Buffer age and the previous on-screen frame need not match.
-    int partial=scene.shape==HAMSTER && !o->returning;
+    int partial=is_pet(scene.shape) && !o->returning;
     const struct patches *particles=&b->cache->patches;
     if(partial && !o->dirty && o->displayed.w){
         damage_box(o,o->displayed);
@@ -262,7 +262,7 @@ static int read_scene(double *start) {
         struct output *o=&outputs[i];
         o->dirty=1;
         if(was_interactive!=interactive()) input_region(o);
-        if(scene.shape!=HAMSTER) o->pet=(struct hamster){0};
+        if(!is_pet(scene.shape)) o->pet=(struct hamster){0};
         for(int j=0;j<2;j++) if(o->buf[j].cache){
             o->buf[j].cache->valid=0;
             o->buf[j].cache->hamster.w=0;

@@ -10,7 +10,7 @@ static struct wl_surface *cursor_surface;
 static struct wl_cursor_theme *cursor_theme;
 
 static int interactive(void){
-    return scene.shape==HAMSTER && scene.interact && scene.motion;
+    return is_pet(scene.shape) && scene.interact && scene.motion;
 }
 static void unfocus(void){
     if(focus) ham_release(&focus->pet);

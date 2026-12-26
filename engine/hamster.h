@@ -1,6 +1,13 @@
 // One runner per desktop output. The studio and lock screen use their own
 // local runner and never listen to the desktop pointer.
+// Pets never draw stars, so paw prints reuse the star patch budget.
+enum { TRACK_COUNT=20 };
+_Static_assert(TRACK_COUNT*36*36<=MAX_STARS*6*8,"track cache capacity");
+struct track {double x,y,angle,time;int valid;};
 struct hamster {
+    struct track tracks[TRACK_COUNT];
+    int next_track,species;
+    double distance;
     double x,y,angle,head,speed,step,wait,last,pet;
     int w,h,goal;
     double px,py,pressed,stroke,last_stroke,wall;
@@ -48,13 +55,14 @@ static void ham_advance(struct hamster *p,int w,int h,double t,double wall){
     static const double stops[][2]={{.64,.35},{.76,.54},{.58,.72},{.46,.65},{.27,.34},
         {.17,.54},{.37,.72},{.52,.45},{.42,.25},{.26,.40},{.43,.56}};
     const double s=ham_scale(w,h),margin=105*s;
-    if(p->w!=w || p->h!=h || t<p->last || !scene.motion){
-        *p=(struct hamster){.w=w,.h=h,.x=.43*w,.y=.56*h,.angle=-.52,.head=-.52,
+    if(p->species!=scene.shape || p->w!=w || p->h!=h || t<p->last || !scene.motion){
+        *p=(struct hamster){.species=scene.shape,.w=w,.h=h,.x=.43*w,.y=.56*h,.angle=-.52,.head=-.52,
             .wait=.6,.last_stroke=-10,.wall=wall};
         // Legacy BMP previews start a fresh process for every frame.
         // Bound startup work without freezing their route after the first lap.
         p->last=t-fmod(t,120.);
     }
+    if(!scene.tracks) {p->distance=0;memset(p->tracks,0,sizeof p->tracks);}
     p->following=p->right && wall-p->pressed>=.14;
     const int stroke=wall-p->last_stroke<.42;
     // Slow playback should not make a short stroke imperceptible.
@@ -81,11 +89,19 @@ static void ham_advance(struct hamster *p,int w,int h,double t,double wall){
         double delta=ham_limit(turn,-5.7*dt,5.7*dt);
         p->angle+=delta;
         p->head+=ham_limit(remainder(target-p->head,2*M_PI),-9.3*dt,9.3*dt);
-        double desired=rest?0:fmin(362*s,sqrt(2500*s*d))*fade(1.25-fabs(turn)*.93);
+        double desired=rest?0:fmin((scene.shape==PENGUIN?180:362)*s,sqrt(2500*s*d))*fade(1.25-fabs(turn)*.93);
         p->speed+=ham_limit(desired-p->speed,-1520*s*dt,1040*s*dt);
         double travel=rest?0:fmin(d,p->speed*dt);
         p->x=ham_limit(p->x+cos(p->angle)*travel,margin,w-margin);
         p->y=ham_limit(p->y+sin(p->angle)*travel,margin,h-margin);
+        p->distance+=travel;
+        if(scene.tracks && travel>0 && p->distance>=37*s){
+            double side=(p->next_track%2?17:-17)*s;
+            double cs=cos(p->angle),sn=sin(p->angle);
+            p->tracks[p->next_track]=(struct track){p->x-30*s*cs-side*sn,p->y-30*s*sn+side*cs,p->angle,t-elapsed,1};
+            p->next_track=(p->next_track+1)%TRACK_COUNT;
+            p->distance=0;
+        }
         p->step+=travel*(2*M_PI)/(84*s)+fabs(delta)*1.65;
     }
 }
@@ -94,6 +110,8 @@ struct ham_box {int x,y,w,h;};
 struct ham_pose {
     double c,s,head_c,head_s,hip_c,hip_s,reach,wiggle,stretch,breath,blink,sniff,pet;
     double ear[2],foot[4][2];
+    double tail[160],width[160],stride,flap;
+    unsigned tail_color[160],dark;
     unsigned coat,light,rim,cream,pink,cup,paw;
 };
 static unsigned ham_blend(unsigned from,unsigned to,int a){
@@ -124,6 +142,26 @@ static struct ham_pose ham_pose_at(const struct hamster *p,double t){
         a.foot[i][0]=front*36+14*run*cos(phase);
         a.foot[i][1]=side*((front>0?39:42)+run*(2.5+3.2*sin(phase)))+(front>0?14*bend:a.wiggle);
         a.ear[i&1]=4+still*1.6*sin(t*11+side);
+    }
+    if(scene.shape!=HAMSTER){
+        a.dark=scene.shape==FOX?pink:ham_blend(coat,0x080918,163);
+        a.stride=17*run*sin(p->step);
+        a.flap=.42+.31*cos(p->step*.5)+.1*sin(t*3);
+        if(scene.shape==PENGUIN){
+            double tilt=p->angle+.16*run*sin(p->step);
+            a.c=cos(tilt);a.s=sin(tilt);
+        } else {
+            int cat=scene.shape==CAT,dog=scene.shape==DOG;
+            double length=cat?146:dog?104:138;
+            double wag=dog?42*sin(t*9):cat?38*sin(t*2):28*sin(t*3);
+            for(int i=0;i<160;i++){
+                double q=fmin(1,i/length);
+                a.tail[i]=a.wiggle+q*wag+(cat?28*q*sin(q*5-t*2):0);
+                double width=cat?10:dog?11-4*q:8+17*sin(M_PI*q);
+                a.width[i]=i<=length?width:sqrt(fmax(0,sq(width)-sq(i-length)));
+                a.tail_color[i]=q>.8?cream:cat && i%33<13?a.dark:coat;
+            }
+        }
     }
     return a;
 }
@@ -179,23 +217,105 @@ static int ham_sample(const struct ham_pose *a,double X,double Y){
     }
     return -1;
 }
-static struct ham_box ham_draw(uint32_t *dst,int w,int h,double time){
+static void paw_prints(uint32_t *dst,int w,int h,struct patches *patches,double t,double s){
+    if(!scene.tracks || !scene.motion) return;
+    int radius=ham_limit(ceil(12*s),4,18);
+    for(int i=0;i<TRACK_COUNT;i++){
+        struct track a=runner->tracks[i];
+        double fadeout=1-(t-a.time)/3.2;
+        if(!a.valid || fadeout<=0) continue;
+        int x=round(a.x),y=round(a.y)-scene.lift;
+        if(x<radius || y<radius || x+radius>w || y+radius>h) continue;
+        save_patch(patches,dst,w,(y-radius)*w+x-radius,2*radius,2*radius);
+        double cs=cos(a.angle)*12/radius,sn=sin(a.angle)*12/radius;
+        unsigned ink=blend(scene.background,scene.colors[1],145*fadeout);
+        for(int j=-radius;j<radius;j++) for(int k=-radius;k<radius;k++){
+            double u=(k+.5)*cs+(j+.5)*sn,v=fabs((j+.5)*cs-(k+.5)*sn);
+            int pad=scene.shape==PENGUIN ? (u>=-7 && u<9 && v<.55*(u+8) && u<6+2*cos(v)) :
+                sq(u+3)+sq(v*.89)<32 || sq(u-6)+sq(v)<6 || sq(u-4)+sq(v-6)<6;
+            if(pad) dst[(y+j)*w+x+k]=ink;
+        }
+    }
+}
+
+// Top-down pets share the runner, gesture state and glyph shading pass.
+static int pet_sample(const struct ham_pose *a,double X,double Y){
+    double x=X*a->c+Y*a->s,y=(Y*a->c-X*a->s)*(1-.065*a->pet)/(1+.11*a->pet);
+    double b=fabs(y);
+    int dog=scene.shape==DOG,fox=scene.shape==FOX,cat=scene.shape==CAT;
+    if(scene.shape==PENGUIN){
+        if(sq((x-32)/38)+sq(b/39)<1){
+            if(x>60 && b<9) return a->pink;
+            if(sq(x-51)+sq((b-21)/(.22+.78*a->blink))<19) return 0x080c1a;
+            if(sq((x-39)/22)+sq((b-29+.31*(x-39))/9)<1) return a->cream;
+            if(x>31 && x<58 && fabs(b-18+sq((x-39)/6)*.6)<2) return 0x6befe4;
+            return a->dark;
+        }
+        if(x>60 && b<(84-x)*.39) return a->pink;
+        if(sq((x+8)/57)+sq(b/48)<1)
+            return b>40?ham_blend(a->coat,a->cream,30*(b-40)):ham_blend(a->dark,a->coat,70+4*b);
+        if(x< -49 && b<(78+x)*.54) return a->coat;
+        if(x<20 && x> -55 && fabs(b-37-(20-x)*a->flap)<12*fade((55+x)/32)) return a->light;
+        if(sq((x+26-copysign(1,y)*a->stride)/16)+sq((b-39)/10)<1) return a->pink;
+        return -1;
+    }
+    if(x< -200 || b>85) return -1;
+    double dx=x-56,u=dx*a->head_c+y*a->head_s,v=fabs(y*a->head_c-dx*a->head_s);
+    if(u> -42 && u<60){
+        if(cat && u>26 && u<52 && v>9 && v<43){
+            for(int i=0;i<3;i++) if(fabs(u-28-(v-9)*(.21+.26*i))<1.1) return a->cream;
+        }
+        if(dog && sq((u+4)/30)+sq((v-34+.44*u+.28*a->stride)/14)<1) return a->dark;
+        if(!dog && v>12 && u> -3-.62*(v-12) && v<43 && u<18-fabs(v-26)*1.75)
+            return v<36 && u<9 && v>20 ? (fox?a->light:a->pink) : a->dark;
+        if(sq((u-26)/4)+sq((v-17)/(1.3+3.7*a->blink))<1) return 0x15141c;
+        if(sq((u-(dog?43:cat?36:53))/(dog?7:4))+sq(v/(dog?9:5))<1)
+            return cat?0xff9b96:0x231621;
+        if(dog && sq(u-48)+sq(v)<52) return 0xfa8892;
+        if(sq((u-4)/35)+sq(v/35)<1){
+            if(cat && u> -6 && u<17 && fabs(remainder(v,10))<2.6) return a->dark;
+            return ham_blend(a->light,a->coat,7*v);
+        }
+        if(fox && u>=0 && v<(56-u)*.74) return v<(56-u)*.42?a->coat:a->cream;
+        if(dog && sq((u-22)/28)+sq(v/21)<1) return a->cream;
+        if(sq((u+11)/22)+sq(v/37)<1) return u> -21 && !fox?a->pink:a->cream;
+    }
+    double width=dog?42:cat?33:34,dy=y-a->wiggle*fade((18-x)/44);
+    double d=fmin(sq((x+30)/50)+sq(dy/width),sq((x-13)/53)+sq(dy/(width-3)));
+    if(d<1){
+        if(cat && fabs(x+12)<45 && b>10 && b<30 && fabs(remainder(x+12+.25*b,18))<.32*(b-10)) return a->dark;
+        if(dog && sq((x-5)/41)+sq(y/23)<1) return a->rim;
+        return ham_blend(a->light,a->coat,246*d);
+    }
+    double leg=x>0?1:-1;
+    double foot=x-leg*(47+copysign(1,y)*a->stride);
+    if(sq(foot/21)+sq((fabs(dy)-(dog?29:23))/10)<1) return fox?a->dark:foot>3?a->cream:a->coat;
+    if(x< -39){
+        int i=(int)(-39-x);
+        if(i<160 && fabs(y-a->tail[i])<a->width[i]) return a->tail_color[i];
+    }
+    return -1;
+}
+static struct ham_box ham_draw(uint32_t *dst,int w,int h,struct patches *patches,double time){
     double t=scene.motion?time:0;
     ham_advance(runner,w,h,t,now());
     struct ham_pose a=ham_pose_at(runner,t);
     double s=ham_scale(w,h),cx=runner->x,cy=fmax(102*s,runner->y-scene.lift);
     int level=scene.detail-1,cw=widths[level],ch=heights[level];
-    int nx=ceil(102*s/cw),ny=ceil(102*s/ch);
+    paw_prints(dst,w,h,patches,t,s);
+    int radius=scene.shape==HAMSTER || scene.shape==PENGUIN ? 102 : 207;
+    int nx=ceil(radius*s/cw),ny=ceil(radius*s/ch);
     struct ham_box box={round(cx)-nx*cw,round(cy)-ny*ch,2*nx*cw,2*ny*ch};
     double halo=scene.glow_level*.0037;
     for(int j=-ny;j<ny;j++) for(int i=-nx;i<nx;i++){
         int x0=box.x+(nx+i)*cw,y0=box.y+(ny+j)*ch;
         if(x0<0 || y0<0 || x0+cw>w || y0+ch>h) continue;
         double X=(i+.5)*cw/s,Y=(j+.5)*ch/s;
-        if(X*X+Y*Y>102*102) continue;
+        if(X*X+Y*Y>radius*radius) continue;
+        if(radius>102 && (X*a.c+Y*a.s>126 || fabs(Y*a.c-X*a.s)>92)) continue;
         int n=0,r=0,g=0,b=0;
         for(int m=0;m<4;m++){
-            int ink=ham_sample(&a,X+((m&1)?.25:-.25)*cw/s,Y+((m&2)?.25:-.25)*ch/s);
+            int ink=(scene.shape==HAMSTER?ham_sample:pet_sample)(&a,X+((m&1)?.25:-.25)*cw/s,Y+((m&2)?.25:-.25)*ch/s);
             if(ink<0) continue;
             n++;r+=ink>>16;g+=(ink>>8)&255;b+=ink&255;
         }
