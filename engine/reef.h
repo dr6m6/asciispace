@@ -188,12 +188,24 @@ static void reef_draw(uint32_t *dst, int w, int h, double time) {
             w *
             (.5 + side * (fmod(410 + j * 740 + phase / M_PI * 760 + unit(i + 578) * 199, 1520) - 760) / 1280);
         double cy = h * (.5 + side * (208 + 43 * sin(a * 2) + unit(i + 941) * 75) / 720);
-        int size = unit_scale >= 1.35 ? 2 : 1;
         unsigned ink = ham_color(scene.star_color);
-        glyph(dst, w, h, cx - 3 * size, cy, size, 'o', ink);
-        glyph(dst, w, h, cx + 3 * size * side, cy, size, side > 0 ? '>' : '<', ink);
-        glyph(dst, w, h, cx - 10 * size * side, cy + size * sin(i + phase * 19), size, side > 0 ? '>' : '<',
-              ink);
+        double wag = sin(i + phase * 19);
+        if (unit_scale >= 1.35) {
+            glyph(dst, w, h, cx - 2, cy, 1, 'o', ink);
+            glyph(dst, w, h, cx - 2 + 6 * side, cy, 1, side > 0 ? '>' : '<', ink);
+            glyph(dst, w, h, cx - 2 - 6 * side, cy + wag, 1, side > 0 ? '>' : '<', ink);
+        } else {
+            // Compact >o> mirrored for the returning school, with a moving tail.
+            int x = cx, y = cy, tail = cy + wag;
+            if (x < 4 || x + 4 >= w || y < 1 || y + 3 >= h) continue;
+            for (int row = 0; row < 3; row++) {
+                int mid = row == 1;
+                dst[(y + row) * w + x + (3 + mid) * side] = ink;
+                dst[(tail + row) * w + x - (4 - mid) * side] = ink;
+                dst[(y + row) * w + x - mid] = ink;
+                dst[(y + row) * w + x + mid] = ink;
+            }
+        }
     }
     // Manta keeps its original scene id. The other four ids are consecutive.
     int id = scene.shape == MANTA ? 0 : scene.shape - WHALE_SHARK + 1;
