@@ -1,5 +1,6 @@
 #pragma once
 
+#include "widgets.h"
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QColorDialog>
@@ -32,9 +33,9 @@ public:
     explicit Settings(QWidget *parent=nullptr) : QWidget(parent) {
         auto *root = new QVBoxLayout(this);
         root->setContentsMargins(0,0,0,0);
-        root->setSpacing(10);
+        root->setSpacing(16);
         auto *tabs = new QHBoxLayout;
-        tabs->setSpacing(3);
+        tabs->setSpacing(5);
         root->addLayout(tabs);
         auto *group = new QButtonGroup(this);
         for (const QString &name : QStringList{"Image","Motion","Scene","Framing","Seasons","Palettes"}) {
@@ -42,7 +43,7 @@ public:
             b->setProperty("tab",true);
             b->setCheckable(true);
             group->addButton(b);
-            tabs->addWidget(b,name.size()+3);
+            tabs->addWidget(b,1);
             tabButtons.insert(name,b);
             connect(b,&QPushButton::clicked,this,[this,name] {
                 if (tab!=name) {
@@ -118,8 +119,8 @@ private:
         }
         auto *page=new QWidget;
         body=new QVBoxLayout(page);
-        body->setContentsMargins(0,3,2,5);
-        body->setSpacing(12);
+        body->setContentsMargins(0,0,0,0);
+        body->setSpacing(13);
         if (tab=="Image") image();
         else if (tab=="Motion") motion();
         else if (tab=="Scene") sceneControls();
@@ -142,9 +143,11 @@ private:
             changes.insert(it.key(),it.value());
         }
         if (redraw) rebuild(true);
-        else if (id()=="image" && tab=="Image" && rgb) {
-            if (auto *reset=scroll->widget()->findChild<QPushButton*>("originalColors"))
-                reset->setChecked(originalPhotoColors());
+        else if (tab=="Image") {
+            if (auto *reset=scroll->widget()->findChild<QPushButton*>("originalColors")) {
+                if (id()=="image") reset->setChecked(originalPhotoColors());
+                else reset->setVisible(colors(scene)!=colors(defaults()));
+            }
         }
         if (!changes.isEmpty() && edited) edited(changes);
     }
@@ -167,6 +170,7 @@ private:
         b->setObjectName(key);
         b->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
         b->setMinimumWidth(1);
+        b->setCursor(Qt::PointingHandCursor);
         return b;
     }
     QHBoxLayout *row(int spacing=9) {
@@ -184,13 +188,12 @@ private:
     }
     void divider() {
         auto *line=new QFrame;
-        line->setFrameShape(QFrame::HLine);
         line->setFixedHeight(1);
-        line->setStyleSheet("background: #343434; border: none;");
+        line->setProperty("separator",true);
         body->addWidget(line);
     }
     void toggle(const QString &text,const QString &key,bool redraw=false) {
-        auto *box=new QCheckBox(text);
+        auto *box=new Switch(text);
         box->setObjectName(key);
         box->setChecked(scene.value(key).toBool());
         body->addWidget(box);
@@ -201,10 +204,12 @@ private:
     void slider(const QString &label,const QString &key,int lo,int hi,bool percent=true) {
         auto *line=row();
         auto *caption=new QLabel(label);
-        caption->setFixedWidth(108);
+        caption->setFixedWidth(88);
         caption->setWordWrap(true);
         auto *track=new QSlider(Qt::Horizontal);
         track->setAccessibleName(label);
+        track->setMinimumHeight(36);
+        track->setCursor(Qt::PointingHandCursor);
         track->setObjectName(key);
         track->setRange(lo,hi);
         track->setValue(scene.value(key).toInt());
@@ -218,7 +223,7 @@ private:
         number->setRange(lo,hi);
         if (percent) number->setSuffix("%");
         number->setValue(track->value());
-        number->setFixedWidth(68);
+        number->setFixedWidth(50);
         wheelFocus(number);
         line->addWidget(caption);
         line->addWidget(track,1);
@@ -250,24 +255,40 @@ private:
         connect(group,&QButtonGroup::idClicked,this,activate);
     }
 
-    void color(const QString &label,const QString &key) {
-        auto *line=row();
+    void color(const QString &label,const QString &key,QVBoxLayout *section=nullptr) {
+        auto *line=new QHBoxLayout;
+        line->setSpacing(10);
+        (section ? section : body)->addLayout(line);
         auto *swatch=button("",key);
         swatch->setAccessibleName(label);
         swatch->setToolTip("Choose "+label.toLower());
-        swatch->setFixedSize(44,28);
+        swatch->setFixedSize(22,22);
         auto *hex=new QLineEdit(scene.value(key).toString().toUpper());
         hex->setAccessibleName(label+" hex color");
         hex->setObjectName(key+"Hex");
-        hex->setAlignment(Qt::AlignCenter);
+        hex->setProperty("hex",true);
+        hex->setAlignment(Qt::AlignRight);
         hex->setMaxLength(7);
-        hex->setFixedWidth(104);
+        hex->setFixedWidth(80);
+        auto *caption=button(label,key+"Label");
+        caption->setStyleSheet("text-align: left; padding: 0;");
+        caption->setProperty("large",true);
+        auto *next=button("",key+"Picker");
+        next->setIcon(glyph(Glyph::Next));
+        next->setAccessibleName(swatch->toolTip());
+        next->setFixedWidth(18);
+        next->setStyleSheet("padding: 0;");
+        for (auto *b : {caption,next}) {
+            b->setFocusPolicy(Qt::NoFocus);
+            connect(b,&QPushButton::clicked,swatch,&QPushButton::click);
+        }
         line->addWidget(swatch);
-        line->addWidget(new QLabel(label),1);
+        line->addWidget(caption,1);
         line->addWidget(hex);
+        line->addWidget(next);
+        swatch->setProperty("swatch",true);
         const auto paint=[swatch](const QString &value) {
-            swatch->setStyleSheet("QPushButton { background:"+QColor(value).name()+
-                "; border:1px solid #737373; padding:0; } QPushButton:hover, QPushButton:focus { border-color:white; }");
+            swatch->setStyleSheet("QPushButton[swatch=\"true\"] { background:"+QColor(value).name()+"; }");
         };
         paint(hex->text());
         const auto choose=[this,key,paint](const QString &value,bool source=false) {
@@ -317,9 +338,12 @@ private:
     }
     void image() {
         const bool pet=category()=="Animals";
-        color(pet?"Markings":"Text","ink");
-        color(pet?"Fur":"Glow","glow");
-        color("Background","bg");
+        auto *tones=new QVBoxLayout;
+        tones->setSpacing(3);
+        body->addLayout(tones);
+        color(pet?"Markings":"Text","ink",tones);
+        color(pet?"Fur":"Glow","glow",tones);
+        color("Background","bg",tones);
         divider();
         slider("Glow level","glowLevel",0,200);
         slider("Scale","size",25,200);
@@ -339,6 +363,7 @@ private:
                 edit({{"sourceColors",true},{"bg",defaults().value("bg")},{"invert",false}},true);
             });
         } else {
+            reset->setVisible(colors(scene)!=colors(defaults()));
             connect(reset,&QPushButton::clicked,this,[this] {edit(colors(defaults()),true);});
         }
     }
@@ -346,7 +371,7 @@ private:
         const bool jupiter=id()=="jupiter";
         if (jupiter) {
             auto *line=row();
-            auto *rates=new QComboBox;
+            auto *rates=new Selector;
             rates->setObjectName("orbitSpeed");
             rates->setAccessibleName("Orbit speed");
             for (const auto &rate : orbitSpeeds)
@@ -501,6 +526,7 @@ private:
         field->setPlaceholderText("Palette name");
         field->setMaxLength(40);
         auto *save=button("Save colors","savePalette");
+        save->setProperty("primary",true);
         save->setMinimumWidth(118);
         save->setEnabled(false);
         line->addWidget(field,1);
@@ -523,7 +549,7 @@ private:
             apply->setIcon(swatches(entry));
             apply->setIconSize(QSize(86,20));
             apply->setCheckable(true);
-            apply->setStyleSheet("text-align: left; padding-left: 8px;");
+            apply->setProperty("paletteRow",true);
             auto patch=colors(entry);
             if (id()=="image") patch.insert("sourceColors",false);
             if (!scene.contains("starColor")) patch.remove("starColor");

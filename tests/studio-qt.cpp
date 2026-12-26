@@ -35,7 +35,7 @@ int main(int argc,char **argv) {
     app.setQuitOnLastWindowClosed(false);
     configureApp(app);
     Studio ui(QStandardPaths::findExecutable("node"),QFileInfo("desktop/studio.mjs").absoluteFilePath());
-    ui.resize(1160,780);
+    ui.resize(828,576);
     ui.show();
     const auto capture=[&](QString name) {
         if (argc==2) {
@@ -51,7 +51,46 @@ int main(int argc,char **argv) {
     };
     auto *preview=dynamic_cast<Preview *>(ui.findChild<QWidget*>("preview"));
     waitFor([&]{return preview && !preview->frame.isNull();},"first preview");
+    auto *tab=ui.findChild<QPushButton*>("tabImage");
+    auto *picture=ui.findChild<QPushButton*>("scene-image");
+    auto *wallpaper=ui.findChild<QCheckBox*>("wallpaper");
+    check(tab && picture && !picture->isVisible() && wallpaper,"studio controls");
+    if (QFontDatabase::hasFamily("DejaVu Sans Mono"))
+        check(QFontInfo(tab->font()).fixedPitch(),"monospace controls");
+    check(!ui.findChild<QPushButton*>("groupImage"),"no duplicate picture category");
+    const auto layoutCheck=[&] {
+        const auto background=ui.grab().toImage();
+        check(background.pixelColor(1,1)==Qt::black,"black studio background");
+        check(tab->grab().toImage().pixelColor(8,8)==Qt::white,"white active tab");
+        check(tab->mapTo(&ui,QPoint()).x()>preview->mapTo(&ui,QPoint(preview->width(),0)).x(),"separate columns");
+        auto *last=ui.findChild<QPushButton*>("scene-peaks");
+        check(last && last->mapTo(&ui,last->rect().bottomRight()).y()<ui.height(),"classic rows fit");
+        check(preview->width()>=330 && qAbs(preview->height()-preview->heightForWidth(preview->width()))<=1,"preview fits column");
+    };
+    layoutCheck();
     capture("studio");
+    ui.resize(1160,780);
+    app.processEvents();
+    layoutCheck();
+    capture("wide");
+    ui.resize(956,1048);
+    app.processEvents();
+    check(preview->width()>900 && tab->mapTo(&ui,QPoint()).y()>preview->mapTo(&ui,preview->rect().bottomLeft()).y(),
+          "full width preview above controls in tall tiles");
+    capture("tall");
+    click("expand");
+    check(preview->size()==ui.size(),"full screen from tall tile");
+    preview->expand();
+    ui.resize(780,530);
+    app.processEvents();
+    layoutCheck();
+    capture("compact");
+    ui.resize(828,576);
+    click("tabMotion");
+    capture("motion");
+    click("tabSeasons");
+    capture("seasons");
+    click("tabImage");
     auto first=preview->frame;
     waitFor([&]{return first!=preview->frame;},"moving preview");
     click("pause");
@@ -67,33 +106,58 @@ int main(int argc,char **argv) {
     waitFor([&]{return ui.isEnabled() && !QFile::exists(root.path()+"/autostart/asciispace.desktop");},"autostart off");
     click("wallpaper");
     waitFor([&]{return ui.isEnabled() && QFile::exists(data+"frame.bmp");},"wallpaper on");
+    check(wallpaper->isChecked() && wallpaper->text()=="On","active wallpaper switch");
     click("wallpaper");
     waitFor([&]{return ui.isEnabled() && !QFile::exists(data+"frame.bmp");},"wallpaper off");
+    check(!wallpaper->isChecked() && wallpaper->text()=="Off","inactive wallpaper switch");
     click("crop");
     waitFor([&]{return preview->oneToOne;},"actual pixels");
     click("fit");
     waitFor([&]{return !preview->oneToOne;},"scale to fit");
     click("expand");
     check(ui.isFullScreen(),"full screen");
+    check(preview->size()==ui.size(),"full screen preview fills the window");
+    capture("full");
     preview->expand();
     check(!ui.isFullScreen(),"return from full screen");
     ui.resize(936,635);
     int count=0;
     for (const auto &group: {"Space","Ocean","Animals","Classics"}) {
         click(QString("group")+group);
-        for (auto *b : ui.findChildren<QPushButton*>()) {
-            if (!b->objectName().startsWith("scene-") || !b->isVisible()) continue;
+        for (auto *b : ui.findChildren<QPushButton*>(QRegularExpression("^scene-"))) {
+            if (!b->isVisible()) continue;
             const auto before=preview->frame.cacheKey();
             b->click();
             waitFor([&]{return preview->frame.cacheKey()!=before;},b->objectName());
             if (b->objectName()=="scene-lionfish") capture("lionfish");
-            if (b->objectName()=="scene-jupiter") capture("jupiter");
+            if (b->objectName()=="scene-hamster") capture("hamster");
+            if (b->objectName()=="scene-jupiter") {
+                capture("jupiter");
+                click("tabMotion");
+                auto *rate=ui.findChild<QComboBox*>("orbitSpeed");
+                check(rate,"orbit control");
+                rate->setCurrentIndex(rate->count()-1);
+                capture("orbit");
+            }
             ++count;
         }
     }
     check(count==38,"scene count "+QString::number(count));
+    const auto previous=preview->frame.cacheKey();
     click("scene-moth");
+    waitFor([&]{return preview->frame.cacheKey()!=previous;},"restore moth preview");
     check(ui.findChild<QSlider*>("size")->value()==117,"remember edits");
+    auto *reset=ui.findChild<QPushButton*>("originalColors");
+    check(reset && !reset->isVisible(),"hide redundant color reset");
+    click("inkLabel");
+    auto *picker=qobject_cast<QColorDialog*>(app.activeModalWidget());
+    check(picker,"color label opens picker");
+    if (argc==2) check(picker->grab().save(QDir(argv[1]).filePath("color.png")),"color screenshot");
+    picker->setCurrentColor(QColor("#40FF80"));
+    picker->accept();
+    check(reset->isVisible(),"color reset available after edit");
+    click("originalColors");
+    check(ui.findChild<QLineEdit*>("inkHex")->text()=="#F8E6FF","restore scene color");
     click("tabPalettes");
     auto *palette=ui.findChild<QLineEdit*>("paletteName");
     check(palette,"palette name");
@@ -104,6 +168,7 @@ int main(int argc,char **argv) {
     QTimer::singleShot(30,[&]{
         QWidget *dialog=app.activeModalWidget();
         check(dialog,"templates dialog");
+        if (argc==2) check(dialog->grab().save(QDir(argv[1]).filePath("templates.png")),"templates screenshot");
         dialog->findChild<QLineEdit*>("templateName")->setText("test scene");
         dialog->findChild<QPushButton*>("saveTemplate")->click();
     });
@@ -114,6 +179,7 @@ int main(int argc,char **argv) {
         QTimer::singleShot(70,[&] {
             auto *dialog=qobject_cast<QFileDialog*>(app.activeModalWidget());
             check(dialog,"file dialog");
+            if (argc==2) check(dialog->grab().save(QDir(argv[1]).filePath(key+".png")),"file screenshot");
             dialog->setDirectory(root.path());
             auto *entry=dialog->findChild<QLineEdit*>("fileNameEdit");
             check(entry,"file name editor");
@@ -127,11 +193,14 @@ int main(int argc,char **argv) {
     fileAction("savePng");
     check(QImage(png).size()==QSize(1920,1080),"export");
     if (!QStandardPaths::findExecutable("ffmpeg").isEmpty()) {
+        const auto beforeImage=preview->frame.cacheKey();
         fileAction("import");
         waitFor([&]{return saved()["id"]=="image";},"import");
         waitFor([&]{return ui.findChild<QPushButton*>("tabFraming")->isChecked();},"framing");
         const auto initial=saved();
         check(initial["sourceColors"].toBool(),"new photo uses source colors");
+        waitFor([&]{return preview->frame.cacheKey()!=beforeImage;},"image preview");
+        check(picture->isVisible() && picture->isChecked(),"imported image in classics");
         capture("image");
         click("framing2");
         ui.findChild<QSlider*>("alignX")->setValue(37);
@@ -156,6 +225,10 @@ int main(int argc,char **argv) {
         check(restored["bg"]==initial["bg"] && restored["invert"]==false,"restore background and inversion");
         check(restored["framing"]==2 && restored["alignX"]==37 && restored["size"]==124 &&
               restored["shimmer"]==true,"preserve framing, scale and motion");
+        click("scene-moth");
+        click("scene-image");
+        check(picture->isChecked(),"return to imported photo");
+        click("tabImage");
         click("ink");
         auto *picker=qobject_cast<QColorDialog*>(app.activeModalWidget());
         check(picker,"text color picker");

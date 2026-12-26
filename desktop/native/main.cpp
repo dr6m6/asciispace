@@ -26,18 +26,18 @@ class Studio final : public QWidget {
     Bridge bridge;
     Json state, scene;
     QHash<QString,Json> models, memory;
-    QStringList ids, groups;
-    QString group;
     QMap<QString,QPushButton *> tabs, choices;
     Settings *settings = new Settings;
+    QWidget *viewer = new QWidget;
     Preview *preview = new Preview;
     QLabel *subject = new QLabel;
     QLabel *notice = new QLabel;
-    Switch *enabled = new Switch("Wallpaper");
+    QLabel *status = new QLabel;
+    Switch *enabled = new Switch("Off");
     Switch *login = new Switch("Start at login");
-    QComboBox *resolution = new QComboBox;
+    QComboBox *resolution = new Selector;
     QPushButton *pause, *fit, *crop;
-    QGridLayout *picker = new QGridLayout;
+    QMap<QString,QVBoxLayout *> collections;
     QVBoxLayout *root = new QVBoxLayout(this);
     QVBoxLayout *left = new QVBoxLayout;
     QHBoxLayout *body = new QHBoxLayout;
@@ -50,10 +50,22 @@ class Studio final : public QWidget {
     bool ready = false, busy = false, closing = false, broken = false;
     int revision = 0, writes = 0;
 
+    void clearStatus() {
+        status->clear();
+        status->setToolTip({});
+    }
+
     void message(const QString &text, bool error = true) {
-        if (error) qWarning().noquote() << text;
-        notice->setText(text);
-        notice->setVisible(!text.isEmpty() && !isFullScreen());
+        notice->hide();
+        if (error) {
+            clearStatus();
+            qWarning().noquote() << text;
+            notice->setText(text);
+            notice->setVisible(!text.isEmpty() && !isFullScreen());
+        } else {
+            status->setToolTip(text.toHtmlEscaped());
+            status->setText(status->fontMetrics().elidedText(text,Qt::ElideRight,status->width()));
+        }
         noticeTimeout.start(error ? 9000 : 4000);
     }
 
@@ -103,7 +115,8 @@ class Studio final : public QWidget {
         paused = !paused;
         if (paused) elapsed = shownTime;
         ++revision;
-        pause->setText(paused ? "Play" : "Pause");
+        pause->setIcon(glyph(paused ? Glyph::Play : Glyph::Pause));
+        pause->setAccessibleName(paused ? "Play preview" : "Pause preview");
         pause->setToolTip(paused ? "Play preview  (Space)" : "Pause preview  (Space)");
         requestFrame();
     }
@@ -114,11 +127,26 @@ class Studio final : public QWidget {
         ++revision;
         requestFrame();
     }
+    // In a tall tile the preview can span both columns and still leave room
+    // for the scene picker and image controls underneath.
+    void placePreview(bool above) {
+        if (above==(root->indexOf(viewer)>=0)) return;
+        if (above) root->insertWidget(root->count()-1,viewer);
+        else left->insertWidget(0,viewer);
+    }
+    void resizeEvent(QResizeEvent *event) override {
+        QWidget::resizeEvent(event);
+        if (!isFullScreen())
+            placePreview(height()>=440+preview->heightForWidth(width()-inset.left()-inset.right()));
+    }
     void expand() {
         const bool full = !isFullScreen();
+        if (full) placePreview(false);
         for (auto *w : chrome) w->setVisible(!full);
         notice->hide();
-        root->setContentsMargins(full?0:24,full?0:16,full?0:24,full?0:20);
+        root->setContentsMargins(full ? QMargins() : inset);
+        left->setStretchFactor(viewer,full ? 1 : 0);
+        left->setStretch(left->count()-1,full ? 0 : 1);
         if (full) {
             maximized = isMaximized();
             showFullScreen();
@@ -130,42 +158,46 @@ class Studio final : public QWidget {
         requestFrame();
     }
 
+    static QString collection(const Json &model) {
+        // Keep the imported picture one click away without a one-item category.
+        return model["id"]=="image" ? "Classics" : model["group"].toString();
+    }
+
     void selectGroup(const QString &name) {
-        group=name;
-        for (const auto &g : groups) tabs[g]->setChecked(g==name);
-        const int columns = name=="Classics" ? 6 : name=="Space" ? 3 : name=="Ocean" ? 3 : name=="Image" ? 1 : 5;
-        int n=0;
-        for (const auto &id : ids) {
-            auto *b=choices[id];
-            picker->removeWidget(b);
-            const bool show=models[id]["group"].toString()==group;
-            b->setVisible(show);
-            b->setChecked(scene["id"].toString()==id);
-            if (show) {
-                picker->addWidget(b,n/columns,n%columns);
-                ++n;
-            }
+        for (auto it=tabs.cbegin();it!=tabs.cend();++it) {
+            it.value()->setChecked(it.key()==name);
+            collections[it.key()]->parentWidget()->setVisible(it.key()==name);
         }
-        for (int i=0;i<6;i++) picker->setColumnStretch(i,i<columns?1:0);
+        for (auto it=choices.cbegin();it!=choices.cend();++it)
+            it.value()->setChecked(scene["id"]==it.key());
     }
 
     void initialize(const Json &init) {
         settings->configure(init);
         auto *library=new QWidget;
         auto *bar = new QHBoxLayout;
-        bar->setSpacing(0);
+        bar->setSpacing(5);
+        auto *layout=new QVBoxLayout(library);
+        layout->setContentsMargins(0,0,0,0);
+        layout->setSpacing(4);
+        layout->addWidget(row(bar));
+        QHash<QString,QHBoxLayout *> lines;
         for (const auto &value : init["scenes"].toArray()) {
             const auto model=value.toObject();
-            const auto id=model["id"].toString(), name=model["group"].toString();
-            ids << id;
+            const auto id=model["id"].toString(), name=collection(model);
             models[id]=model;
             if (!tabs.contains(name)) {
-                groups << name;
                 auto *tab=button(name,"group"+name,[=]{ selectGroup(name); });
                 tab->setProperty("tab",true);
                 tab->setCheckable(true);
                 bar->addWidget(tab,1);
                 tabs[name]=tab;
+                auto *page=new QWidget;
+                auto *rows=new QVBoxLayout(page);
+                rows->setContentsMargins(0,0,0,0);
+                rows->setSpacing(5);
+                layout->addWidget(page);
+                collections[name]=rows;
             }
             auto *b=button(model["name"].toString(),"scene-"+id,[=] {
                 if (scene["id"]==id) { choices[id]->setChecked(true); return; }
@@ -174,22 +206,21 @@ class Studio final : public QWidget {
                 showScene();
                 edit({});
             });
-            b->setParent(library);
+            auto *&line=lines[name];
+            if (!line || line->count()==(name=="Classics" ? 5 : 3)) {
+                line=new QHBoxLayout;
+                line->setSpacing(5);
+                collections[name]->addLayout(line);
+            }
+            line->addWidget(b,1);
             b->setCheckable(true);
             b->setProperty("scene",true);
             b->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Fixed);
             choices[id]=b;
         }
-        auto *layout=new QVBoxLayout(library);
-        layout->setContentsMargins(0,0,0,0);
-        layout->setSpacing(10);
-        layout->addWidget(row(bar));
-        layout->addLayout(picker);
-        layout->addStretch();
-        picker->setSpacing(6);
-        library->setFixedHeight(146);
         chrome << library;
         left->addWidget(library);
+        left->addStretch(1);
         apply(init["state"].toObject());
         ready=true;
         setEnabled(true);
@@ -203,15 +234,17 @@ class Studio final : public QWidget {
         const auto model=models.value(scene["id"].toString());
         subject->setText(model["name"].toString());
         preview->setAccessibleName(subject->text()+" preview");
-        selectGroup(model["group"].toString());
+        selectGroup(collection(model));
         settings->setScene(scene,state["palettes"].toArray(),state["backend"].toString(),
                            state["hasSourceColors"].toBool());
     }
     void switches() {
         enabled->setChecked(state["enabled"].toBool());
+        enabled->setText(enabled->isChecked() ? "On" : "Off");
         login->setChecked(state["autostart"].toBool());
     }
     void apply(const Json &next) {
+        if (state["enabled"]!=next["enabled"]) clearStatus();
         const bool changed = scene!=next["scene"].toObject();
         const bool refreshSettings=changed || next["palettes"]!=state["palettes"] || next["backend"]!=state["backend"];
         const bool imported=next["hasImage"]!=state["hasImage"] || next["hasSourceColors"]!=state["hasSourceColors"];
@@ -219,7 +252,7 @@ class Studio final : public QWidget {
         state=next;
         scene=next["scene"].toObject();
         switches();
-        tabs["Image"]->setVisible(state["hasImage"].toBool());
+        choices["image"]->setVisible(state["hasImage"].toBool());
         if (refreshSettings || imported) showScene();
         if (changed || imported) {
             ++revision;
@@ -337,6 +370,8 @@ class Studio final : public QWidget {
         dialog.setWindowTitle("Templates");
         dialog.resize(420,360);
         auto *layout=new QVBoxLayout(&dialog);
+        layout->setContentsMargins(14,14,14,14);
+        layout->setSpacing(12);
         auto *line=new QHBoxLayout;
         auto *name=new QLineEdit;
         name->setObjectName("templateName");
@@ -344,6 +379,13 @@ class Studio final : public QWidget {
         line->addWidget(name,1);
         auto *list=new QListWidget;
         list->setObjectName("templateList");
+        if (state["templates"].toArray().isEmpty()) {
+            auto *empty=new QLabel("No templates yet");
+            empty->setProperty("muted",true);
+            empty->setAlignment(Qt::AlignCenter);
+            auto *placeholder=new QVBoxLayout(list);
+            placeholder->addWidget(empty);
+        }
         for (const auto &value : state["templates"].toArray()) list->addItem(value.toString());
         auto confirm=[&](const QString &verb,const QString &label) {
             QMessageBox box(QMessageBox::Question,verb+" template",{},
@@ -353,7 +395,7 @@ class Studio final : public QWidget {
             box.setDefaultButton(QMessageBox::Cancel);
             return box.exec()==QMessageBox::Yes;
         };
-        auto *save=button("Save","saveTemplate",[&] {
+        auto *save=button("Save current","saveTemplate",[&] {
             auto label=name->text().trimmed();
             if (label.isEmpty() || (state["templates"].toArray().contains(label) && !confirm("Replace",label))) return;
             dialog.accept();
@@ -366,10 +408,7 @@ class Studio final : public QWidget {
         connect(name,&QLineEdit::returnPressed,save,&QPushButton::click);
         line->addWidget(save);
         layout->addLayout(line);
-        auto *hint=new QLabel("Templates include colors, motion and any imported image.");
-        hint->setProperty("muted",true);
-        hint->setWordWrap(true);
-        layout->addWidget(hint);
+        save->setProperty("primary",true);
         layout->addWidget(list,1);
         auto *actions=new QHBoxLayout;
         auto *remove=button("Delete","deleteTemplate",[&] {
@@ -379,7 +418,7 @@ class Studio final : public QWidget {
             dialog.accept();
             change({{"remove",label}},"Deleted “"+label+"”");
         });
-        auto *load=button("Load","loadTemplate",[&] {
+        auto *load=button("Apply","loadTemplate",[&] {
             if (!list->currentItem()) return;
             const auto label=list->currentItem()->text();
             dialog.accept();
@@ -400,29 +439,37 @@ class Studio final : public QWidget {
         dialog.exec();
     }
 
+    const QMargins inset{13,12,13,13};
+
     void build() {
         setObjectName("studio");
         setWindowTitle("asciispace");
         setWindowIcon(pixelIcon());
-        root->setContentsMargins(24,16,24,20);
-        root->setSpacing(14);
-        left->setSpacing(12);
-        body->setSpacing(24);
+        root->setContentsMargins(inset);
+        root->setSpacing(16);
+        left->setSpacing(5);
+        body->setSpacing(25);
         auto *header=new QHBoxLayout;
-        header->setSpacing(14);
-        auto *logo=new QLabel;
-        logo->setPixmap(windowIcon().pixmap(32,32));
-        header->addWidget(logo);
+        header->setSpacing(12);
         auto *brand=new QLabel("asciispace");
         brand->setObjectName("brand");
         header->addWidget(brand);
-        header->addStretch();
-        header->addWidget(button("Templates","templates",[this]{templates();}));
+        status->setProperty("muted",true);
+        status->setTextFormat(Qt::PlainText);
+        status->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        header->addWidget(status,1);
+        auto *catalog=button("Templates","templates",[this]{templates();});
+        catalog->setIcon(glyph(Glyph::Templates));
+        catalog->setIconSize({14,14});
         login->setObjectName("autostart");
         enabled->setObjectName("wallpaper");
         connect(enabled,&QCheckBox::clicked,this,[this](bool on){ change({{"enabled",on}}); });
         connect(login,&QCheckBox::clicked,this,[this](bool on){ change({{"autostart",on}}); });
+        enabled->setAccessibleName("Wallpaper");
+        enabled->setToolTip("Wallpaper");
+        for (auto *toggle : {login,enabled}) toggle->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
         header->addWidget(login);
+        header->addWidget(catalog);
         header->addWidget(enabled);
         auto *divider=new QFrame;
         divider->setFixedHeight(1);
@@ -436,55 +483,65 @@ class Studio final : public QWidget {
         notice->hide();
         root->addWidget(notice);
         root->addLayout(body,1);
-        body->addLayout(left,5);
+        body->addLayout(left,13);
+        auto *view=new QVBoxLayout(viewer);
+        view->setContentsMargins(0,0,0,0);
+        view->setSpacing(5);
+        left->addWidget(viewer);
         auto *strip=new QHBoxLayout;
         subject->setObjectName("subject");
         strip->addWidget(subject);
         strip->addStretch();
         strip->setSpacing(6);
-        pause=button("Pause","pause",[this]{pausePreview();});
+        pause=button({},"pause",[this]{pausePreview();});
+        pause->setIcon(glyph(Glyph::Pause));
+        pause->setAccessibleName("Pause preview");
         pause->setToolTip("Pause preview  (Space)");
         fit=button("Fit","fit",[this]{setCrop(false);});
         crop=button("100%","crop",[this]{setCrop(true);});
         fit->setCheckable(true);
         crop->setCheckable(true);
         fit->setChecked(true);
-        auto *full=button("Full screen","expand",[this]{expand();});
+        auto *full=button({},"expand",[this]{expand();});
+        full->setIcon(glyph(Glyph::Expand));
+        full->setAccessibleName("Full screen");
         full->setToolTip("Full screen  (F11)");
-        for (auto *b : {pause,fit,crop,full}) {
-            b->setProperty("tool",true);
-            strip->addWidget(b);
-        }
+        for (auto *b : {pause,full}) b->setFixedWidth(29);
+        for (auto *b : {fit,crop}) b->setMinimumWidth(48);
+        for (auto *b : {pause,full,fit,crop}) strip->addWidget(b);
         chrome << row(strip);
-        left->addWidget(chrome.last());
+        view->addWidget(chrome.last());
         preview->expand=[this]{expand();};
-        left->addWidget(preview,1);
+        view->addWidget(preview,1);
 
         auto *files=new QHBoxLayout;
-        files->addWidget(button("Choose image…","import",[this]{importPicture();}));
-        files->addStretch();
+        files->setSpacing(6);
+        auto *open=button("Choose image","import",[this]{importPicture();});
+        open->setProperty("secondary",true);
+        open->setIcon(glyph(Glyph::Folder));
+        auto *save=button("Save PNG","savePng",[this]{savePng();});
+        save->setIcon(glyph(Glyph::Save));
+        for (auto *b : {open,save}) {
+            b->setIconSize({14,14});
+            b->setProperty("large",true);
+            files->addWidget(b,1);
+        }
         resolution->setObjectName("resolution");
+        resolution->setAccessibleName("PNG resolution");
         resolution->addItem("1080p",1920);
         resolution->addItem("4K",3840);
         files->addWidget(resolution);
-        auto *save=button("Save PNG…","savePng",[this]{savePng();});
-        save->setProperty("primary",true);
-        files->addWidget(save);
         chrome << row(files);
         left->addWidget(chrome.last());
-        settings->setMinimumWidth(350);
-        settings->setMaximumWidth(470);
+        settings->setMinimumWidth(380);
+        settings->setMaximumWidth(550);
         settings->edited=[this](Json patch){edit(patch);};
         settings->palettesEdited=[this](Array items){change({{"palettes",items}});};
-        auto *rule=new QFrame;
-        rule->setFixedWidth(1);
-        rule->setProperty("separator",true);
-        body->addWidget(rule);
-        body->addWidget(settings,3);
-        chrome << rule << settings;
-        setMinimumSize(902,565);
+        body->addWidget(settings,15);
+        chrome << settings;
+        setMinimumSize(780,530);
         const auto area=screen()->availableGeometry().size();
-        resize(QSize(1160,780).boundedTo(area-QSize(48,72)));
+        resize(QSize(828,576).boundedTo(area-QSize(48,72)));
         new QShortcut(QKeySequence::Open,this,[this]{importPicture();});
         new QShortcut(QKeySequence::Save,this,[this]{savePng();});
         new QShortcut(QKeySequence("Ctrl+T"),this,[this]{templates();});
@@ -537,6 +594,7 @@ public:
         setEnabled(false);
         noticeTimeout.setSingleShot(true);
         connect(&noticeTimeout,&QTimer::timeout,notice,&QWidget::hide);
+        connect(&noticeTimeout,&QTimer::timeout,this,&Studio::clearStatus);
         connect(&autosave,&QTimer::timeout,this,&Studio::flush);
         connect(&nextFrame,&QTimer::timeout,this,&Studio::draw);
         connect(&poll,&QTimer::timeout,this,&Studio::refresh);
@@ -562,17 +620,26 @@ static void configureApp(QApplication &app) {
     app.setDesktopFileName("asciispace");
     app.setStyle("Fusion");
     QPalette theme;
-    theme.setColor(QPalette::Window,QColor("#101013"));
-    theme.setColor(QPalette::Base,QColor("#17171c"));
-    theme.setColor(QPalette::Button,QColor("#26262c"));
-    theme.setColor(QPalette::Highlight,QColor("#644987"));
-    for (auto role : {QPalette::Text,QPalette::WindowText,QPalette::ButtonText,QPalette::HighlightedText})
-        theme.setColor(role,QColor("#efedf3"));
+    for (auto role : {QPalette::Window,QPalette::Base,QPalette::HighlightedText,QPalette::ToolTipBase})
+        theme.setColor(role,Qt::black);
+    for (auto role : {QPalette::Text,QPalette::WindowText,QPalette::ButtonText,QPalette::Highlight,QPalette::ToolTipText})
+        theme.setColor(role,Qt::white);
+    theme.setColor(QPalette::Button,QColor("#1b1c1c"));
+    theme.setColor(QPalette::PlaceholderText,QColor("#a0a0a0"));
     app.setPalette(theme);
-    QFont font=QFontDatabase::systemFont(QFontDatabase::GeneralFont);
-    font.setPixelSize(14);
+    QFont font=QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    font.setStyleHint(QFont::Monospace);
+    // Resolving a missing first family can otherwise fall back to a
+    // proportional font before Qt tries the system monospace family.
+    for (const QString &name : QStringList{"JetBrainsMono Nerd Font","JetBrains Mono",font.family(),"DejaVu Sans Mono"}) {
+        if (QFontDatabase::hasFamily(name) && QFontDatabase::isFixedPitch(name)) {
+            font.setFamily(name);
+            break;
+        }
+    }
+    font.setPixelSize(12);
     app.setFont(font);
-    app.setStyleSheet(studioStyle());
+    app.setStyleSheet(studioStyle(font));
 }
 
 #ifndef ASCIISPACE_STUDIO_TEST

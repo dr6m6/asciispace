@@ -33,17 +33,19 @@ nix develop --command make -j3 studio
 
 ## standalone studio
 
-open **asciispace** in your applications menu or run `asciispace`. the native qt 6 window opens with a live preview. choose a scene, adjust it on the right, then switch on **wallpaper**. click **start at login** if you want the wallpaper to return on your next login. closing the window leaves the wallpaper running. **templates** saves the whole scene including an imported image. **palettes** saves just the colors.
+open **asciispace** in your applications menu or run `asciispace`. the native qt 6 window opens with a live preview. choose a scene, adjust it on the right, then turn on the switch in the upper right. click **start at login** if you want the wallpaper to return on your next login. closing the window leaves the wallpaper running. **templates** saves the whole scene including an imported image. **palettes** saves just the colors.
 
-**choose image** accepts local png, jpeg and webp files up to 32 mib. **save png** exports the scene at 1920 × 1080 or 3840 × 2160. pause the preview to pick a pose. the export uses the full composition even in 100% view. double-click the preview or press f11 for full screen. press esc to return.
+click a color swatch to open the picker or type a hex code next to it. you can also type a number next to a slider.
+
+**choose image** accepts local png, jpeg and webp files up to 32 mib. switch back to your imported photo with **classics → image**. **save png** exports the scene at 1920 × 1080 or 3840 × 2160. pause the preview to pick a pose. the export uses the full composition even in 100% view. double-click the preview or press f11 for full screen. press esc to return.
 
 | desktop | how to turn it on |
 |---|---|
-| sway, niri, hyprland | enable **wallpaper**. disable any competing wallpaper manager if it covers the scene. |
+| sway, niri, hyprland | turn on the switch in the upper right. disable any competing wallpaper manager if it covers the scene. |
 | gnome shell | install the package, log out and back in, then enable **asciispace** in extensions or run `gnome-extensions enable asciispace@dr6m6`. |
 | kde plasma 6 with qt 6.8+ | install the package, right-click the desktop, open **desktop and wallpaper** and choose **asciispace** as the wallpaper type. repeat on each display. |
 
-on gnome and plasma, also turn on **wallpaper** in the studio. both integrations display one shared scene, cropped to fill each monitor, at up to 20 fps. turning it off reveals the original gnome background. plasma shows a dark background until you select another wallpaper type. interactive pet gestures require direct wayland output. on other wayland compositors the direct renderer needs layer-shell and viewporter support.
+on gnome and plasma, also turn on the switch in the studio. both integrations display one shared scene, cropped to fill each monitor, at up to 20 fps. turning it off reveals the original gnome background. plasma shows a dark background until you select another wallpaper type. interactive pet gestures require direct wayland output. on other wayland compositors the direct renderer needs layer-shell and viewporter support.
 
 ### command line
 
