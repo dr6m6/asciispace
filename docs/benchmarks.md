@@ -101,6 +101,20 @@ each row includes the planet. the renderer reuses it between orbit updates. fast
 
 ### space
 
+the seven new lighting effects were timed at 1920 × 1080 with fine detail, 103% scale, 112% glow, the original scene palettes and 112 static stars. each measurement averages two 288-frame cycles of cpu time in the renderer with no compositor or video encoding. each scene ran at 0%, 100%, 100%, then 0% strength. small differences can fall within run-to-run variation.
+
+| scene | 0% (ms/frame) | 100% (ms/frame) |
+|---|---:|---:|
+| whirlpool | 4.39 | 4.44 |
+| nursery | 4.46 | 4.47 |
+| comet | 2.14 | 2.26 |
+| binary | 3.02 | 3.15 |
+| sombrero | 3.71 | 3.90 |
+| pulsar | 2.59 | 2.60 |
+| sun | 4.76 | 5.16 |
+
+#### earlier desktop measurements
+
 version 0.11.0, direct wayland output on a ryzen 5 7500f. each scene ran on headless sway at 1920 × 1080 and 144 hz with the panel closed. these six-second samples follow 0.8 seconds of warmup. settings were ultra detail, 100% scale, speed and glow, the whirlpool palette, and 220 stars with twinkle and drift. shimmer and seasonal particles were off. cpu and rss cover the renderer only. frame counts measure submissions to the compositor.
 
 | scene | submitted fps | cpu (% of one core) | rss (mib) |

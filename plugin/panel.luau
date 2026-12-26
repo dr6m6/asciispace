@@ -453,8 +453,10 @@ local function settings()
         elseif not picture then
             add(toggle(scenes.motions[s.shape],s.motion,function(v) edit("motion",v) end))
         end
-        if s.shape==scenes.helix then
-            add(slider("Color wave",s.colorWave or 100,0,100,1,"%",function(v) edit("colorWave",v) end))
+        local model=scenes.models[s.shape]
+        if model and model.wave then
+            local name,key=model.wave[1],model.wave[2]
+            add(slider(name,s[key] or 100,0,100,1,"%",function(v) edit(key,v) end))
         end
         add(toggle(if s.shape==scenes.jupiter then "Planet shimmer" else "Shimmer",
             s.shimmer,function(v) edit("shimmer",v) end))

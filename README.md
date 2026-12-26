@@ -148,18 +148,18 @@ open **animals → koi** for two fish circling a pond. under **scene**, adjust h
 
 choose a scene, then adjust it in **scene**. open **image → original colors** to restore its palette without changing the model, size, detail, motion, seasonal effects or glow level. the eight compositions below are stylized animations. [jupiter](#jupiter) uses an orbital model.
 
-| scene | controls |
-|---|---|
-| whirlpool | spiral arms, companion galaxy, tilt |
-| nursery | one to four planets, disk density, tilt |
-| comet | dust tail length, ion tail brightness, nucleus size |
-| binary | separation, orbital tilt, gas stream |
-| helix | shell width, core glow, filaments |
-| sombrero | disk tilt, dust lane, core light |
-| pulsar | axis tilt, beam width, field lines |
-| sun | flares, corona, spots |
+| scene | scene controls | motion slider |
+|---|---|---|
+| whirlpool | spiral arms, companion galaxy, tilt | arm wave |
+| nursery | one to four planets, disk density, tilt | spiral light |
+| comet | dust tail length, ion tail brightness, nucleus size | tail wave |
+| binary | separation, orbital tilt, gas stream | gas pulses |
+| helix | shell width, core glow, filaments | color wave |
+| sombrero | disk tilt, dust lane, core light | disk sweep |
+| pulsar | axis tilt, beam width, field lines | beam pulses |
+| sun | flares, corona, spots | corona wave |
 
-in **helix**, **motion → color wave** sends the accent through the shells. set it to 0% for the original lighting. older helix templates start at 0%. load **templates → helix** for the blue and rose version at full strength.
+open **motion** to adjust the extra lighting in each scene. 100% gives the full effect and 0% restores the original lighting while the scene keeps moving. the eight sliders remember their values independently. the seven new effects default to 100%, including in existing templates. older helix templates without a color wave setting still start at 0%. load **templates → helix** for the blue and rose version at full strength.
 
 each of these eight scenes remembers its own palette, including an accent color. on leaving these scenes, the previous palette returns. all nine scenes share the star controls. use **motion → animate scene** to hold the main figure still while the stars move. the animations run at up to 24 fps. see the [renderer measurements](docs/benchmarks.md#space).
 

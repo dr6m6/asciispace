@@ -52,7 +52,7 @@ static int parse_at(const char *s,double t) {
         a.moon_color[0]=x>>16;a.moon_color[1]=x>>8;a.moon_color[2]=x;
         n=17;
     }
-    if(n==26 && a.shape==HELIX && (unsigned)wave<=100){
+    if(n==26 && a.shape>=WHIRLPOOL && a.shape<=SUN && (unsigned)wave<=100){
         a.color_wave=wave*.01;
         n=25;
     }

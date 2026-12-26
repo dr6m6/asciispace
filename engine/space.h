@@ -30,6 +30,7 @@ static double projection(double x,double y,double t,double *tint){
     double u=.94*x-.341*y,v=.341*x+.94*y;
     double k=0;
     *tint=0;
+    const double wave=scene.color_wave;
     const double first=scene.controls[0],second=scene.controls[1],third=scene.controls[2];
     switch(scene.shape){
     case WHIRLPOOL:{ // Main spiral with a tidal arm pointing at the companion.
@@ -43,6 +44,13 @@ static double projection(double x,double y,double t,double *tint){
         double bridge=gauss((V+36+18*sin((U-84)*.045))/5.)*gauss((U-63)/22)*.42*g;
         if(second*satellite>k)*tint=fade(h+.4);
         k+=second*(satellite+bridge+.25*gauss(d/17));
+        if(wave>0 && k>.025){
+            double R=sqrt(X*X+Y*Y);
+            double a=cos(.115*R-3*t+.025*V);
+            double spark=sq(sq(.5+.5*a));
+            *tint+=wave*(fade(.43*(*tint)+.87*spark)-*tint);
+            k*=1+wave*(.92*spark-.21);
+        }
         break;
     }
     case NURSERY:{ // Protoplanetary disk. Faster inside orbits.
@@ -61,6 +69,12 @@ static double projection(double x,double y,double t,double *tint){
             if(d<9){k+=1.55*gauss(d/2.5)+.39*gauss(d/5);*tint+=fade(1-d/9)*(1-*tint);}
         }
         k+=2*gauss(r/7)+.6*gauss(r/21)+.53*gauss(v/1.1)*gauss(u/37);
+        if(wave>0 && R<135 && R>12){
+            double spiral=cos(2*phi-4*t+.068*R+.52*n);
+            double crest=sq(sq(.5+.5*spiral));
+            *tint+=wave*(fade(.42*(*tint)+.93*crest)-*tint);
+            k*=1+wave*(.92*crest-.22);
+        }
         break;
     }
     case COMET:{ // Dust fan and a narrow, rippling ion tail.
@@ -87,6 +101,13 @@ static double projection(double x,double y,double t,double *tint){
         k=ion+fan*(.6+.9*g);
         if(d<=60) k+=1.85*gauss(d/(1+4*third))+.6*gauss(d/(4+10*third))+.18*gauss(d/27);
         *tint=.5+(*tint-.5)*fade((d-5)/10);
+        if(wave>0 && ion+fan>.002){
+            double a=cos(.125*w-6*t+z*.18+.6*sin(.08*w-2*t));
+            double crest=sq(sq(.5+.5*a));
+            double weight=wave*fade(w/21);
+            *tint+=weight*(fade(.3*(*tint)+.89*crest)-*tint);
+            k*=1+weight*(1.55*crest-.29);
+        }
         break;
     }
     case BINARY:{ // Accretion stream falling onto the compact star of a binary.
@@ -105,6 +126,14 @@ static double projection(double x,double y,double t,double *tint){
         double flow=third*gauss((v-12*sin((u+23)*.059))/4)*fade((u+32)/18)*fade((40-u)/8)*(.44+.25*sin(.32*u-9*t)+.3*g);
         *tint=fade(sun*2+flow);
         k=sun+disc+flow+1.9*gauss(d2/6)+.28*gauss(d2/12);
+        if(wave>0 && k>.02){
+            double pulse=.5+.5*cos(.107*(u-35)-5*t);
+            double stream=sq(sq(pulse))*fade(flow*5);
+            double rim=sq(sq(.5+.5*cos(2*b-5*t+.14*h)))*fade(disc*3);
+            double flash=sq(sq(.5+.5*cos(5*t-.45)))*gauss(d2/19);
+            *tint+=wave*(fade(*tint+.96*rim+flash-.95*stream)-*tint);
+            k*=1+wave*(1.72*stream+.9*rim+flash);
+        }
         break;
     }
     case HELIX:{ // Planetary nebula, two inclined shells and radial knots.
@@ -121,14 +150,14 @@ static double projection(double x,double y,double t,double *tint){
         k=(inner+outer)*(.4+.9*n)*(.27+.5*m+.6*g+.4*third*rays);
         k+=second*(1.6*gauss(r/1.7)+.32*gauss(r/5));
         *tint=fade((shell-40)/22);
-        if(scene.color_wave>0){
+        if(wave>0){
             // Two outward color waves per loop, with a faster luminous crest.
             double a=atan2(y,x);
             double ray=cos(.175*r-3*t+1.6*sin(3*a-2*t)+.75*sin(5*a+t));
-            double wave=.5+.5*cos(.106*r-2*t+2*sin(2*a-t)+.25*ray);
-            double target=fade(.38*(*tint)+.79*wave*wave-.05);
-            *tint+=scene.color_wave*(target-*tint);
-            k*=1+scene.color_wave*(-.15+.22*ray+.60*pow(.5+.5*ray,7));
+            double crest=.5+.5*cos(.106*r-2*t+2*sin(2*a-t)+.25*ray);
+            double target=fade(.38*(*tint)+.79*crest*crest-.05);
+            *tint+=wave*(target-*tint);
+            k*=1+wave*(-.15+.22*ray+.60*pow(.5+.5*ray,7));
         }
         break;
     }
@@ -146,6 +175,12 @@ static double projection(double x,double y,double t,double *tint){
         double lane=V-53*tilt*sqrt(fmax(0,1-sq(U/127)))+2*n;
         k=(core*third+disk)*(1-.96*fade(second*2)*gauss(lane/(.3+4.2*second)))+.15*gauss(V/2)*gauss(U/110);
         *tint=fade(1.0-fabs(V)*.026+.4*g);
+        if(wave>0 && k>.015){
+            double band=.5+.5*cos(.075*U-3*t+.053*V+1.4*gauss(V/15));
+            double crest=sq(sq(band));
+            *tint+=wave*(fade(.27*(*tint)+.9*band*band)-*tint);
+            k*=1+wave*(.9*crest-.21);
+        }
         break;
     }
     case PULSAR:{ // Rotating magnetic axis with opposing beams and field loops.
@@ -163,6 +198,12 @@ static double projection(double x,double y,double t,double *tint){
         }
         k+=1.45*gauss(r/9)+.27*gauss(r/16)+.27*gauss(U/1.3)*gauss(V/88);
         *tint=fade(r/36)*fade(fabs(U)/13);
+        if(wave>0 && k>.01){
+            double pulse=sq(sq(.5+.5*cos(.124*r-6*t)));
+            double arc=fade(fabs(U)/width);
+            *tint+=wave*((arc+(1-2*arc)*pulse)-*tint);
+            k*=1+wave*(1.65*pulse-.32);
+        }
         break;
     }
     case SUN:{ // Solar limb with closed prominence loops and active regions.
@@ -188,6 +229,12 @@ static double projection(double x,double y,double t,double *tint){
             }
         }
         *tint=fade(.6-limb*.12-.44*n);
+        if(wave>0 && k>.01){
+            double zone=.5+.5*cos(3*a-2*t+.14*limb+3*n);
+            double flare=sq(sq(zone))*fade((limb+39)/33);
+            *tint+=wave*(fade(.16+.96*flare+.42*zone*fade(r/26)+.2*n)-*tint);
+            k*=1+wave*(flare*(.52+1.6*fade(limb/8))-.14);
+        }
         break;
     }
     }

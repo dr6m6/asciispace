@@ -198,6 +198,26 @@ static void check_models(void){
             draw(second,W,H,.8,NULL);
             assert(memcmp(first,second,sizeof first));
         }
+        // A missing field and zero must both match the original projection.
+        char effect[272];
+        snprintf(effect,sizeof effect,"%s 101",line);
+        assert(!parse(effect));
+        snprintf(effect,sizeof effect,"%s 100",line);
+        if(id==KOI){
+            assert(!parse(effect));
+        } else {
+            assert(parse(effect) && scene.color_wave==1);
+            draw(second,W,H,.8,NULL);
+            assert(memcmp(first,second,sizeof first));
+            snprintf(effect,sizeof effect,"%s 0",line);
+            assert(parse(effect) && scene.color_wave==0);
+            draw(second,W,H,.8,NULL);
+            assert(!memcmp(first,second,sizeof first));
+            snprintf(effect,sizeof effect,"%s 50",line);
+            assert(parse(effect) && scene.color_wave==.5);
+            draw(second,W,H,.8,NULL);
+            assert(memcmp(first,second,sizeof first));
+        }
         scene.motion=0;
         assert(!animated());
         scene.stars=MAX_STARS;
@@ -210,20 +230,6 @@ static void check_models(void){
         draw(second,W,H,1.3,NULL);
         assert(!memcmp(first,second,sizeof first));
     }
-    // A missing wave field preserves the original 25-field Helix projection.
-    const char *helix="30 5 100 0 0 0 80 24 000000 3 81FBFF 2349AE FFFFFF 100 0 1 100 1 1 0 FF7397 FFFFFF 100 100 100";
-    assert(parse(helix) && scene.color_wave==0);
-    draw(first,W,H,1,NULL);
-    snprintf(line,sizeof line,"%s 0",helix);
-    assert(parse(line));
-    draw(second,W,H,1,NULL);
-    assert(!memcmp(first,second,sizeof first));
-    snprintf(line,sizeof line,"%s 100",helix);
-    assert(parse(line) && scene.color_wave==1);
-    draw(second,W,H,1,NULL);
-    assert(memcmp(first,second,sizeof first));
-    snprintf(line,sizeof line,"%s 101",helix);
-    assert(!parse(line));
     // The outer planet clears the projected disk at the maximum tilt.
     assert(parse("27 5 100 0 0 0 80 120 000000 4 ABCDEF 765432 FFFFFF 100 0 1 100 7 1 0 FF9372 FFFFFF 4 100 200"));
     double tint;

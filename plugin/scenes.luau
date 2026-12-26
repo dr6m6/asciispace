@@ -16,21 +16,21 @@ scenes.coats={
 -- Each model supplies the original background, ink, glow and accent.
 -- The three controls follow the same order as the projection in space.h.
 scenes.models={
-    [27]={name="Whirlpool",colors={"#030711","#C0EFFF","#4169CF","#FFDB9C"},
+    [27]={name="Whirlpool",wave={"Arm wave","armWave"},colors={"#030711","#C0EFFF","#4169CF","#FFDB9C"},
         controls={{"Arm density","arms"},{"Companion","companion"},{"Tilt","spiralTilt"}}},
-    [28]={name="Nursery",colors={"#080712","#FFCB98","#B85A43","#CFEEFF"},
+    [28]={name="Nursery",wave={"Spiral light","spiralLight"},colors={"#080712","#FFCB98","#B85A43","#CFEEFF"},
         controls={{"Planets","planets",4},{"Disk density","diskDensity"},{"Tilt","diskTilt"}}},
-    [29]={name="Comet",colors={"#020910","#83DCFF","#1183AC","#FFDFA7"},
+    [29]={name="Comet",wave={"Tail wave","tailWave"},colors={"#020910","#83DCFF","#1183AC","#FFDFA7"},
         controls={{"Dust tail","dustTail"},{"Ion tail","ionTail"},{"Nucleus","nucleus"}}},
-    [30]={name="Binary",colors={"#080410","#ADEDFF","#3159E8","#FF7846"},
+    [30]={name="Binary",wave={"Gas pulses","gasPulses"},colors={"#080410","#ADEDFF","#3159E8","#FF7846"},
         controls={{"Separation","separation"},{"Orbit tilt","binaryTilt"},{"Gas stream","gasStream"}}},
-    [scenes.helix]={name="Helix",colors={"#030610","#81FBFF","#2349AE","#FF7397"},
+    [scenes.helix]={name="Helix",wave={"Color wave","colorWave"},colors={"#030610","#81FBFF","#2349AE","#FF7397"},
         controls={{"Shell width","shellWidth"},{"Core glow","coreGlow"},{"Filaments","filaments"}}},
-    [32]={name="Sombrero",colors={"#060610","#97AFFF","#684887","#FFDC99"},
+    [32]={name="Sombrero",wave={"Disk sweep","diskSweep"},colors={"#060610","#97AFFF","#684887","#FFDC99"},
         controls={{"Disk tilt","galaxyTilt"},{"Dust lane","dustLane"},{"Core light","coreLight"}}},
-    [33]={name="Pulsar",colors={"#030411","#ACFFFF","#2479FF","#CE7CFF"},
+    [33]={name="Pulsar",wave={"Beam pulses","beamPulses"},colors={"#030411","#ACFFFF","#2479FF","#CE7CFF"},
         controls={{"Axis tilt","axisTilt"},{"Beam width","beamWidth"},{"Field lines","fieldLines"}}},
-    [34]={name="Sun",colors={"#0C0305","#FF7240","#DE3611","#FFE6A3"},
+    [34]={name="Sun",wave={"Corona wave","coronaWave"},colors={"#0C0305","#FF7240","#DE3611","#FFE6A3"},
         controls={{"Flares","flares"},{"Corona","corona"},{"Sunspots","sunspots"}}},
     [scenes.koi]={name="Koi",colors={"#020910","#9EFFF4","#167BB2","#FF8151"},
         controls={{"Tail sweep","tailSweep"},{"Markings","markings"},{"Ripples","ripples"}}},
@@ -169,7 +169,7 @@ function scenes.encode(s)
             for _,control in ipairs(model.controls) do
                 line..=string.format(" %d",s[control[2]] or control[3] or 100)
             end
-            if s.shape==scenes.helix then line..=string.format(" %d",s.colorWave or 100) end
+            if model.wave then line..=string.format(" %d",s[model.wave[2]] or 100) end
         elseif (s.orbitSpeed or 1)>1 then
             local orbit=noctalia.state.get("orbitClock")
             line..=string.format(" %d %.9f %.6f",s.orbitSpeed,orbit.at,orbit.utc)
@@ -183,13 +183,14 @@ function scenes.valid(s)
     end
     if type(s)~="table" or not scenes.names[s.shape] then return false end
     for _,model in pairs(scenes.models) do
+        local amount=model.wave and s[model.wave[2]]
+        if amount~=nil and not between(amount,0,100) then return false end
         for _,c in ipairs(model.controls) do
             local v=s[c[2]]
             if v~=nil and not between(v,if c[3] then 1 else 0,c[3] or 200) then return false end
         end
     end
     return between(s.color,1,6)
-        and (s.colorWave==nil or between(s.colorWave,0,100))
         and (s.run==nil or type(s.run)=="boolean")
         and (s.interact==nil or type(s.interact)=="boolean")
         and (s.swim==nil or type(s.swim)=="boolean")

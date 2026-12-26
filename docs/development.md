@@ -34,7 +34,7 @@ the two animation clocks keep their phase across speed edits. the fourth field s
 
 the designs draw on the geometry of [spiral and edge-on galaxies](https://science.nasa.gov/universe/galaxies/types/) and [comet tails](https://science.nasa.gov/solar-system/comets/facts/). these animations loop in 12 seconds at 100% speed. the astronomical position calculations below are specific to jupiter. the other eight reuse the five sky fields with an accent instead of the moon color, then append the three controls in the order defined in [scenes.luau](../plugin/scenes.luau).
 
-helix appends a percentage after the three controls. zero or an absent field retains the old lighting. the two color waves and three light crests use the same phase as the shell motion.
+all eight projections accept a lighting percentage after the three controls. the studio stores a separate value per scene and sends only the active one. zero or an absent field in the renderer input retains the original lighting. the effects use the existing projection grid and motion phase, so the renderer can still cache a stationary scene while the stars move.
 
 ### animals
 

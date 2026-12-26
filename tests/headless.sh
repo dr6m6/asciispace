@@ -288,17 +288,13 @@ for shape in {27..34}; do
     click $((575+i%3*135)) $((665+i/3*38))
     grep -q "\"shape\":$shape" "$session"
     grep -q "^$((shape-1)) " "$dir/scene"
-    if [[ $shape == 31 ]]; then
-        test "$(head -1 "$dir/scene" | wc -w)" -eq 26
-        click 1110 318
-        grim "$HOME/helix-motion.png"
-        click 1150 414
-        grep -q '"colorWave":' "$session"
-        test "$(head -1 "$dir/scene" | cut -d' ' -f26)" -lt 100
-        click 1185 318
-    else
-        test "$(head -1 "$dir/scene" | wc -w)" -eq 25
-    fi
+    test "$(head -1 "$dir/scene" | wc -w)" -eq 26
+    test "$(head -1 "$dir/scene" | cut -d' ' -f26)" -eq 100
+    click 1110 318
+    grim "$HOME/motion-$shape.png"
+    click 1150 414
+    test "$(head -1 "$dir/scene" | cut -d' ' -f26)" -lt 100
+    click 1185 318
     grim "$HOME/space-$shape.png"
 done
 # Koi has its own motion and water controls, independent of the sky.
