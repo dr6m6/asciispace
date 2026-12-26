@@ -24,6 +24,7 @@ Examples
   asciispace set moth size=94 motionSpeed=70 glowLevel=135
   asciispace set koi fps=24 ink='#9efff4'
   asciispace set cat interact=true tracks=true
+  asciispace set image sourceColors=true
   asciispace status --json`
 
 function usage() {
@@ -47,6 +48,7 @@ function configure(scene,args) {
   for (const arg of args) {
     const [key,value,...extra] = arg.split('=')
     if (!value || extra.length || key==='id' || !Object.hasOwn(scene,key)) usage()
+    if (scene.id==='image' && (key==='ink' || key==='glow')) scene.sourceColors=false
     scene[key] = value==='true' ? true : value==='false' ? false : /^-?\d+$/.test(value) ? Number(value) : value
   }
   return scene

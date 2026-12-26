@@ -32,7 +32,7 @@ struct scene {
     int planet_count,shoal,route;
     unsigned char moon_color[3],star_color[3];
     int detail,glow_level,invert,motion,motion_speed;
-    int framing,align_x,align_y;
+    int framing,align_x,align_y,original_colors;
     unsigned char snow_color[3];
     unsigned char colors[2][3];
 };
@@ -42,12 +42,12 @@ static int load_picture(void);
 static int parse_at(const char *s,double t) {
     struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220,.controls={1,1,1},.planet_count=4,.route=100,
                     .framing=IMAGE_FIT,.align_x=50,.align_y=50};
-    int first,mode,x,y,wave;
+    int first,mode,x,y,wave,image_tail;
     double second,third;
     unsigned ink,glow,moon,star,snow=0xf4f7ff;
-    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %6x %6x %d %lf %lf %d",&a.shape,&a.palette,&a.size,
+    int n=sscanf(s,"%d %d %d %d %d %d %d %d %6x %d %6x %6x %6x %d %d %d %d %d %d %d %n%6x %6x %d %lf %lf %d",&a.shape,&a.palette,&a.size,
                &a.season,&a.shimmer,&a.snow,&a.speed,&a.fps,&a.background,&a.detail,&ink,&glow,&snow,&a.glow_level,
-               &a.invert,&a.motion,&a.motion_speed,&mode,&x,&y,&moon,&star,
+               &a.invert,&a.motion,&a.motion_speed,&mode,&x,&y,&image_tail,&moon,&star,
                &first,&second,&third,&wave);
     if((n==19 || (n==20 && (unsigned)y<=1)) && is_pet(a.shape) && (unsigned)mode<=1 && (unsigned)x<=0xffffff){
         a.tracks=n==19 || y; a.interact=mode;a.stars=0;a.custom_sky=1;
@@ -82,8 +82,14 @@ static int parse_at(const char *s,double t) {
         n=22;
     }
     // Fields after motion speed belong to the selected scene type.
-    if(n==20 && a.shape==6 && mode>=IMAGE_FIT && mode<=IMAGE_STRETCH &&
+    if((n==20 || n==21) && a.shape==6 && mode>=IMAGE_FIT && mode<=IMAGE_STRETCH &&
        (unsigned)x<=100 && (unsigned)y<=100){
+        // The optional flag shares a position with a hex color for space scenes.
+        const char *flag=s+image_tail;
+        if(*flag){
+            if((*flag!='0' && *flag!='1') || flag[1+strspn(flag+1," \t\r\n")]) return 0;
+            a.original_colors=*flag=='1';
+        }
         a.framing=mode; a.align_x=x; a.align_y=y;
         n=17;
     }

@@ -1,7 +1,7 @@
 import {execFile, spawn} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
-import {closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync,
-  renameSync, rmdirSync, rmSync, writeFileSync} from 'node:fs'
+import {closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync,
+  readSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {dirname, isAbsolute, join} from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -185,11 +185,31 @@ function checkedPalettes(list) {
     return item
   })
 }
+// Keep image.gray and the template's gray field compatible with old P5 files.
+// P6 stores the original RGB samples even while a palette is in use.
+const maxPicture = 1280*720*3+32
+const maxEncoded = 4*Math.ceil(maxPicture/3)
+function pictureType(bytes,length=bytes.length) {
+  const header = /^(P[56])\n(\d{1,4}) (\d{1,4})\n255\n/.exec(bytes.toString('latin1',0,32))
+  if (!header || +header[2]<1 || +header[3]<1 || +header[2]>1280 || +header[3]>720) return
+  const channels = header[1]==='P6' ? 3 : 1
+  if (header[0].length+header[2]*header[3]*channels===length) return header[1]
+}
 function checkedPicture(bytes) {
-  const header = /^P5\n(\d{1,4}) (\d{1,4})\n255\n/.exec(bytes.subarray(0,32).toString('latin1'))
-  if (!header || +header[1]<1 || +header[2]<1 || +header[1]>1280 || +header[2]>720 ||
-      header[0].length+header[1]*header[2]!==bytes.length) throw new Error('Invalid brightness map')
+  if (!pictureType(bytes)) throw new Error('Invalid stored picture')
   return bytes
+}
+function storedPictureType() {
+  // The studio polls status. Read only the header, never the whole image.
+  let fd
+  try {
+    fd = openSync(image,'r')
+    const header = Buffer.alloc(32)
+    readSync(fd,header)
+    return pictureType(header,fstatSync(fd).size)
+  } catch (error) {
+    if (error.code!=='ENOENT') throw error
+  } finally { if (fd!==undefined) closeSync(fd) }
 }
 
 // Feed just the selected image through pipes. No format probing of arbitrary
@@ -201,10 +221,10 @@ async function convert(bytes) {
     /^52494646.{8}57454250$/.test(prefix) ? 'webp' : null
   if (!codec) throw new Error('Choose a PNG, JPEG or WebP picture.')
   const args = ['-v','error','-nostdin','-protocol_whitelist','pipe','-threads','1','-f','image2pipe',
-    '-c:v',codec,'-i','pipe:0','-frames:v','1','-vf','scale=1280:720:force_original_aspect_ratio=decrease:flags=lanczos,format=gray',
-    '-c:v','pgm','-f','image2pipe','pipe:1']
+    '-c:v',codec,'-i','pipe:0','-frames:v','1','-vf','scale=1280:720:force_original_aspect_ratio=decrease:flags=lanczos,format=rgb24',
+    '-c:v','ppm','-f','image2pipe','pipe:1']
   const result = await new Promise((resolve,reject)=>{
-    const child = execFile('ffmpeg',args,{encoding:'buffer',timeout:15000,maxBuffer:921632},(error,stdout)=>{
+    const child = execFile('ffmpeg',args,{encoding:'buffer',timeout:15000,maxBuffer:maxPicture},(error,stdout)=>{
       if (error) reject(new Error(error.code==='ENOENT' ? 'Install FFmpeg to import pictures.' : 'Cannot decode this picture.'))
       else resolve(stdout)
     })
@@ -219,13 +239,16 @@ export async function status() {
   mkdir(templates)
   const saved = readJSON(session,{scene:defaults('moth')})
   const scene = validate(saved.scene)
+  const format = storedPictureType()
+  if (scene.id==='image' && format!=='P6') scene.sourceColors=false
   const record = readJSON(processFile)
   const enabled = alive(record)
   const {backend,width,height} = enabled ? record : display()
   const names = readdirSync(templates).filter(f=>/^[\w-]+\.json$/.test(f))
     .map(f=>Buffer.from(f.slice(0,-5),'base64url').toString('utf8')).sort((a,b)=>a.localeCompare(b))
   return {scene,enabled,backend,width,height,autostart:read(autostart)?.split('\n').includes(managed)??false,
-    templates:names,palettes:checkedPalettes(readJSON(paletteFile,[])),hasImage:existsSync(image),orbit:orbitFor(scene,saved.orbit)}
+    templates:names,palettes:checkedPalettes(readJSON(paletteFile,[])),hasImage:!!format,hasSourceColors:format==='P6',
+    orbit:orbitFor(scene,saved.orbit)}
 }
 
 export async function update(edit) {
@@ -241,15 +264,22 @@ export async function update(edit) {
     const old = await status()
     const enabled = edit.enabled??old.enabled
     let scene = edit.scene===undefined ? old.scene : validate(edit.scene)
-    if (picture) scene = defaults('image')
+    if (picture) scene = {...defaults('image'),sourceColors:true}
     if (edit.load!==undefined) {
-      const entry = readJSON(templateFile(edit.load))
+      const path = templateFile(edit.load)
+      if (statSync(path,{throwIfNoEntry:false})?.size>maxEncoded+128*1024) throw new Error('Template too large')
+      const entry = readJSON(path)
       if (!entry) throw new Error('Template not found')
       scene = validate(entry.scene)
-      if (scene.id==='image') picture = checkedPicture(Buffer.from(entry.gray,'base64'))
+      if (scene.id==='image') {
+        if (typeof entry.gray!=='string' || entry.gray.length>maxEncoded) throw new Error('Invalid stored picture')
+        picture = checkedPicture(Buffer.from(entry.gray,'base64'))
+      }
     }
     if (scene.id==='image' && !picture && !old.hasImage && (enabled || edit.scene!==undefined || edit.save!==undefined))
       throw new Error('Import a picture first.')
+    if (scene.sourceColors && !(picture ? pictureType(picture)==='P6' : old.hasSourceColors))
+      throw new Error('Choose the original image again to use its colors.')
     const orbit = orbitFor(scene,edit.load===undefined ? old.orbit : null)
     const line = encode(scene,orbit)
     const save = edit.save!==undefined ? templateFile(edit.save) : null

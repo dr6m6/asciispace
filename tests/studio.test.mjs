@@ -145,6 +145,29 @@ test('import accepts a local image without starting the wallpaper',
     assert.equal(state.enabled,false)
   })
 
+test('restoring source colors reproduces the imported preview and PNG after recoloring',
+  {skip:!built || !!spawnSync('ffmpeg',['-version']).error},async t=>{
+    const {root,ask} = studio(t)
+    const path = join(root,'color.png')
+    writeFileSync(path,png(Buffer.alloc(12,Buffer.from([220,120,40])),2))
+    const {state:{scene}} = await ask({op:'import',path})
+    const preview = {op:'preview',scene,time:0,crop:true}
+    const original = await ask(preview)
+    const hasOrange = frame=>{
+      for (let i=54;i<frame.length;i+=4) if (frame.readUIntLE(i,3)===0xdc7828) return true
+      return false
+    }
+    assert.ok(hasOrange(original))
+    const output = {op:'export',scene,time:0,width:1920}
+    const exported = await ask(output)
+    const recolored = {...scene,sourceColors:false,ink:'#00ff00',glow:'#000000'}
+    const {state} = await ask({op:'update',edit:{scene:recolored}})
+    assert.ok(!hasOrange(await ask({...preview,scene:state.scene})))
+    const restored = {...state.scene,sourceColors:true}
+    assert.deepEqual(await ask({...preview,scene:restored}),original)
+    assert.deepEqual(await ask({...output,scene:restored}),exported)
+  })
+
 test('preview returns BMP and export encodes the requested scene and time as PNG',{skip:!built},async t=>{
   const {root,ask} = studio(t)
   const scene = {id:'moth',ink:'#ff0088'}

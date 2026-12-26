@@ -264,11 +264,13 @@ saving a palette also keeps custom moon and star colors. star a palette to mark 
 
 ![the same moth in mono, paper, frost and dusk as the palette changes](docs/demos/palettes.gif)
 
-under **image**, pick colors with the rgb sliders, a hex value or the system picker. glow ranges from 0% to 200%. **invert image** flips the brightness of an imported picture and keeps your palette and seasonal colors.
+under **image**, pick colors with the rgb sliders, a hex value or the system picker. glow ranges from 0% to 200%. **invert image** turns a photo into a negative. with a palette, it flips the brightness and keeps your chosen colors.
 
-want to keep the whole scene? save a **template**. it includes the brightness map for an imported picture. the first three templates appear below the preview.
+want to keep the whole scene? save a **template**. it includes a resized color copy of the imported picture. the first three templates appear below the preview.
 
 ### use a picture
+
+new photos start in their own colors. choose a palette or edit **text** or **glow** to recolor the letters. click **image → original colors** to bring back the photo's colors, reset the background and turn off inversion. framing, detail and motion stay as you set them. for a photo saved before 0.15.0, choose the original file again once. older templates contain only brightness data.
 
 choose **use wallpaper** to import noctalia's current static wallpaper, or **choose image** to browse png, jpeg and webp files. paste a file or directory path and press enter. the browser accepts relative paths, absolute paths, `~/` and local `file://` urls. it offers back and forward navigation, mounted drives, gtk bookmarks, hidden files and a list view that skips thumbnails.
 

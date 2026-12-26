@@ -17,6 +17,86 @@ static void fixture(int w,int h,int legacy){
 }
 
 #define PHOTO "6 1 100 0 0 0 100 30 000000 3 ff0000 0000ff ffffff 100 0 0 100"
+static void raster(const char *header,const unsigned char *data,size_t size){
+    FILE *f=fopen("image.gray","wb");
+    assert(f && fputs(header,f)>=0);
+    assert(fwrite(data,1,size,f)==size && !fclose(f));
+}
+
+static void check_original_colors(void){
+    // The first sample is itself a newline. Neither it nor the last blue
+    // channel may be lost when reading the header and checking the length.
+    const unsigned char color[]={10,171,47,190,56,211};
+    const unsigned char gray[]={109,114};
+    const unsigned rgb[]={0x0aab2f,0xbe38d3};
+    const char *header="P6\n2 1\n255\n";
+    raster(header,color,sizeof color-1);
+    assert(!parse(PHOTO));
+    raster("P6\n1 1\n255\n",color,sizeof color);
+    assert(!parse(PHOTO));
+    raster("P6\n2 1\n65535\n",color,sizeof color);
+    assert(!parse(PHOTO));
+    raster(header,color,sizeof color);
+    assert(!parse(PHOTO " 3 50 50 2") && !parse(PHOTO " 3 50 50 -1"));
+    assert(!parse(PHOTO " 3 50 50 1.5") && !parse(PHOTO " 3 50 50 1 0"));
+    assert(parse(PHOTO " 3 50 50") && !scene.original_colors);
+    assert(picture.w==2 && picture.h==1 && !memcmp(picture.gray,gray,sizeof gray));
+    enum {w=96,h=72};
+    uint32_t palette[w*h],still[w*h];
+    draw(palette,w,h,0,NULL);
+    assert(parse(PHOTO " 3 50 50 0") && !scene.original_colors);
+    draw(pixels,w,h,0,NULL);
+    assert(!memcmp(palette,pixels,sizeof palette));
+    assert(parse(PHOTO " 3 50 50 1\n") && scene.original_colors);
+    for(int detail=1;detail<=4;detail++) for(int invert=0;invert<=1;invert++){
+        scene.detail=detail;
+        scene.invert=invert;
+        scene.glow_level=invert?200:100;
+        draw(pixels,w,h,0,NULL);
+        int letters[2]={0},halos[2]={0};
+        for(int i=0;i<w*h;i++){
+            int side=i%w>=w/2;
+            unsigned ink=rgb[side]^(invert?0xffffff:0);
+            unsigned char tint[]={ink>>16,ink>>8,ink};
+            unsigned halo=blend(0,tint,invert?210:105);
+            assert(pixels[i]==ink || pixels[i]==halo);
+            letters[side]+=pixels[i]==ink;
+            halos[side]+=pixels[i]==halo;
+        }
+        assert(letters[0] && letters[1] && halos[0] && halos[1]);
+    }
+    scene.invert=0;
+    scene.glow_level=0;
+    scene.framing=IMAGE_CROP;
+    for(int side=0;side<=1;side++){
+        scene.align_x=side*100;
+        draw(pixels,w/2,h,0,NULL);
+        int letters=0;
+        for(int i=0;i<w*h/2;i++){
+            assert(!pixels[i] || pixels[i]==rgb[side]);
+            letters+=pixels[i]!=0;
+        }
+        assert(letters && letters<w*h/2);
+    }
+    scene.shimmer=1;
+    draw(still,w,h,0,NULL);
+    draw(pixels,w,h,2.3,NULL);
+    assert(memcmp(still,pixels,sizeof still));
+
+    // Old imports use the same palette as an equivalent PPM. Explicitly
+    // selecting source colors must never pick up the preceding photograph.
+    raster("P5\n2 1\n255\n",gray,sizeof gray);
+    assert(parse(PHOTO " 3 50 50"));
+    draw(pixels,w,h,0,NULL);
+    assert(!memcmp(palette,pixels,sizeof palette));
+    assert(parse(PHOTO " 3 50 50 1"));
+    draw(pixels,w,h,0,NULL);
+    for(int i=0;i<w*h;i++){
+        unsigned value=gray[i%w>=w/2];
+        assert(pixels[i]==value*0x010101 || pixels[i]==value*105/255*0x010101);
+    }
+}
+
 static void check_framing(void){
     fixture(360,720,0);
     assert(parse(PHOTO) && scene.framing==IMAGE_FIT && scene.align_x==50 && scene.align_y==50);
@@ -68,6 +148,7 @@ static void check_framing(void){
 int main(void){
     char dir[]="build/picture.XXXXXX";
     assert(mkdtemp(dir) && !chdir(dir));
+    check_original_colors();
     check_framing();
     fixture(1280,720,0);
     assert(parse("6 2 100 0 0 0 100 30 000000 3 ff0000 0000ff"));

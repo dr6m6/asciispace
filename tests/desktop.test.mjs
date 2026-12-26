@@ -52,7 +52,12 @@ test('standalone catalogue covers the renderer IDs with stable settings and vali
   assert.match(encode({id:'koi',motes:12}),/ 1 1 12 FF8151 94D1FA 100 100 100$/)
   assert.match(encode({id:'manta',wingStroke:135}),/ 24 100 135 9DFCF8 276578 135 100 100$/)
   assert.match(encode({id:'nursery',stars:false}),/ 7 1 0 CFEEFF BCD3FF 4 100 100 100$/)
-  assert.match(encode({id:'image',framing:2,alignX:17}),/ 2 17 50$/)
+  assert.match(encode({id:'image',framing:2,alignX:17}),/ 2 17 50 0$/)
+  const picture = encode({id:'image',sourceColors:true}).split(' ')
+  assert.equal(picture.length,21)
+  assert.equal(picture[20],'1')
+  assert.throws(()=>validate({id:'image',sourceColors:1}))
+  assert.throws(()=>validate({id:'moth',sourceColors:true}))
 })
 
 test('XDG state, palettes, nested template names and orbit anchors are independent of Noctalia',async t=>{
@@ -111,23 +116,64 @@ test('simultaneous template edits survive a stale writer and a recycled PID',asy
   assert.equal((await update({enabled:false})).enabled,false)
 })
 
-test('an image template embeds the brightness map and restores the original after a new import',
+test('a full-size P6 template preserves the RGB data across palette changes and a new import',
   {skip:!!spawnSync('ffmpeg',['-version']).error},async t=>{
     const {dir,update} = await isolated(t)
     const path = join(dir,'image.gray')
-    const first = await update({image:png(Buffer.alloc(12,80),2)})
+    const first = await update({image:png(Buffer.alloc(16*9*3,Buffer.from([220,120,40])),16)})
     const original = readFileSync(path)
     assert.equal(first.hasImage,true)
+    assert.equal(first.hasSourceColors,true)
     assert.equal(first.scene.id,'image')
-    assert.match(original.subarray(0,20).toString(),/^P5\n720 720\n255\n/)
-    await update({save:'photo',scene:{...first.scene,invert:true,framing:2,alignX:17}})
+    assert.equal(first.scene.sourceColors,true)
+    const header = 'P6\n1280 720\n255\n'
+    assert.equal(original.toString('ascii',0,header.length),header)
+    assert.equal(original.length,header.length+1280*720*3)
+    assert.deepEqual([...original.subarray(header.length,header.length+3)],[220,120,40])
+    await update({save:'photo',scene:{...first.scene,invert:true,framing:2,alignX:17,sourceColors:false}})
     await update({image:png(Buffer.alloc(12,150),2)})
     assert.notDeepEqual(readFileSync(path),original)
     const loaded = await update({load:'photo'})
     assert.equal(loaded.scene.alignX,17)
     assert.equal(loaded.scene.invert,true)
+    assert.equal(loaded.scene.sourceColors,false)
+    assert.equal(loaded.hasSourceColors,true)
+    const restored = await update({scene:{...loaded.scene,sourceColors:true},save:'original'})
+    assert.equal(restored.scene.sourceColors,true)
+    assert.equal((await update({load:'original'})).scene.sourceColors,true)
     assert.deepEqual(readFileSync(path),original)
   })
+
+test('older P5 imports and templates remain usable without claiming unavailable colors',async t=>{
+  const {root,dir,status,update} = await isolated(t)
+  await status()
+  const bytes = Buffer.concat([Buffer.from('P5\n2 1\n255\n'),Buffer.from([80,220])])
+  const image = join(dir,'image.gray')
+  const scene = {id:'image',invert:true,alignY:38}
+  const folder = join(root,'data','asciispace','templates')
+  const template = join(folder,Buffer.from('old').toString('base64url')+'.json')
+  writeFileSync(image,bytes)
+  writeFileSync(join(dir,'session.json'),JSON.stringify({scene}))
+  writeFileSync(template,JSON.stringify({scene,gray:bytes.toString('base64')}))
+  const saved = await status()
+  assert.equal(saved.hasImage,true)
+  assert.equal(saved.hasSourceColors,false)
+  assert.equal(saved.scene.sourceColors,false)
+  await update({save:'copy'})
+  await update({scene:{id:'moth'}})
+  for (const load of ['old','copy']) {
+    const loaded = await update({load})
+    assert.deepEqual(loaded.scene,saved.scene)
+    assert.equal(loaded.hasSourceColors,false)
+    assert.deepEqual(readFileSync(image),bytes)
+  }
+  await assert.rejects(update({scene:{...saved.scene,sourceColors:true}}),/original image again/)
+  for (const bad of [Buffer.from('P6\n2 1\n255\nxx'),Buffer.from('P5\n1 1\n255\nxxx'),Buffer.alloc(3*1280*720+40)]) {
+    writeFileSync(template,JSON.stringify({scene,gray:bad.toString('base64')}))
+    await assert.rejects(update({load:'old'}),/Invalid stored picture/)
+    assert.deepEqual(readFileSync(image),bytes)
+  }
+})
 
 test('the compiled renderer accepts every standalone scene and hot reloads outside the plugin',
   {skip:!existsSync(renderer)},async t=>{

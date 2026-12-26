@@ -444,6 +444,7 @@ click 792 386
 sleep .4
 grep -q '"shape":7' "$session"
 grep -q '"imageVersion":2' "$session"
+grep -q '"sourceColors":true' "$session"
 grim "$HOME/import.png"
 click 810 605
 sleep .4
@@ -453,6 +454,16 @@ grep -q '"detail":4' "$session"
 grep -q '"size":94' "$session"
 click 1385 626
 grep -q '"invert":true' "$session"
+click 1360 318
+click 1324 450
+grep -q '"sourceColors":false' "$session"
+click 990 318
+click 1175 754
+grep -q '"sourceColors":true' "$session"
+grep -q '"invert":false' "$session"
+grep -q '"detail":4' "$session"
+grep -q '"size":94' "$session"
+click 1385 626
 click 1180 579
 click 1330 369
 grep -q '"framing":3' "$session"
@@ -505,6 +516,7 @@ grim "$HOME/color.png"
 click 1080 556
 click 1377 370
 grep -q '"ink":"#' "$session"
+grep -q '"sourceColors":false' "$session"
 click 995 415
 click 1100 612
 click 1377 370
@@ -518,7 +530,7 @@ grim "$HOME/motion.png"
 # Image motion has no shape-specific toggle.
 drag 489 1370
 grep -q '"fps":120' "$session"
-# Picking a scene changes only its ID. Reimport also advances imageVersion.
+# Import starts with the photo's own colors, keeping the previous framing.
 cp "$session" "$HOME/custom.json"
 cp "$dir/scene" "$HOME/custom-clock"
 click 565 624
@@ -541,7 +553,8 @@ before=read(home/"custom.json")
 assert before["snow"]==44 and before["speed"]==1 and before["motionSpeed"]==80
 for name,shape in (("luna",8),("peaks",25)):
     assert read(home/f"custom-{name}.json")==dict(before,shape=shape)
-assert read(root/"session.json")==dict(before,imageVersion=before["imageVersion"]+1)
+assert read(root/"session.json")==dict(before,imageVersion=before["imageVersion"]+1,
+                                       sourceColors=True,invert=False,bg="#020308")
 def clock(p):
     return list(map(float,p.read_text().splitlines()[1].split()[1:]))
 a,m,s=clock(home/"custom-clock")
@@ -560,15 +573,15 @@ saved=json.loads((root/"templates.json").read_text())["items"]
 assert [s["scene"]["shape"] for s in saved]==[7,26]
 assert saved[1]["name"]=="My scene" and saved[0]["scene"]["fps"]==120
 image=saved[0]["scene"]
-assert image["detail"]==4 and image["glowLevel"]==200 and image["invert"]
+assert image["detail"]==4 and image["glowLevel"]==200 and not image["invert"] and image["sourceColors"]
 assert image["ink"]!=image["snowColor"] and image["snowColor"]!="#F4F7FF"
 assert image["speed"]!=image["motionSpeed"]==80
 settings,clock=(root/"scene").read_text().splitlines()
 assert clock.split()[0]=="clock" and float(clock.split()[1])>0
 assert all(float(x)>0 for x in clock.split()[2:])
 assert (image["framing"],image["alignX"],image["alignY"],image["size"])==(2,50,100,200)
-assert settings.split()[-10:]==[image[k][1:] for k in ("ink","glow","snowColor")]+["200","1","0","80","2","50","100"]
-assert (root/"image.gray").read_bytes().startswith(b"P5\n1280 720\n255\n")
+assert settings.split()[-11:]==[image[k][1:] for k in ("ink","glow","snowColor")]+["200","0","0","80","2","50","100","1"]
+assert (root/"image.gray").read_bytes().startswith(b"P6\n1280 720\n255\n")
 assert (root/"image.gray").read_bytes()==(root/"template-2.gray").read_bytes()
 PYTEST
 click 1383 367

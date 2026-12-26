@@ -9,9 +9,9 @@ Use the x86-64 archive on Linux with glibc 2.38 or newer, Wayland client and cur
 The native studio starts with version 0.14.0. Download the Linux archive and matching checksum from [releases](https://github.com/dr6m6/asciispace/releases), then run these commands in the download directory.
 
 ```sh
-sha256sum -c asciispace-0.14.0-linux-x86_64.tar.gz.sha256
-tar -xzf asciispace-0.14.0-linux-x86_64.tar.gz
-cd asciispace-0.14.0-linux-x86_64
+sha256sum -c asciispace-0.15.0-linux-x86_64.tar.gz.sha256
+tar -xzf asciispace-0.15.0-linux-x86_64.tar.gz
+cd asciispace-0.15.0-linux-x86_64
 bin/asciispace list
 bin/asciispace
 ```

@@ -1,21 +1,29 @@
-// FFmpeg's binary PGM preserves the image bounds, with no wallpaper padding.
+// FFmpeg writes one binary RGB24 PPM or an older grayscale PGM.
+#include <ctype.h>
 #define PIC_W 1280
 #define PIC_H 720
 static struct {
     int w,h;
     unsigned char gray[PIC_W*PIC_H];
+    unsigned char rgb[PIC_W*PIC_H][3];
 } picture;
 
 static int load_picture(void) {
     FILE *f=fopen("image.gray","rb");
     if(!f) return 0;
-    int w=0,h=0,ok=0;
-    if(fscanf(f,"P5\n%5d %5d\n255",&w,&h)==2 && fgetc(f)=='\n' &&
-       w>0 && w<=PIC_W && h>0 && h<=PIC_H){
-        size_t n=w*h;
-        ok=fread(picture.gray,1,n,f)==n && fgetc(f)==EOF;
-    }
-    if(!ok){
+    int w=0,h=0,ok=0,maxval;
+    int magic=fgetc(f),kind=fgetc(f);
+    int color=magic=='P' && kind=='6';
+    if(color || (magic=='P' && kind=='5')){
+        // Consume just one separator after the maximum. Raster bytes may
+        // themselves be spaces or newlines.
+        if(isspace(fgetc(f)) && fscanf(f,"%5d %5d %5d",&w,&h,&maxval)==3 &&
+           w>0 && w<=PIC_W && h>0 && h<=PIC_H && maxval==255 && isspace(fgetc(f))){
+            size_t n=w*h;
+            size_t read=color ? fread(picture.rgb,3,n,f) : fread(picture.gray,1,n,f);
+            ok=read==n && fgetc(f)==EOF && !ferror(f);
+        }
+    } else {
         // Old imports had a 210x79 landscape box in a 320x120 text grid.
         // Remove its outer padding without cropping dark areas in the photo.
         rewind(f);
@@ -33,7 +41,16 @@ static int load_picture(void) {
         }
     }
     fclose(f);
-    if(ok){ picture.w=w; picture.h=h; }
+    if(ok){
+        picture.w=w; picture.h=h;
+        // Luma selects glyph density in both modes. Keep old imports neutral
+        // when switching from a color image to a saved grayscale template.
+        for(int i=0;i<w*h;i++){
+            unsigned char *p=picture.rgb[i];
+            if(color) picture.gray[i]=(299*p[0]+587*p[1]+114*p[2]+500)/1000;
+            else p[0]=p[1]=p[2]=picture.gray[i];
+        }
+    }
     return ok;
 }
 
@@ -60,6 +77,15 @@ static int glyph_index(int lum,unsigned seed) {
 static uint32_t blend(unsigned from, const unsigned char to[3],int a) {
     int r=from>>16,g=(from>>8)&255,b=from&255;
     return rgb(r+((to[0]-r)*a)/255,g+((to[1]-g)*a)/255,b+((to[2]-b)*a)/255);
+}
+
+static uint32_t picture_color(int sample,int letter,int flicker) {
+    const unsigned char *src=picture.rgb[sample];
+    int flip=scene.invert ? 255 : 0;
+    const unsigned char color[3]={src[0]^flip,src[1]^flip,src[2]^flip};
+    if(!letter) return blend(scene.background,color,105*scene.glow_level/100);
+    if(flicker) return blend(0,color,255+flicker);
+    return rgb(color[0],color[1],color[2]);
 }
 
 static void draw_picture(uint32_t *dst,int w,int h,double t) {
@@ -133,7 +159,12 @@ static void draw_picture(uint32_t *dst,int w,int h,double t) {
                     if((unsigned)(x+dx)>=(unsigned)w) continue;
                     unsigned bit=s->bit[dx];
                     // Sample the original edges inside the letter as well.
-                    int p=src[sy[dy]+s->sx[dx]];
+                    int sample=sy[dy]+s->sx[dx];
+                    if(scene.original_colors){
+                        dst[(y+dy)*w+x+dx]=picture_color(sample,mask&bit,flicker);
+                        continue;
+                    }
+                    int p=src[sample];
                     if(scene.invert) p=255-p;
                     dst[(y+dy)*w+x+dx]=(mask&bit)?ink[(value+p*3)/4]:glow[p];
                 }

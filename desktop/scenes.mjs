@@ -87,7 +87,7 @@ for (const [shape,name,colors] of [
   [37,'Dog','07080C FFF6DF E7A151 45989B'],[38,'Fox','07080C FFF6DF E26428 391F22'],
   [39,'Penguin','030A11 F2FFFF 597AA1 FFAD54'],
 ]) add(shape,name,'Animals',colors,{detail:4,fps:30,tracks:true,interact:true})
-add(6,'Image','Image',silver,{motion:false,framing:1,alignX:50,alignY:50,invert:false})
+add(6,'Image','Image',silver,{motion:false,framing:1,alignX:50,alignY:50,invert:false,sourceColors:false})
 
 function definition(id) {
   const model = scenes.find(entry=>entry.id===id)
@@ -123,7 +123,7 @@ export function encode(scene,orbit) {
   const tint = [s.snowColor,s.petalColor,s.seedColor,s.leafColor][s.season-1]
   const fields = [shape,0,s.size,s.season===1 ? 0 : s.season,+s.shimmer,s.snow,s.speed,s.fps,
     s.bg.slice(1),s.detail,s.ink.slice(1),s.glow.slice(1),tint.slice(1),s.glowLevel,+!!s.invert,+s.motion,s.motionSpeed]
-  if (s.id==='image') fields.push(s.framing,s.alignX,s.alignY)
+  if (s.id==='image') fields.push(s.framing,s.alignX,s.alignY,+s.sourceColors)
   if (group==='Animals') fields.push(+s.interact,parseInt(s.accent.slice(1),16),+s.tracks)
   if (group==='Ocean') {
     if (s.id==='koi') fields.push(1,1,s.motes)

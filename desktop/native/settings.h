@@ -70,16 +70,17 @@ public:
         orbitSpeeds=init.value("orbitSpeeds").toArray();
         const auto state=init.value("state").toObject();
         setScene(state.value("scene").toObject(),state.value("palettes").toArray(),
-                 state.value("backend").toString());
+                 state.value("backend").toString(),state.value("hasSourceColors").toBool());
     }
 
-    void setScene(const QJsonObject &value,const QJsonArray &userPalettes,const QString &backend) {
-        if (scene==value && custom==userPalettes && output==backend && scroll->widget()) return;
+    void setScene(const QJsonObject &value,const QJsonArray &userPalettes,const QString &backend,bool hasSourceColors) {
+        if (scene==value && custom==userPalettes && output==backend && rgb==hasSourceColors && scroll->widget()) return;
         const QString id=value.value("id").toString();
         const bool changed=id!=scene.value("id").toString();
         scene=value;
         custom=userPalettes;
         output=backend;
+        rgb=hasSourceColors;
         model=models.value(id);
         const bool picture=id=="image";
         const bool hasScene=!picture && category()!="Classics";
@@ -96,6 +97,7 @@ private:
     QJsonObject scene,model;
     QJsonArray custom,presets,coats,orbitSpeeds;
     QString output,tab="Image";
+    bool rgb=false;
     QScrollArea *scroll;
     QVBoxLayout *body=nullptr;
 
@@ -140,6 +142,10 @@ private:
             changes.insert(it.key(),it.value());
         }
         if (redraw) rebuild(true);
+        else if (id()=="image" && tab=="Image" && rgb) {
+            if (auto *reset=scroll->widget()->findChild<QPushButton*>("originalColors"))
+                reset->setChecked(originalPhotoColors());
+        }
         if (!changes.isEmpty() && edited) edited(changes);
     }
 
@@ -264,29 +270,37 @@ private:
                 "; border:1px solid #737373; padding:0; } QPushButton:hover, QPushButton:focus { border-color:white; }");
         };
         paint(hex->text());
-        connect(hex,&QLineEdit::textEdited,this,[this,key,paint](QString text) {
+        const auto choose=[this,key,paint](const QString &value,bool source=false) {
+            paint(value);
+            QJsonObject patch{{key,value}};
+            if (id()=="image" && (key=="ink" || key=="glow"))
+                patch.insert("sourceColors",source);
+            edit(patch);
+        };
+        connect(hex,&QLineEdit::textEdited,this,[choose](QString text) {
             if (!text.startsWith('#')) text.prepend('#');
             if (text.size()!=7 || !QColor(text).isValid()) return;
-            paint(text);
-            edit({{key,text.toUpper()}});
+            choose(text.toUpper());
         });
         connect(hex,&QLineEdit::editingFinished,this,[this,key,hex] {
             hex->setText(scene.value(key).toString().toUpper());
         });
-        connect(swatch,&QPushButton::clicked,this,[this,swatch,label,key,hex,paint] {
+        connect(swatch,&QPushButton::clicked,this,[this,swatch,label,key,hex,choose] {
             const QString original=scene.value(key).toString();
+            const bool source=scene.value("sourceColors").toBool();
             auto *picker=new QColorDialog(QColor(original),swatch);
             picker->setWindowTitle(label);
             picker->setAttribute(Qt::WA_DeleteOnClose);
-            const auto choose=[this,key,hex,paint](const QColor &next) {
-                const QString value=next.name().toUpper();
-                paint(value);
-                hex->setText(value);
-                edit({{key,value}});
+            const auto preview=[hex,choose](const QColor &next) {
+                hex->setText(next.name().toUpper());
+                choose(hex->text());
             };
-            connect(picker,&QColorDialog::currentColorChanged,this,choose);
-            connect(picker,&QColorDialog::colorSelected,this,choose);
-            connect(picker,&QDialog::rejected,this,[choose,original] {choose(QColor(original));});
+            connect(picker,&QColorDialog::currentColorChanged,this,preview);
+            connect(picker,&QColorDialog::colorSelected,this,preview);
+            connect(picker,&QDialog::rejected,this,[choose,original,source,hex] {
+                hex->setText(original.toUpper());
+                choose(original,source);
+            });
             picker->open();
         });
     }
@@ -296,6 +310,10 @@ private:
         for (const auto &key : {"ink","glow","bg","accent","starColor","moonColor"})
             if (source.contains(key)) result.insert(key,source.value(key));
         return result;
+    }
+    bool originalPhotoColors() const {
+        return scene.value("sourceColors").toBool() && !scene.value("invert").toBool() &&
+               scene.value("bg")==defaults().value("bg");
     }
     void image() {
         const bool pet=category()=="Animals";
@@ -308,9 +326,21 @@ private:
         if (id()=="image") toggle("Invert image","invert");
         choices("Detail","detail",{"Coarse","Classic","Fine","Ultra"},scene.value("detail").toInt(),
                 [this](int value) {edit({{"detail",value}});});
+        if (id()=="image" && !rgb) {
+            note("Choose the original image again to use its colors.");
+            return;
+        }
         auto *reset=button("Original colors","originalColors");
         body->addWidget(reset);
-        connect(reset,&QPushButton::clicked,this,[this] {edit(colors(defaults()),true);});
+        if (id()=="image") {
+            reset->setCheckable(true);
+            reset->setChecked(originalPhotoColors());
+            connect(reset,&QPushButton::clicked,this,[this] {
+                edit({{"sourceColors",true},{"bg",defaults().value("bg")},{"invert",false}},true);
+            });
+        } else {
+            connect(reset,&QPushButton::clicked,this,[this] {edit(colors(defaults()),true);});
+        }
     }
     void motion() {
         const bool jupiter=id()=="jupiter";
@@ -495,6 +525,7 @@ private:
             apply->setCheckable(true);
             apply->setStyleSheet("text-align: left; padding-left: 8px;");
             auto patch=colors(entry);
+            if (id()=="image") patch.insert("sourceColors",false);
             if (!scene.contains("starColor")) patch.remove("starColor");
             else if (category()=="Space" && !patch.contains("starColor")) patch.insert("starColor",entry.value("ink"));
             if (!scene.contains("moonColor")) patch.remove("moonColor");

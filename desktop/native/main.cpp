@@ -204,7 +204,8 @@ class Studio final : public QWidget {
         subject->setText(model["name"].toString());
         preview->setAccessibleName(subject->text()+" preview");
         selectGroup(model["group"].toString());
-        settings->setScene(scene,state["palettes"].toArray(),state["backend"].toString());
+        settings->setScene(scene,state["palettes"].toArray(),state["backend"].toString(),
+                           state["hasSourceColors"].toBool());
     }
     void switches() {
         enabled->setChecked(state["enabled"].toBool());
@@ -213,12 +214,13 @@ class Studio final : public QWidget {
     void apply(const Json &next) {
         const bool changed = scene!=next["scene"].toObject();
         const bool refreshSettings=changed || next["palettes"]!=state["palettes"] || next["backend"]!=state["backend"];
-        const bool imported=next["hasImage"]!=state["hasImage"];
+        const bool imported=next["hasImage"]!=state["hasImage"] || next["hasSourceColors"]!=state["hasSourceColors"];
+        if (imported) memory.remove("image");
         state=next;
         scene=next["scene"].toObject();
         switches();
         tabs["Image"]->setVisible(state["hasImage"].toBool());
-        if (refreshSettings) showScene();
+        if (refreshSettings || imported) showScene();
         if (changed || imported) {
             ++revision;
             requestFrame();
