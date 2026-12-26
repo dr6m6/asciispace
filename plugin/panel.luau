@@ -204,8 +204,8 @@ local function toggle(text,checked,change)
         ui.toggle({checked=checked==true,onChange=function(v) change(v=="true") end}),
     })
 end
-local function swatch(hex)
-    return ui.box({fill=hex,width=25,height=25,radius=5,border="on_surface/0.4",borderWidth=1})
+local function swatch(hex,tooltip)
+    return ui.box({fill=hex,tooltip=tooltip,width=25,height=25,radius=5,border="on_surface/0.4",borderWidth=1})
 end
 local colors={ink=scenes.ink,glow=scenes.glow,bg=function(v) return v.bg end,
     moonColor=scenes.moonColor,starColor=scenes.starColor,accent=scenes.accent}
@@ -298,7 +298,8 @@ local function paletteList()
         end
         local row={
             ui.row({gap=6,align="center",flexGrow=1,onClick=apply,tooltip=p.name},{
-                swatch(p.ink),swatch(p.glow),swatch(p.bg),
+                swatch(p.ink,"Text"),swatch(p.glow,"Glow"),swatch(p.bg,"Background"),
+                swatch(scenes.accent(p),if p.accent then "Accent "..p.accent else "Accent follows text"),
                 ui.label({text=p.name,maxWidth=113,maxLines=1}),
             }),
         }
@@ -318,14 +319,14 @@ local function paletteList()
             table.insert(row,ui.button({glyph="trash",controlSize="sm",tooltip="Delete palette",
                 onClick=function() deleting=index;render() end}))
         end
-        table.insert(body,ui.row({gap=6,height=42,align="center"},row))
+        table.insert(body,ui.row({key="palette-row-"..index,gap=6,height=42,align="center"},row))
     end
     local function move(n)
         deleting=nil
         palettePage+=n
         render()
     end
-    table.insert(body,ui.row({gap=6,align="center"},{
+    table.insert(body,ui.row({key="palette-pages",gap=6,align="center"},{
         ui.button({text="Restore defaults",variant="outline",controlSize="sm",flexGrow=1,
             onClick=function() palettes.restore();render() end}),
         ui.button({glyph="chevron-left",enabled=palettePage>1,controlSize="sm",onClick=function() move(-1) end}),

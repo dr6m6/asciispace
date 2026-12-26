@@ -2,11 +2,11 @@ local scenes=require("./scenes.luau")
 local palettes={}
 local file=noctalia.pluginDataDir().."/palettes.json"
 local defaults={
-    {name="Mono",ink="#FFFFFF",glow="#777777",bg="#000000"},
-    {name="Graphite",ink="#000000",glow="#000000",bg="#292929"},
-    {name="Paper",ink="#151515",glow="#858585",bg="#F4F4F4"},
-    {name="Dusk",ink="#F8E6FF",glow="#8136DC",bg="#090410"},
-    {name="Frost",ink="#DBF5FF",glow="#226AD2",bg="#020308"},
+    {name="Mono",ink="#FFFFFF",glow="#777777",bg="#000000",accent="#A6A6A6"},
+    {name="Graphite",ink="#000000",glow="#000000",bg="#292929",accent="#858585"},
+    {name="Paper",ink="#151515",glow="#858585",bg="#F4F4F4",accent="#686868"},
+    {name="Dusk",ink="#F8E6FF",glow="#8136DC",bg="#090410",accent="#FF8DAD"},
+    {name="Frost",ink="#DBF5FF",glow="#226AD2",bg="#020308",accent="#62FFCD"},
 }
 local data={items=table.clone(defaults)}
 local function valid(d)
@@ -20,14 +20,30 @@ local function valid(d)
     end
     return d.preferred==nil or type(d.preferred)=="number" and d.items[d.preferred]~=nil
 end
+local function sameBase(p,q)
+    return p.name==q.name and p.ink==q.ink and p.glow==q.glow and p.bg==q.bg
+        and p.moonColor==q.moonColor and p.starColor==q.starColor
+end
 local raw=noctalia.readFile(file)
 local readable=true
 if raw then
     local ok,d=pcall(noctalia.json.decode,raw)
-    if ok and valid(d) then data=d else readable=false end
+    if ok and valid(d) then
+        data=d
+        -- Upgrade only untouched defaults, in place so favorites keep their index.
+        if not data.version then
+            for _,p in ipairs(data.items) do
+                if not p.accent then
+                    for _,q in ipairs(defaults) do
+                        if sameBase(p,q) then p.accent=q.accent;break end
+                    end
+                end
+            end
+        end
+    else readable=false end
 end
 local function save(items,preferred)
-    local nextData={items=items,preferred=preferred}
+    local nextData={version=2,items=items,preferred=preferred}
     if not readable or not noctalia.writeFile(file..".tmp",noctalia.json.encode(nextData))
         or not noctalia.renameFile(file..".tmp",file) then
         noctalia.notifyError("asciispace","Could not save palettes")
@@ -71,8 +87,7 @@ function palettes.restore()
     for _,p in ipairs(defaults) do
         local found=false
         for _,q in ipairs(items) do
-            if p.name==q.name and p.ink==q.ink and p.glow==q.glow and p.bg==q.bg
-                and p.accent==q.accent and p.moonColor==q.moonColor and p.starColor==q.starColor then found=true;break end
+            if sameBase(p,q) and p.accent==q.accent then found=true;break end
         end
         if not found then table.insert(items,p) end
     end

@@ -175,7 +175,9 @@ motion speed goes from **1% to 200%** in steps of one percentage point. it also 
 
 ### switch palettes
 
-a palette saves the text, glow and background colors along with any custom moon, star and accent colors. star one to mark it as a favorite and apply its colors. the eight new space scenes each remember their own edits. other scenes share one palette. for monochrome wallpapers, try **mono**, **graphite** or **paper**. you can delete any palette and restore the defaults later.
+the four swatches show text, glow, background and accent. the eight stylized space scenes use the accent for details such as spiral cores and comet dust. change it under **scene → accent** or choose **follow text color**. **dusk** pairs lilac with rose, **frost** pairs ice blue with mint, and **mono**, **graphite** and **paper** use shades of gray.
+
+saving a palette also keeps custom moon and star colors. star a palette to mark it as a favorite and apply its colors. the eight stylized space scenes each remember their own edits. other scenes share one palette. you can delete any palette and restore the defaults later.
 
 ![the same moth in mono, paper, frost and dusk as the palette changes](docs/demos/palettes.gif)
 

@@ -80,6 +80,8 @@ mkdir -p "$dir"
 touch "$dir/lockscreen.toml"
 printf '[include]\nfiles = ["%s/lockscreen.toml"]\n' "$dir" > "$XDG_CONFIG_HOME/noctalia/zz-asciispace.toml"
 session="$dir/session.json"
+# Existing installations can have a saved copy of the old three-color defaults.
+echo '{"items":[{"name":"Mono","ink":"#FFFFFF","glow":"#777777","bg":"#000000"}]}' > "$dir/palettes.json"
 # Removed shape 12 should restore as Luna without losing its settings.
 echo '{"enabled":false,"scene":{"bg":"#03060B","color":6,"size":71,"fps":24,"snow":0,"shape":12,"breathe":false,"shimmer":false,"speed":81,"motion":true,"motionSpeed":137,"glowLevel":112},"favorite":{"bg":"#020308","breathe":true,"color":4,"fps":29,"shape":26,"wide":false,"shimmer":true,"size":94,"snow":44,"speed":80}}' > "$session"
 if [[ -n ${BACKEND:-} ]]; then
@@ -305,6 +307,31 @@ before,after=(json.load(open(name))["scene"] for name in sys.argv[1:])
 assert before["ink"]!="#C0EFFF" and before["accent"]!="#FFDB9C"
 assert after==dict(before,ink="#C0EFFF",glow="#4169CF",bg="#030711",accent="#FFDB9C")
 PYTEST
+click 1350 318
+click 1040 507
+click 1324 450
+python3 - "$dir/palettes.json" "$dir/scene" <<'PYTEST'
+import json,sys
+items=json.load(open(sys.argv[1]))["items"]
+assert len(items)==5 and items[0]["name"]=="Mono"
+assert all(p["accent"]!=p["ink"] for p in items)
+fields=open(sys.argv[2]).readline().split()
+assert fields[20]==items[0]["accent"][1:] and fields[20]!=fields[10]
+PYTEST
+click 1324 610
+grep -q ' FF8DAD F8E6FF ' "$dir/scene"
+grim "$HOME/space-palettes.png"
+click 990 318
+click 1180 715
+click 1350 318
+click 1350 368
+click 1324 503
+grep -q ' A6A6A6 FFFFFF ' "$dir/scene"
+click 1324 450
+grep -q ' FFDB9C C0EFFF ' "$dir/scene"
+click 1390 450
+click 1364 450
+click 990 318
 click 1385 250
 sleep .6
 click 860 630
