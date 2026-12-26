@@ -1,6 +1,6 @@
 pkgbase = asciispace-git
 	pkgdesc = Animated ASCII wallpapers and a local studio for Linux
-	pkgver = 0.13.0.r0
+	pkgver = 0.14.0.r0
 	pkgrel = 1
 	url = https://github.com/dr6m6/asciispace
 	arch = x86_64
@@ -13,10 +13,10 @@ pkgbase = asciispace-git
 	depends = coreutils
 	depends = glibc
 	depends = nodejs>=22.2
+	depends = qt6-base
 	depends = wayland
-	optdepends = firefox: open the local studio
 	optdepends = ffmpeg: import images
-	provides = asciispace=0.13.0.r0
+	provides = asciispace=0.14.0.r0
 	conflicts = asciispace
 	source = asciispace::git+https://github.com/dr6m6/asciispace.git#branch=main
 	sha256sums = SKIP

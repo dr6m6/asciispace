@@ -335,8 +335,8 @@ static int run(const char *dir) {
 }
 
 int main(int argc,char **argv) {
-    if(argc==7 && !strcmp(argv[1],"--frame"))
-        return desktop_frame(argv[2],argv[3],atoi(argv[4]),atoi(argv[5]),atof(argv[6]));
+    if((argc==7 || argc==8) && !strcmp(argv[1],"--frame"))
+        return desktop_frame(argv[2],argv[3],atoi(argv[4]),atoi(argv[5]),atof(argv[6]),argv[7]);
     setvbuf(stdout,NULL,_IOLBF,0);
     if(argc==5 && !strcmp(argv[1],"--wallpaper"))
         return wallpaper(argv[2],atoi(argv[3]),atoi(argv[4]));

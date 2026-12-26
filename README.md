@@ -24,13 +24,18 @@ on x86-64 linux with nix, run the studio directly.
 nix run github:dr6m6/asciispace
 ```
 
-see [linux packages](docs/packages.md) for the x86-64 archive, arch recipe and installation from source. to try it from this checkout, [build once](#build), then run `./asciispace`. no npm packages are needed.
+see [linux packages](docs/packages.md) for the x86-64 archive, arch recipe and installation from source. to try it from this checkout on nixos, build the studio and run it directly. no npm packages are needed.
+
+```sh
+nix develop --command make -j3 studio
+./asciispace
+```
 
 ## standalone studio
 
-open **asciispace** in your applications menu or run `asciispace`. the studio opens in firefox and starts with a live preview. choose a scene, adjust it on the right, then switch on **wallpaper**. click **start at login** if you want the wallpaper to return on your next login. closing the tab leaves the wallpaper running. **templates** saves the whole scene including an imported image. **palettes** saves just the colors.
+open **asciispace** in your applications menu or run `asciispace`. the native qt 6 window opens with a live preview. choose a scene, adjust it on the right, then switch on **wallpaper**. click **start at login** if you want the wallpaper to return on your next login. closing the window leaves the wallpaper running. **templates** saves the whole scene including an imported image. **palettes** saves just the colors.
 
-**choose image** accepts local png, jpeg and webp files up to 32 mib. **save png** exports the scene at 1920 × 1080 or 3840 × 2160. pause the preview to pick a pose. the export uses the full composition even in 100% view. jupiter's real-time orbit continues to use the clock.
+**choose image** accepts local png, jpeg and webp files up to 32 mib. **save png** exports the scene at 1920 × 1080 or 3840 × 2160. pause the preview to pick a pose. the export uses the full composition even in 100% view. double-click the preview or press f11 for full screen. press esc to return.
 
 | desktop | how to turn it on |
 |---|---|
@@ -58,7 +63,7 @@ asciispace autostart off
 
 `set` and `import /path/to/photo.jpg` turn on the wallpaper. use `status --json` to see the keys for the current scene. quote hex values like `ink='#9efff4'`. the studio and cli share settings. when using a checkout, replace `asciispace` with `./asciispace` in the commands above.
 
-the studio listens only on 127.0.0.1. for a terminal link use `asciispace studio --no-open` and keep that process running. the link grants control of your local wallpaper, so keep it private. the browser and the server must share a network namespace. the regular launcher closes the server after three minutes without studio activity.
+the window uses a private pipe to the local controller. it does not open a browser, start a web server or listen on a network port. use ctrl+o to import, ctrl+s to save a png and ctrl+t for templates.
 
 the standalone app saves its session under `$XDG_STATE_HOME/asciispace` and templates and palettes under `$XDG_DATA_HOME/asciispace`. default paths are `~/.local/state/asciispace` and `~/.local/share/asciispace`. autostart uses `$XDG_CONFIG_HOME/autostart/asciispace.desktop`. compositors without xdg autostart can run `asciispace on` from their startup configuration.
 
@@ -83,7 +88,7 @@ with nix on x86-64 linux, use the included development shell.
 nix develop --command make -j3
 ```
 
-on other linux setups, install a c compiler with gnu c11 support, gnu make, pkg-config, wayland client and cursor development files, wayland-scanner and wayland-protocols. then build the renderer for both the standalone app and the plugin.
+on other linux setups, install a c compiler with gnu c11 support, gnu make, pkg-config, wayland client and cursor development files, wayland-scanner and wayland-protocols. then build the renderer for the plugin and the cli. the standalone window also needs a c++17 compiler and qt 6 widgets development files. use `make -j3 studio` to build it.
 
 ```sh
 make -j3 WAYLAND_PROTOCOLS="$(pkg-config --variable=pkgdatadir wayland-protocols)"
@@ -290,17 +295,24 @@ under **image → detail**, choose how tightly characters sit together on any bu
 
 for a standalone installation, run `asciispace off`, close the studio and update with the original installation method. the commands below are for the local noctalia plugin.
 
-turn off the wallpaper, pull the changes and rebuild from the repository root. use the same build command as for installation.
+disable the plugin before changing files in a linked checkout. this prevents noctalia from reloading a module while git is still updating it. rebuild from the repository root with the same build command as for installation.
 
 ```sh
-noctalia msg plugin dr6m6/asciispace:engine all off
+noctalia msg plugins disable dr6m6/asciispace
 git pull --ff-only
 nix develop --command make -j3
-noctalia msg plugins disable dr6m6/asciispace
 noctalia msg plugins enable dr6m6/asciispace
 ```
 
 wait for `noctalia msg plugins list` to show asciispace as enabled. re-enabling registers new widgets and refreshes the panel dimensions. turn the wallpaper back on from the studio or run `noctalia msg plugin dr6m6/asciispace:engine all on`.
+
+if noctalia lists the plugin as enabled but the switch does nothing after an update, look for a failed `dr6m6/asciispace:engine` entry in `~/.cache/noctalia/noctalia.log`. once the build is complete, restart just the plugin. this keeps your saved scenes and palettes.
+
+```sh
+noctalia msg plugins disable dr6m6/asciispace
+noctalia msg plugins enable dr6m6/asciispace
+noctalia msg plugin dr6m6/asciispace:engine all on
+```
 
 turning the switch off restores the system wallpaper. changing the wallpaper path in noctalia also stops the renderer, usually within 1.2 seconds. choosing the same path again leaves it running.
 

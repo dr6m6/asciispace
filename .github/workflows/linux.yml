@@ -18,11 +18,12 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y desktop-file-utils ffmpeg libwayland-dev libwayland-bin patchelf wayland-protocols
+          sudo apt-get install -y desktop-file-utils ffmpeg libwayland-dev libwayland-bin patchelf qt6-base-dev qt6-qpa-plugins qt6-wayland wayland-protocols
       - name: Test and package
         run: |
           desktop-file-validate packaging/asciispace.desktop
-          make -j3 dist
+          make -j3 check-studio-ui
+          make -j3 dist RELEASE=1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: asciispace-linux-x86_64

@@ -1,157 +1,139 @@
-import {createServer} from 'node:http'
-import {randomBytes} from 'node:crypto'
-import {execFile, spawn} from 'node:child_process'
-import {readFile} from 'node:fs/promises'
-import {once} from 'node:events'
+import {execFile} from 'node:child_process'
+import {constants} from 'node:fs'
+import {open} from 'node:fs/promises'
+import {isAbsolute} from 'node:path'
 import {promisify} from 'node:util'
 import {binary, dir, status, update} from './controller.mjs'
-import {encode} from './scenes.mjs'
+import {coats, defaults, encode, orbitSpeeds, palettes, scenes} from './scenes.mjs'
 import {png} from '../png.mjs'
 
 const run = promisify(execFile)
-const assets = new Map([
-  ['/', ['ui/index.html', 'text/html']],
-  ['/index.html', ['ui/index.html', 'text/html']],
-  ['/studio.js', ['ui/studio.js', 'text/javascript']],
-  ['/studio.css', ['ui/studio.css', 'text/css']],
-  ['/scenes.mjs', ['scenes.mjs', 'text/javascript']],
-])
-const policy = [
-  "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
-  "connect-src 'self'", "img-src 'self' blob: data:", "frame-ancestors 'none'",
-  "base-uri 'none'", "form-action 'none'",
-].join('; ')
+const fields = {
+  init:[],state:[],update:['edit'],import:['path'],
+  preview:['scene','time','crop','utc'],export:['scene','time','width','utc'],
+}
+let current
 
-function fail(code,message) {
-  throw Object.assign(new Error(message), {httpCode:code})
+async function picture(path) {
+  if (typeof path!=='string' || !isAbsolute(path)) throw new Error('Choose an absolute picture path.')
+  const file = await open(path,constants.O_RDONLY|constants.O_NONBLOCK)
+  try {
+    const stat = await file.stat()
+    if (!stat.isFile() || !stat.size || stat.size>32*1024*1024) throw new Error('Choose a picture up to 32 MiB.')
+    return await file.readFile()
+  } finally { await file.close() }
 }
 
-async function body(req,limit) {
-  if (+req.headers['content-length']>limit) fail(413,'File too large')
-  const chunks = []
-  let length = 0
-  for await (const chunk of req) {
-    length += chunk.length
-    if (length>limit) fail(413,'File too large')
-    chunks.push(chunk)
+// Match orbit_time() in engine/render.h, including the cached backdrop ticks
+// used when only the stars or seasonal overlay move between orbital frames.
+function orbitTime(scene,orbit) {
+  const {orbitSpeed,shimmer,snow,stars,starTwinkle,starDrift} = {...defaults('jupiter'),...scene}
+  if (orbitSpeed===1) return Math.floor(Date.now()/1000)
+  // During a pending slider edit the old clock still owns all elapsed time.
+  // The controller starts the new rate at the current pose when it saves.
+  const rate = orbit.rate ?? orbitSpeed
+  let elapsed = Math.max(0,Number(process.hrtime.bigint())/1e9-orbit.at)
+  if (!shimmer && (snow || (stars && (starTwinkle || starDrift)))) {
+    const fps = Math.min(30,1+Math.floor(rate/20))
+    elapsed = Math.floor(elapsed*fps)/fps
   }
-  return Buffer.concat(chunks)
+  return Math.floor(orbit.utc+elapsed*rate)
 }
 
-async function params(req) {
-  if (req.headers['content-type']?.split(';')[0]!=='application/json') fail(415,'Expected JSON')
-  const value = JSON.parse((await body(req,128*1024)).toString())
-  if (!value || Array.isArray(value) || typeof value!=='object') fail(400,'Expected an object')
-  return value
-}
-
-// One render per request, independent of the desktop switch. Binary data
-// goes straight through the pipe, never through an image path from the web.
-export async function render(scene,orbit,width,time,crop) {
-  if (![800,1920,3840].includes(width) || !Number.isFinite(time) || time<0 || time>1e8)
-    fail(400,'Invalid frame dimensions or time')
+// Qt keeps both clocks for pausing and exporting the displayed Jupiter pose.
+async function render({op,scene,time,crop=false,width=800,utc}) {
+  if (op==='export' && width!==1920 && width!==3840) throw new Error('Choose 1920 or 3840.')
+  if (typeof crop!=='boolean' || !Number.isFinite(time) || time<0 || time>1e8)
+    throw new Error('Invalid crop or frame time.')
+  current ??= await status()
+  const orbit = current.orbit ?? {at:Number(process.hrtime.bigint())/1e9,utc:Date.now()/1000}
   const settings = encode(scene,orbit)
+  const args = ['--frame',dir,settings,String(width),crop?'1':'0',String(time)]
+  if (scene.id==='jupiter' && utc===undefined) utc = orbitTime(scene,orbit)
+  if (utc!==undefined) {
+    if (scene.id!=='jupiter' || !Number.isInteger(utc) || utc<0 || utc>253402300799)
+      throw new Error('Invalid Jupiter timestamp.')
+    args.push(String(utc))
+  }
   const length = width*width*9/16*4+54
   let bmp
   try {
-    const result = await run(binary,['--frame',dir,settings,String(width),crop?'1':'0',String(time)],
-      {encoding:'buffer',maxBuffer:length,timeout:8000})
+    const result = await run(binary,args,{encoding:'buffer',maxBuffer:length,timeout:8000})
     bmp=result.stdout
   } catch {
-    fail(422,'Could not render this frame. Check the renderer and imported picture.')
+    throw new Error('Could not render this frame. Check the renderer and imported picture.')
   }
-  if (bmp.length!==length || bmp.toString('ascii',0,2)!=='BM') fail(500,'Incomplete frame')
-  if (width===800) return bmp
+  if (bmp.length!==length || bmp.toString('ascii',0,2)!=='BM') throw new Error('Incomplete frame.')
+  if (op==='preview') return {pixels:bmp,utc}
   const rgb = Buffer.allocUnsafe((length-54)/4*3)
   for (let from=54,to=0;from<length;from+=4) {
     rgb[to++]=bmp[from+2]
     rgb[to++]=bmp[from+1]
     rgb[to++]=bmp[from]
   }
-  return png(rgb,width)
+  return {pixels:png(rgb,width)}
 }
 
-export async function studio({port=0,open=true}={}) {
-  if (!Number.isInteger(port) || port<0 || port>65535) throw new Error('Invalid studio port')
-  const token=process.env.ASCIISPACE_STUDIO_TOKEN ?? randomBytes(32).toString('hex')
-  delete process.env.ASCIISPACE_STUDIO_TOKEN
-  if (!/^[a-f0-9]{64}$/.test(token)) throw new Error('Expected a 64-digit hex studio token')
-  let current=await status()
-  let busy=0, last=Date.now(), origin
-  const server=createServer({requestTimeout:30000,headersTimeout:10000},async (req,res)=>{
-    res.setHeader('content-security-policy',policy)
-    res.setHeader('cache-control','no-store')
-    res.setHeader('referrer-policy','no-referrer')
-    res.setHeader('cross-origin-resource-policy','same-origin')
-    res.setHeader('x-content-type-options','nosniff')
-    function send(data,type='application/json') {
-      res.setHeader('content-type',type)
-      res.end(type==='application/json' ? JSON.stringify(data) : data)
-    }
-    try {
-      if ('http://'+req.headers.host!==origin ||
-          (req.headers.origin && req.headers.origin!==origin)) fail(403,'Invalid origin')
-      const url=new URL(req.url,origin)
-      const route=url.pathname, get=req.method==='GET'
-      if (url.origin!==origin) fail(403,'Invalid address')
-      if ((get || req.method==='HEAD') && assets.has(route)) {
-        const [file,type]=assets.get(route)
-        return send(await readFile(new URL(file,import.meta.url)),type+'; charset=utf-8')
-      }
-      if (get && route==='/favicon.ico') {res.writeHead(204);return res.end()}
-      if (req.headers.authorization!=='Bearer '+token) fail(401,'Reopen asciispace studio')
-      last=Date.now()
-      if (get && route==='/api/ping') return send({ok:true})
-      if (get && route==='/api/state') return send(current=await status())
-      if (req.method==='POST') {
-        if (route==='/api/state') {
-          const changes=await params(req)
-          if (Object.hasOwn(changes,'image')) fail(400,'Use the image importer')
-          return send(current=await update(changes))
-        }
-        if (route==='/api/image') {
-          const image=await body(req,32*1024*1024)
-          return send(current=await update({image}))
-        }
-      }
-      const preview=req.method==='POST' && route==='/api/preview'
-      if (!preview && !(get && route==='/api/export')) fail(404,'Unknown request')
-      if (busy>=3) fail(429,'Wait for the current frame to finish')
-      busy++
+async function request(data) {
+  const op = data?.op
+  if (typeof op!=='string' || !Object.hasOwn(fields,op) ||
+      Object.keys(data).some(key=>key!=='op' && !fields[op].includes(key))) throw new Error('Unknown studio request.')
+  if (op==='preview' || op==='export') return render(data)
+  if (op==='update') {
+    if (data.edit && Object.hasOwn(data.edit,'image')) throw new Error('Use the image importer.')
+    current = await update(data.edit)
+  } else if (op==='import') {
+    current = await update({image:await picture(data.path)})
+  } else {
+    current = await status()
+  }
+  return op==='init' ? {state:current,scenes,palettes,coats,orbitSpeeds} : {state:current}
+}
+
+const write = bytes=>new Promise((resolve,reject)=>{
+  process.stdout.write(bytes,error=>error ? reject(error) : resolve())
+})
+async function reply({pixels,...info}) {
+  const json = Buffer.from(JSON.stringify(info))
+  const header = Buffer.allocUnsafe(8)
+  header.writeUInt32BE(json.length)
+  header.writeUInt32BE(pixels?.length ?? 0,4)
+  await write(Buffer.concat([header,json]))
+  if (pixels) await write(pixels)
+}
+
+// One request in flight. Backpressure from Qt pauses input and rendering.
+// Discard an oversized line through its newline, keeping the stream aligned.
+async function bridge() {
+  const utf8 = new TextDecoder('utf-8',{fatal:true})
+  const line = Buffer.allocUnsafe(128*1024)
+  let length = 0
+  for await (const chunk of process.stdin) {
+    for (let start=0;start<chunk.length;) {
+      const newline = chunk.indexOf(10,start)
+      const end = newline<0 ? chunk.length : newline
+      if (length+end-start<=line.length) chunk.copy(line,length,start,end)
+      length += end-start
+      if (newline<0) break
+      let result
       try {
-        if (preview) {
-          const {scene,time,crop}=await params(req)
-          const orbit=current.orbit ?? {at:Number(process.hrtime.bigint())/1e9,utc:Date.now()/1000}
-          return send(await render(scene,orbit,800,time,crop),'image/bmp')
-        }
-        const width=Number(url.searchParams.get('width')??'1920')
-        if (width!==1920 && width!==3840) fail(400,'Choose 1920 or 3840')
-        const {scene,orbit}=await status()
-        const time=Number(url.searchParams.get('time')??0)
-        const frame=await render(scene,orbit,width,time,false)
-        res.setHeader('content-disposition','attachment; filename="asciispace-'+scene.id+'-'+width+'.png"')
-        return send(frame,'image/png')
-      } finally {busy--}
-    } catch (error) {
-      res.statusCode=error.httpCode ?? (error.code==='ENOENT' ? 500 : 400)
-      send({error:res.statusCode===500 ? 'Studio files unavailable. Reinstall asciispace.' : error.message})
+        if (length>line.length) throw new Error('Studio request too large.')
+        result = await request(JSON.parse(utf8.decode(line.subarray(0,length))))
+      } catch (error) {
+        result = {error:error.message}
+      }
+      await reply(result)
+      length = 0
+      start = end+1
     }
-  })
-  server.listen(port,'127.0.0.1')
-  await once(server,'listening')
-  origin='http://127.0.0.1:'+server.address().port
-  // Use the fragment so credentials never appear in HTTP requests or logs.
-  const link=origin+'/#'+token
-  if (open) {
-    const idle=setInterval(()=>{
-      if (!busy && Date.now()-last>180000) server.close()
-    },30000)
-    idle.unref()
-    server.on('close',()=>clearInterval(idle))
-    const browser=spawn('firefox',[link],{stdio:'ignore',detached:true})
-    browser.on('error',()=>console.error('Open in Firefox: '+link))
-    browser.on('exit',code=>{if(code) console.error('Open in Firefox: '+link)})
-    browser.unref()
-  } else console.log(link)
-  return server
+  }
+}
+
+process.stdout.on('error',()=>process.stdin.destroy())
+try { await bridge() }
+catch (error) {
+  if (!['EPIPE','ECONNRESET','ERR_STREAM_PREMATURE_CLOSE','ERR_STREAM_DESTROYED'].includes(error.code)) {
+    console.error('asciispace studio: '+error.message)
+    process.exitCode = 1
+  }
 }

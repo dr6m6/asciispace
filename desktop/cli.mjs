@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-import {readFileSync, statSync} from 'node:fs'
-import {parseArgs} from 'node:util'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {existsSync, readFileSync, statSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
 import {status, update} from './controller.mjs'
 import {defaults, scenes} from './scenes.mjs'
 
 const help = `asciispace — live ASCII wallpapers
 
-  asciispace [studio] [--no-open] [--port NUMBER]   Open the studio in Firefox
+  asciispace [studio]                              Open the native studio
   asciispace list                                  List the built-in scenes
   asciispace on [SCENE]                            Start or resume the wallpaper
   asciispace off | toggle                          Stop or toggle the wallpaper
@@ -28,16 +30,17 @@ function usage() {
   throw new Error('Invalid arguments. Run asciispace --help for usage.')
 }
 
-async function studio(args) {
-  const {values} = parseArgs({args,options:{'no-open':{type:'boolean'},port:{type:'string'}}})
-  const options = {}
-  if (values['no-open']) options.open = false
-  if (values.port!==undefined) {
-    if (!/^\d+$/.test(values.port) || +values.port>65535) throw new Error('Choose a port from 0 to 65535.')
-    options.port = Number(values.port)
-  }
-  const {studio} = await import('./studio.mjs')
-  return args.length ? studio(options) : studio()
+async function studio() {
+  const local = path=>fileURLToPath(new URL(path,import.meta.url))
+  const executable = [local('asciispace-studio'),local('../build/asciispace-studio')].find(existsSync)
+  if (!executable) throw new Error('Studio missing. Run make studio or install a release.')
+  const child = spawn(executable,[process.execPath,local('studio.mjs')],{stdio:['ignore','inherit','inherit']})
+  const stop = ()=>child.kill()
+  process.once('SIGTERM',stop)
+  process.once('SIGINT',stop)
+  const [code,signal] = await once(child,'exit')
+  if (signal) throw new Error('Studio stopped ('+signal+')')
+  process.exitCode = code
 }
 
 function configure(scene,args) {
@@ -51,8 +54,7 @@ function configure(scene,args) {
 
 async function run(command='studio',...args) {
   if (['--help','-h','help'].includes(command)) return console.log(help)
-  if (command==='studio') return studio(args)
-  if (command.startsWith('--')) return studio([command,...args])
+  if (command==='studio' && !args.length) return studio()
   const [first] = args
   const n = args.length
   if (command==='list' && !n) {

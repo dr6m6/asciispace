@@ -7,6 +7,19 @@ CFLAGS += -std=gnu11 -O3 -Wall -Wextra -Werror -Ibuild $(shell pkg-config --cfla
 LDLIBS += $(shell pkg-config --libs wayland-client wayland-cursor) -lm
 all: plugin/asciispace
 
+studio: all build/asciispace-studio
+
+build/studio-ui-test: studio_source = tests/studio-qt.cpp
+build/studio-ui-test: tests/studio-qt.cpp
+build/asciispace-studio: studio_source = desktop/native/main.cpp
+build/asciispace-studio build/studio-ui-test: desktop/native/main.cpp $(wildcard desktop/native/*.h) | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -O2 -Wall -Wextra -fPIC -DQT_NO_DEBUG $(shell pkg-config --cflags Qt6Widgets) $(studio_source) $(LDFLAGS) $(shell pkg-config --libs Qt6Widgets) -o $@.tmp
+	mv $@.tmp $@
+
+check-studio-ui: all build/studio-ui-test
+	timeout 60 build/studio-ui-test $(STUDIO_SCREENSHOTS)
+.PHONY: check-studio-ui
+
 build:
 	mkdir -p build
 
@@ -31,15 +44,16 @@ plugin/asciispace: engine/main.c engine/desktop.h engine/pointer.h engine/lock.h
 build/%-test: tests/%.c engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/reef.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -Iengine $< -lm -o $@
 
-check-desktop: all build/picture-test build/motion-test
-	node --test
+check-desktop: studio build/picture-test build/motion-test
+	node --test *.test.mjs tests/*.test.mjs
+	bash packaging/check-studio.sh build/asciispace-studio desktop/studio.mjs
 	plugin/asciispace --check
 	build/picture-test
 	build/motion-test
 
 check: check-desktop
 	noctalia plugins lint plugin
-.PHONY: all check check-desktop
+.PHONY: all studio check check-desktop
 
 # Keep an installable copy for Noctalia hosts predating [[layer]].
 legacy: all
@@ -53,11 +67,11 @@ legacy: all
 build/wayland-license.txt: build/layer.xml build/xdg.xml build/viewporter.xml
 	sed -n '/<copyright>/,/<\/copyright>/{ /copyright>/!p; }' $^ > $@
 
-install: all build/wayland-license.txt
+install: studio build/wayland-license.txt
 	install -Dm755 asciispace "$(app_dir)/asciispace"
 	install -Dm644 png.mjs "$(app_dir)/png.mjs"
 	install -Dm644 -t "$(app_dir)/desktop" desktop/*.mjs
-	install -Dm644 -t "$(app_dir)/desktop/ui" desktop/ui/*
+	install -Dm755 build/asciispace-studio "$(app_dir)/desktop/asciispace-studio"
 	install -Dm755 plugin/asciispace "$(app_dir)/plugin/asciispace"
 	install -Dm644 -t "$(app_dir)/plugin" plugin/plugin.toml plugin/*.luau plugin/browse.mjs plugin/astronomy-license.txt
 	install -Dm644 -t "$(app_dir)/plugin/translations" plugin/translations/*.json

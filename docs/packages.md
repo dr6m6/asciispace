@@ -1,17 +1,17 @@
 # Linux packages
 
-The studio opens in Firefox. The CLI works without a browser. Both use the same local renderer, and neither requires Noctalia. Install Firefox if you want the studio and FFmpeg for photo import. No npm install is needed.
+The native Qt 6 studio and the CLI use the same local renderer. Both work independently of Noctalia. Install FFmpeg for photo import. No npm install is needed.
 
 ## Prebuilt archive
 
-Use the x86-64 archive on Linux with glibc 2.38 or newer, Wayland client and cursor libraries, GNU coreutils and Node.js 22.2 or newer. On NixOS use the flake below.
+Use the x86-64 archive on Linux with glibc 2.38 or newer, Wayland client and cursor libraries, GNU coreutils and Node.js 22.2 or newer. The native studio also needs Qt 6.4+ Widgets, the Qt Wayland platform plugin and a compatible C++ runtime. On Ubuntu 24.04, install `libqt6widgets6t64` and `qt6-wayland`. On Arch install `qt6-base`. The CLI runs without Qt. On NixOS use the flake below.
 
-Download the archive and checksum for the same version from [releases](https://github.com/dr6m6/asciispace/releases). Run from the download directory.
+The native studio starts with version 0.14.0. Download the Linux archive and matching checksum from [releases](https://github.com/dr6m6/asciispace/releases), then run these commands in the download directory.
 
 ```sh
-sha256sum -c asciispace-0.13.0-linux-x86_64.tar.gz.sha256
-tar -xzf asciispace-0.13.0-linux-x86_64.tar.gz
-cd asciispace-0.13.0-linux-x86_64
+sha256sum -c asciispace-0.14.0-linux-x86_64.tar.gz.sha256
+tar -xzf asciispace-0.14.0-linux-x86_64.tar.gz
+cd asciispace-0.14.0-linux-x86_64
 bin/asciispace list
 bin/asciispace
 ```
@@ -27,7 +27,7 @@ Add `~/.local/bin` to your session's PATH for the app menu entry and Noctalia's 
 
 ## Nix
 
-On x86-64 Linux, run `nix run github:dr6m6/asciispace` for the studio. To pin the app in a NixOS or Home Manager configuration, add `asciispace.url = "github:dr6m6/asciispace";` to the flake inputs and include `inputs.asciispace.packages.x86_64-linux.default` in the package list. Keep Firefox available in the session. The package supplies Node.js and FFmpeg.
+On x86-64 Linux, run `nix run github:dr6m6/asciispace` for the studio. To pin the app in a NixOS or Home Manager configuration, add `asciispace.url = "github:dr6m6/asciispace";` to the flake inputs and include `inputs.asciispace.packages.x86_64-linux.default` in the package list. The package supplies Qt, Node.js and FFmpeg.
 
 To build and test from a checkout, run these commands at the repository root.
 
@@ -39,7 +39,7 @@ nix run . -- list
 
 ## Source install
 
-Use a GNU C11 compiler, GNU make, GNU coreutils, pkg-config, Wayland client and cursor development files, wayland-scanner, wayland-protocols and Node.js 22.2+. On Debian and Ubuntu the Wayland packages are `libwayland-dev`, `libwayland-bin` and `wayland-protocols`.
+Use GNU C11 and C++17 compilers, GNU make, GNU coreutils, pkg-config, Qt 6 Widgets development files, Wayland client and cursor development files, wayland-scanner, wayland-protocols and Node.js 22.2+. On Debian and Ubuntu install `qt6-base-dev`, `qt6-qpa-plugins`, `qt6-wayland`, `libwayland-dev`, `libwayland-bin` and `wayland-protocols`. For a checkout build, `make studio` builds the complete app. Plain `make` builds just the renderer, which also serves the CLI and the local Noctalia plugin.
 
 ```sh
 make -j3 check-desktop
@@ -62,8 +62,8 @@ After a [PKGBUILD](https://man.archlinux.org/man/PKGBUILD.5.en) change, regenera
 
 ## Building the release archive
 
-The [manual workflow](../.github/workflows/linux.yml) tests the selected revision and saves the tarball and SHA-256 file as a workflow artifact. It has read-only repository access. Use the same revision for the release tag and source.
+The [manual workflow](../.github/workflows/linux.yml) tests the selected revision and saves the tarball and SHA-256 file as a workflow artifact. It has read-only repository access. The desktop release number comes from [VERSION](../VERSION). The Noctalia plugin keeps a separate version in its manifest. Use the same revision for the release tag and source.
 
-For the same build locally, use `make -j3 dist` with bash, binutils, patchelf, GNU tar and gzip, or `nix develop --command make -j3 dist`. Find both files in `build/`. The staging step checks the installed CLI, the loader and glibc requirements and runs the packaged renderer. The archivable files come from the same install target as the [Nix package](https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-run.html) and Arch recipe. Relative symlinks keep the tree relocatable. Relying on system Wayland libraries and Firefox keeps those components updatable by the distribution.
+For a release build, use Ubuntu 24.04 and `make -j3 dist RELEASE=1` with bash, binutils, patchelf, GNU tar and gzip. The release check rejects newer Qt, glibc and libstdc++ symbol versions. For a local build run `make -j3 dist` or `nix develop --command make -j3 dist`. Local builds may need newer Qt and libstdc++ versions. Find the archive and checksum in `build/`. The archive records required symbol versions in `share/doc/asciispace/requirements.txt`.
 
-The archive contains the renderer source under `share/doc/asciispace/renderer-source`. Run `make` there to rebuild it. JavaScript and Luau sources ship as plain text in `lib/asciispace`. Licenses and protocol notices are under `share/licenses/asciispace`.
+The build checks a preview in an isolated offscreen window, tests the installed CLI and renderer, and checks both ELF loaders. The archive uses the same install target as the [Nix package](https://nix.dev/manual/nix/stable/command-ref/new-cli/nix3-run.html) and Arch recipe. The native sources are under `share/doc/asciispace/native-source`. Run `make studio` there to rebuild them. JavaScript and Luau sources ship as plain text in `lib/asciispace`. Licenses and protocol notices are under `share/licenses/asciispace`.

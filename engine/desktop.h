@@ -11,13 +11,21 @@ static int write_bmp(FILE *out,uint32_t *pixels,int w,int h) {
         fwrite(pixels,1,bytes,out)==bytes;
 }
 
-static int desktop_frame(const char *dir,const char *settings,int width,int crop,double time) {
+static int desktop_frame(const char *dir,const char *settings,int width,int crop,double time,const char *stamp) {
     if((width!=800 && width!=1920 && width!=3840) || chdir(dir) || !parse(settings) ||
        !isfinite(time) || time<0 || time>1e8) return 1;
+    time_t utc=0;
+    if(stamp){
+        if(scene.shape!=JUPITER || !*stamp || stamp[strspn(stamp,"0123456789")]) return 1;
+        long long seconds=strtoll(stamp,NULL,10);
+        if(seconds<0 || seconds>253402300799LL || (time_t)seconds!=seconds) return 1;
+        utc=(time_t)seconds;
+    }
     int w=width==800 ? 1920 : width,h=w*9/16;
     uint32_t *pixels=malloc((size_t)w*h*4);
     if(!pixels) return 1;
-    draw(pixels,w,h,time,NULL);
+    if(stamp) draw_at(pixels,w,h,time,NULL,utc);
+    else draw(pixels,w,h,time,NULL);
     if(width==800){
         uint32_t *small=malloc(800*450*4);
         if(!small){free(pixels);return 1;}

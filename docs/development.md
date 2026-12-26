@@ -1,6 +1,6 @@
 # development
 
-run commands from the repository root. the [nix shell](../flake.nix) supplies the compiler, wayland headers and protocols, scanner, make, pkg-config and node.js. the full checks also need noctalia, ffmpeg, python 3, fonts and dbus-run-session on the host.
+run commands from the repository root. the [nix shell](../flake.nix) supplies the c and c++ compilers, qt 6 widgets, wayland headers and protocols, scanner, make, pkg-config and node.js. the full checks also need noctalia, ffmpeg, python 3, fonts and dbus-run-session on the host.
 
 ```sh
 node --test
@@ -107,7 +107,9 @@ THIS SOFTWARE.
 
 [controller.mjs](../desktop/controller.mjs) and [scenes.mjs](../desktop/scenes.mjs) let the cli and studio share validated scene settings and templates. the desktop process observes atomic changes to its own scene file, so an edit doesn't restart the renderer. the plugin keeps its own data and uses the same scene protocol. use one wallpaper controller at a time.
 
-firefox provides the file picker, keyboard navigation and a canvas preview without an embedded browser or npm dependency. the node.js server binds to ipv4 loopback on a random port. the launcher passes a private token in the url fragment, which the page moves into tab storage. the server checks the host, origin and authorization header, accepts bytes for imports, and serves a fixed list of resources. see [fetch metadata](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Fetch_metadata) and [child process lifetime](https://nodejs.org/api/child_process.html#optionsdetached). the preview asks the renderer for an 800 × 450 bmp sampled from a 1080p frame. exports use the existing png encoder on a full-size render.
+[qt 6 widgets](https://doc.qt.io/qt-6/qtwidgets-index.html) provides a native window, color and file dialogs, keyboard navigation and a preview. both qt and [gtk](https://docs.gtk.org/gtk4/getting_started.html) support a native linux interface. qt lets this project use its existing c++ toolchain, qt's json support and the same toolkit used by plasma. the standalone window links qt widgets, gui and core. there is no embedded web view or network service.
+
+the launcher starts the [native studio](../desktop/native/main.cpp), which uses [qprocess](https://doc.qt.io/qt-6/qprocess.html) to run [studio.mjs](../desktop/studio.mjs) over private pipes. each request is one json line. replies start with two big-endian unsigned 32-bit sizes, followed by json and an optional image. only one preview is in flight at a time. scene edits are coalesced and written before a library action or close. the preview uses an 800 × 450 bmp sampled from a 1080p frame. the existing png encoder renders full-size exports. [qsavefile](https://doc.qt.io/qt-6/qsavefile.html) replaces the destination only after a successful write.
 
 direct output uses the existing wayland path on sway, niri and hyprland. gnome and plasma own their desktop surfaces. their adapters reuse the native renderer with a 20 fps cap and an atomic bmp under `$XDG_RUNTIME_DIR/asciispace`. this costs an extra copy but avoids a separate engine per shell or a network service for the desktop. [gnome](../integrations/gnome/extension.js) monitors the file, uploads bytes through [st.imagecontent](https://gnome.pages.gitlab.gnome.org/gnome-shell/st/method.ImageContent.set_bytes.html) and attaches actors to the shell's background group. this internal group can change across gnome releases. [plasma](../integrations/kde/contents/ui/main.qml) uses [wallpaperitem](https://github.com/KDE/plasma-workspace/blob/master/wallpapers/color/contents/ui/main.qml) and [qt quick image](https://doc.qt.io/qt-6/qml-qtquick-image.html#retainWhileLoading-prop). it periodically reloads the file while visible, including for a still scene.
 
@@ -117,7 +119,7 @@ the backend follows `XDG_CURRENT_DESKTOP`. for a custom session set `ASCIISPACE_
 
 ```sh
 nix develop --command make -j3 check-desktop
-node tests/studio-firefox.mjs
+nix develop --command make -j3 check-studio-ui
 python3 tests/nested.py sway
 python3 tests/nested.py niri
 python3 tests/nested.py hyprland
@@ -125,7 +127,7 @@ python3 tests/nested.py gnome
 python3 tests/nested.py kde
 ```
 
-the firefox test uses an isolated profile. set `FIREFOX` to a firefox binary that shares the test's network namespace. the nested tests need sway, grim and the programs listed in [nested.py](../tests/nested.py). each starts private compositors with an empty home and checks actual desktop frames before, during and after a scene switch. for plasma, include the desktop and workspace share directories in XDG_DATA_DIRS and the desktop qml modules in QML_IMPORT_PATH when using split nix packages.
+the qt test runs the real window with the offscreen platform, a temporary profile and an isolated wallpaper. add `STUDIO_SCREENSHOTS=out/qt` to the make command to inspect the controls and previews. the nested tests need sway, grim and the programs listed in [nested.py](../tests/nested.py). each starts private compositors with an empty home and checks actual desktop frames before, during and after a scene switch. for plasma, include the desktop and workspace share directories in XDG_DATA_DIRS and the desktop qml modules in QML_IMPORT_PATH when using split nix packages.
 
 ### noctalia community package
 

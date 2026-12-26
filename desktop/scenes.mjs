@@ -1,4 +1,4 @@
-// Shared by the browser and the CLI. Keep the renderer IDs stable, including
+// Shared by the native studio and CLI. Keep the renderer IDs stable, including
 // gaps left by retired scenes. Only the encoder needs to know those numbers.
 export const orbitSpeeds = [1,5,10,30,60,120,300,600,1200,1800,3600]
 export const palettes = [

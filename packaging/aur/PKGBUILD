@@ -1,16 +1,15 @@
 # Maintainer: dr6m6
 pkgname=asciispace-git
-pkgver=0.13.0.r0
+pkgver=0.14.0.r0
 pkgrel=1
 pkgdesc='Animated ASCII wallpapers and a local studio for Linux'
 arch=('x86_64')
 url='https://github.com/dr6m6/asciispace'
 license=('GPL-3.0-only' 'MIT' 'HPND-sell-variant')
-depends=('coreutils' 'glibc' 'nodejs>=22.2' 'wayland')
+depends=('coreutils' 'glibc' 'nodejs>=22.2' 'qt6-base' 'wayland')
 makedepends=('git' 'wayland-protocols')
 checkdepends=('desktop-file-utils')
-optdepends=('firefox: open the local studio'
-            'ffmpeg: import images')
+optdepends=('ffmpeg: import images')
 provides=("asciispace=${pkgver}")
 conflicts=('asciispace')
 source=("asciispace::git+${url}.git#branch=main")
@@ -18,14 +17,12 @@ sha256sums=('SKIP')
 
 pkgver() {
     cd asciispace
-    local version
-    version=$(sed -n 's/^version = "\(.*\)"$/\1/p' plugin/plugin.toml)
-    printf '%s.r%s.g%s' "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+    printf '%s.r%s.g%s' "$(<VERSION)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
 build() {
     cd asciispace
-    make
+    make studio
 }
 
 check() {

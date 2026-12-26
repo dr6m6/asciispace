@@ -1,0 +1,526 @@
+#pragma once
+
+#include <QButtonGroup>
+#include <QCheckBox>
+#include <QColorDialog>
+#include <QComboBox>
+#include <QEvent>
+#include <QHBoxLayout>
+#include <QHash>
+#include <QIcon>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPainter>
+#include <QPixmap>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QSlider>
+#include <QSpinBox>
+#include <QStringList>
+#include <QVBoxLayout>
+#include <functional>
+
+class Settings : public QWidget {
+public:
+    std::function<void(QJsonObject)> edited;
+    std::function<void(QJsonArray)> palettesEdited;
+
+    explicit Settings(QWidget *parent=nullptr) : QWidget(parent) {
+        auto *root = new QVBoxLayout(this);
+        root->setContentsMargins(0,0,0,0);
+        root->setSpacing(10);
+        auto *tabs = new QHBoxLayout;
+        tabs->setSpacing(3);
+        root->addLayout(tabs);
+        auto *group = new QButtonGroup(this);
+        for (const QString &name : QStringList{"Image","Motion","Scene","Framing","Seasons","Palettes"}) {
+            auto *b = button(name,"tab"+name);
+            b->setProperty("tab",true);
+            b->setCheckable(true);
+            group->addButton(b);
+            tabs->addWidget(b,name.size()+3);
+            tabButtons.insert(name,b);
+            connect(b,&QPushButton::clicked,this,[this,name] {
+                if (tab!=name) {
+                    tab=name;
+                    rebuild();
+                }
+            });
+        }
+        scroll = new QScrollArea;
+        scroll->setObjectName("settingsScroll");
+        scroll->setWidgetResizable(true);
+        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        scroll->setFrameShape(QFrame::NoFrame);
+        root->addWidget(scroll,1);
+    }
+
+    void configure(const QJsonObject &init) {
+        models.clear();
+        for (const auto &item : init.value("scenes").toArray()) {
+            const auto def = item.toObject();
+            models.insert(def.value("id").toString(),def);
+        }
+        presets=init.value("palettes").toArray();
+        coats=init.value("coats").toArray();
+        orbitSpeeds=init.value("orbitSpeeds").toArray();
+        const auto state=init.value("state").toObject();
+        setScene(state.value("scene").toObject(),state.value("palettes").toArray(),
+                 state.value("backend").toString());
+    }
+
+    void setScene(const QJsonObject &value,const QJsonArray &userPalettes,const QString &backend) {
+        if (scene==value && custom==userPalettes && output==backend && scroll->widget()) return;
+        const QString id=value.value("id").toString();
+        const bool changed=id!=scene.value("id").toString();
+        scene=value;
+        custom=userPalettes;
+        output=backend;
+        model=models.value(id);
+        const bool picture=id=="image";
+        const bool hasScene=!picture && category()!="Classics";
+        tabButtons["Scene"]->setVisible(hasScene);
+        tabButtons["Framing"]->setVisible(picture);
+        if (changed) tab=picture ? "Framing" : hasScene ? "Scene" : "Image";
+        tabButtons[tab]->setChecked(true);
+        rebuild(!changed);
+    }
+
+private:
+    QHash<QString,QJsonObject> models;
+    QHash<QString,QPushButton*> tabButtons;
+    QJsonObject scene,model;
+    QJsonArray custom,presets,coats,orbitSpeeds;
+    QString output,tab="Image";
+    QScrollArea *scroll;
+    QVBoxLayout *body=nullptr;
+
+    QString category() const { return model.value("group").toString(); }
+    QString id() const { return scene.value("id").toString(); }
+    QJsonObject defaults() const { return model.value("defaults").toObject(); }
+
+    // Only the active page owns input connections. Detach it before updating
+    // controls so focus-out signals from an old scene cannot edit the new one.
+    void rebuild(bool keepPosition=false) {
+        int position=keepPosition ? scroll->verticalScrollBar()->value() : 0;
+        QString focus;
+        if (auto *old=scroll->takeWidget()) {
+            if (keepPosition && old->focusWidget()) focus=old->focusWidget()->objectName();
+            for (auto *child : old->findChildren<QWidget*>()) child->blockSignals(true);
+            old->hide();
+            old->deleteLater();
+        }
+        auto *page=new QWidget;
+        body=new QVBoxLayout(page);
+        body->setContentsMargins(0,3,2,5);
+        body->setSpacing(12);
+        if (tab=="Image") image();
+        else if (tab=="Motion") motion();
+        else if (tab=="Scene") sceneControls();
+        else if (tab=="Framing") framing();
+        else if (tab=="Seasons") seasons();
+        else paletteList();
+        body->addStretch();
+        scroll->setWidget(page);
+        scroll->verticalScrollBar()->setValue(position);
+        if (!focus.isEmpty()) {
+            if (auto *control=page->findChild<QWidget*>(focus)) control->setFocus();
+        }
+    }
+
+    void edit(const QJsonObject &patch,bool redraw=false) {
+        QJsonObject changes;
+        for (auto it=patch.begin();it!=patch.end();++it) {
+            if (scene.value(it.key())==it.value()) continue;
+            scene.insert(it.key(),it.value());
+            changes.insert(it.key(),it.value());
+        }
+        if (redraw) rebuild(true);
+        if (!changes.isEmpty() && edited) edited(changes);
+    }
+
+    // Scrolling through a long panel should not accidentally change values.
+    bool eventFilter(QObject *watched,QEvent *event) override {
+        if (event->type()==QEvent::Wheel && !static_cast<QWidget*>(watched)->hasFocus()) {
+            event->ignore();
+            return true;
+        }
+        return QWidget::eventFilter(watched,event);
+    }
+    void wheelFocus(QWidget *control) {
+        control->setFocusPolicy(Qt::StrongFocus);
+        control->installEventFilter(this);
+    }
+
+    static QPushButton *button(const QString &label,const QString &key) {
+        auto *b=new QPushButton(label);
+        b->setObjectName(key);
+        b->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        b->setMinimumWidth(1);
+        return b;
+    }
+    QHBoxLayout *row(int spacing=9) {
+        auto *layout=new QHBoxLayout;
+        layout->setSpacing(spacing);
+        body->addLayout(layout);
+        return layout;
+    }
+    void note(const QString &text) {
+        auto *label=new QLabel(text);
+        label->setProperty("muted",true);
+        label->setWordWrap(true);
+        label->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        body->addWidget(label);
+    }
+    void divider() {
+        auto *line=new QFrame;
+        line->setFrameShape(QFrame::HLine);
+        line->setFixedHeight(1);
+        line->setStyleSheet("background: #343434; border: none;");
+        body->addWidget(line);
+    }
+    void toggle(const QString &text,const QString &key,bool redraw=false) {
+        auto *box=new QCheckBox(text);
+        box->setObjectName(key);
+        box->setChecked(scene.value(key).toBool());
+        body->addWidget(box);
+        connect(box,&QCheckBox::toggled,this,[this,key,redraw](bool checked) {
+            edit({{key,checked}},redraw);
+        });
+    }
+    void slider(const QString &label,const QString &key,int lo,int hi,bool percent=true) {
+        auto *line=row();
+        auto *caption=new QLabel(label);
+        caption->setFixedWidth(108);
+        caption->setWordWrap(true);
+        auto *track=new QSlider(Qt::Horizontal);
+        track->setAccessibleName(label);
+        track->setObjectName(key);
+        track->setRange(lo,hi);
+        track->setValue(scene.value(key).toInt());
+        wheelFocus(track);
+        auto *number=new QSpinBox;
+        number->setAccessibleName(label+" value");
+        number->setObjectName(key+"Value");
+        number->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        number->setAlignment(Qt::AlignRight);
+        number->setKeyboardTracking(false);
+        number->setRange(lo,hi);
+        if (percent) number->setSuffix("%");
+        number->setValue(track->value());
+        number->setFixedWidth(68);
+        wheelFocus(number);
+        line->addWidget(caption);
+        line->addWidget(track,1);
+        line->addWidget(number);
+        connect(number,&QSpinBox::valueChanged,track,&QSlider::setValue);
+        connect(track,&QSlider::valueChanged,number,&QSpinBox::setValue);
+        connect(track,&QSlider::valueChanged,this,[this,key](int value) {edit({{key,value}});});
+    }
+    void parameter(const QJsonObject &spec) {
+        const QString key=spec.value("key").toString();
+        slider(spec.value("label").toString(),key,spec.value("min").toInt(),spec.value("max").toInt(),
+               key!="planets" && key!="shoal" && key!="plankton" && key!="motes");
+    }
+
+    void choices(const QString &label,const QString &key,const QStringList &items,int selected,
+                 std::function<void(int)> activate) {
+        note(label);
+        auto *line=row(5);
+        auto *group=new QButtonGroup(body->parentWidget());
+        group->setObjectName(key);
+        int i=0;
+        for (const auto &name : items) {
+            auto *b=button(name,key+QString::number(++i));
+            b->setCheckable(true);
+            b->setChecked(i==selected);
+            group->addButton(b,i);
+            line->addWidget(b,1);
+        }
+        connect(group,&QButtonGroup::idClicked,this,activate);
+    }
+
+    void color(const QString &label,const QString &key) {
+        auto *line=row();
+        auto *swatch=button("",key);
+        swatch->setAccessibleName(label);
+        swatch->setToolTip("Choose "+label.toLower());
+        swatch->setFixedSize(44,28);
+        auto *hex=new QLineEdit(scene.value(key).toString().toUpper());
+        hex->setAccessibleName(label+" hex color");
+        hex->setObjectName(key+"Hex");
+        hex->setAlignment(Qt::AlignCenter);
+        hex->setMaxLength(7);
+        hex->setFixedWidth(104);
+        line->addWidget(swatch);
+        line->addWidget(new QLabel(label),1);
+        line->addWidget(hex);
+        const auto paint=[swatch](const QString &value) {
+            swatch->setStyleSheet("QPushButton { background:"+QColor(value).name()+
+                "; border:1px solid #737373; padding:0; } QPushButton:hover, QPushButton:focus { border-color:white; }");
+        };
+        paint(hex->text());
+        connect(hex,&QLineEdit::textEdited,this,[this,key,paint](QString text) {
+            if (!text.startsWith('#')) text.prepend('#');
+            if (text.size()!=7 || !QColor(text).isValid()) return;
+            paint(text);
+            edit({{key,text.toUpper()}});
+        });
+        connect(hex,&QLineEdit::editingFinished,this,[this,key,hex] {
+            hex->setText(scene.value(key).toString().toUpper());
+        });
+        connect(swatch,&QPushButton::clicked,this,[this,swatch,label,key,hex,paint] {
+            const QString original=scene.value(key).toString();
+            auto *picker=new QColorDialog(QColor(original),swatch);
+            picker->setWindowTitle(label);
+            picker->setAttribute(Qt::WA_DeleteOnClose);
+            const auto choose=[this,key,hex,paint](const QColor &next) {
+                const QString value=next.name().toUpper();
+                paint(value);
+                hex->setText(value);
+                edit({{key,value}});
+            };
+            connect(picker,&QColorDialog::currentColorChanged,this,choose);
+            connect(picker,&QColorDialog::colorSelected,this,choose);
+            connect(picker,&QDialog::rejected,this,[choose,original] {choose(QColor(original));});
+            picker->open();
+        });
+    }
+
+    static QJsonObject colors(const QJsonObject &source) {
+        QJsonObject result;
+        for (const auto &key : {"ink","glow","bg","accent","starColor","moonColor"})
+            if (source.contains(key)) result.insert(key,source.value(key));
+        return result;
+    }
+    void image() {
+        const bool pet=category()=="Animals";
+        color(pet?"Markings":"Text","ink");
+        color(pet?"Fur":"Glow","glow");
+        color("Background","bg");
+        divider();
+        slider("Glow level","glowLevel",0,200);
+        slider("Scale","size",25,200);
+        if (id()=="image") toggle("Invert image","invert");
+        choices("Detail","detail",{"Coarse","Classic","Fine","Ultra"},scene.value("detail").toInt(),
+                [this](int value) {edit({{"detail",value}});});
+        auto *reset=button("Original colors","originalColors");
+        body->addWidget(reset);
+        connect(reset,&QPushButton::clicked,this,[this] {edit(colors(defaults()),true);});
+    }
+    void motion() {
+        const bool jupiter=id()=="jupiter";
+        if (jupiter) {
+            auto *line=row();
+            auto *rates=new QComboBox;
+            rates->setObjectName("orbitSpeed");
+            rates->setAccessibleName("Orbit speed");
+            for (const auto &rate : orbitSpeeds)
+                rates->addItem(QString::number(rate.toInt())+"×",rate.toInt());
+            rates->setCurrentIndex(rates->findData(scene.value("orbitSpeed").toInt()));
+            wheelFocus(rates);
+            line->addWidget(new QLabel("Orbit speed"),1);
+            line->addWidget(rates);
+            connect(rates,&QComboBox::currentIndexChanged,this,[this,rates] {
+                edit({{"orbitSpeed",rates->currentData().toInt()}});
+            });
+            note("Choose 1× to follow the system clock.");
+        } else if (id()!="image") {
+            toggle(category()=="Animals" ? "Run" : category()=="Ocean" ? "Swim" : "Animate scene","motion");
+            if (category()=="Space") parameter(model.value("controls").toArray().last().toObject());
+        }
+        toggle("Shimmer","shimmer");
+        if (scene.value("stars").toBool()) {
+            toggle("Star twinkle","starTwinkle");
+            toggle("Star drift","starDrift");
+        }
+        slider(jupiter?"FX speed":"Speed","motionSpeed",1,200);
+        divider();
+        slider("FPS limit","fps",5,120,false);
+        note("The FPS limit applies to the wallpaper.");
+    }
+    void pet() {
+        QJsonArray options=coats;
+        if (id()!="hamster") {
+            auto original=defaults();
+            original.insert("name","Original");
+            options.replace(0,original);
+        }
+        QStringList names;
+        int selected=0;
+        for (const auto &item : options) {
+            const auto option=item.toObject();
+            names.append(option.value("name").toString());
+            if (scene.value("ink")==option.value("ink") && scene.value("glow")==option.value("glow")
+                && scene.value("accent")==option.value("accent")) selected=names.size();
+        }
+        choices("Coat","coat",names,selected,[this,options](int i) {
+            const auto option=options.at(i-1).toObject();
+            edit({{"ink",option.value("ink")},{"glow",option.value("glow")},{"accent",option.value("accent")}},true);
+        });
+        color(id()=="hamster"?"Paws and ears":"Accent","accent");
+        divider();
+        toggle("Paw prints","tracks");
+        if (output=="wayland") {
+            toggle("Mouse interaction","interact");
+            note("Hold the right mouse button on the desktop to lead your pet. Hold the left button and stroke its back to pet it.");
+        } else note("Mouse interaction is available with direct Wayland output.");
+    }
+    void sceneControls() {
+        if (category()=="Animals") return pet();
+        const auto controls=model.value("controls").toArray();
+        if (id()=="jupiter") {
+            toggle("Moons and shadows","moons",true);
+            if (scene.value("moons").toBool()) color("Moon color","moonColor");
+        } else {
+            for (int i=0;i<3;i++) parameter(controls.at(i).toObject());
+            color("Accent","accent");
+        }
+        divider();
+        if (category()=="Space") {
+            toggle("Stars","stars",true);
+            if (scene.value("stars").toBool()) {
+                slider("Amount","starCount",1,600,false);
+                color("Star color","starColor");
+            }
+        } else {
+            for (int i=3;i<controls.size();i++) parameter(controls.at(i).toObject());
+            color(id()=="koi"?"Mote color":"Water life","starColor");
+        }
+    }
+    void framing() {
+        choices("Frame","framing",{"Fit","Crop","Stretch"},scene.value("framing").toInt(),
+                [this](int i) {edit({{"framing",i},{"size",100}},true);});
+        slider("Scale","size",25,200);
+        divider();
+        slider("Horizontal","alignX",0,100);
+        slider("Vertical","alignY",0,100);
+        auto *center=button("Center image","centerImage");
+        body->addWidget(center);
+        connect(center,&QPushButton::clicked,this,[this] {edit({{"alignX",50},{"alignY",50}},true);});
+        note("An axis moves when the picture and screen sizes differ.");
+    }
+    void seasons() {
+        const QStringList names={"Snow","Petals","Seeds","Leaves"};
+        const QStringList keys={"snowColor","petalColor","seedColor","leafColor"};
+        const int current=scene.value("season").toInt(1);
+        choices("Particles","season",names,current,[this](int i) {
+            const int amount=scene.value("snow").toInt();
+            edit({{"season",i},{"snow",amount?amount:44}},true);
+        });
+        slider("Amount","snow",0,240,false);
+        slider("Fall speed","speed",1,200);
+        color(names.at(current-1)+" color",keys.at(current-1));
+        note("Set the amount to zero to turn particles off.");
+    }
+
+    static QIcon swatches(const QJsonObject &palette) {
+        QPixmap pixels(172,40);
+        pixels.setDevicePixelRatio(2);
+        pixels.fill(Qt::transparent);
+        QPainter painter(&pixels);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QColor("#858585"));
+        int x=1;
+        for (const auto &key : {"ink","glow","bg","accent"}) {
+            painter.setBrush(QColor(palette.value(key).toString()));
+            painter.drawRoundedRect(x,1,18,18,3,3);
+            x+=22;
+        }
+        painter.end();
+        return QIcon(pixels);
+    }
+
+    bool confirm(const QString &question) {
+        QMessageBox dialog(QMessageBox::Question,"Palettes",question,
+                           QMessageBox::Yes|QMessageBox::Cancel,this);
+        dialog.setTextFormat(Qt::PlainText);
+        dialog.setDefaultButton(QMessageBox::Cancel);
+        return dialog.exec()==QMessageBox::Yes;
+    }
+    void publishPalettes() {
+        rebuild(true);
+        if (palettesEdited) palettesEdited(custom);
+    }
+    void savePalette(const QString &name) {
+        auto item=colors(scene);
+        item.insert("name",name);
+        for (int i=0;i<custom.size();i++) {
+            if (custom.at(i).toObject().value("name").toString()!=name) continue;
+            if (confirm("Replace palette “"+name+"”?")) {
+                custom.replace(i,item);
+                publishPalettes();
+            }
+            return;
+        }
+        if (custom.size()>=100) {
+            QMessageBox::warning(this,"Palettes","Delete a palette before saving another. You can keep up to 100.");
+            return;
+        }
+        custom.prepend(item);
+        publishPalettes();
+    }
+    void paletteList() {
+        auto *line=row();
+        auto *field=new QLineEdit;
+        field->setObjectName("paletteName");
+        field->setPlaceholderText("Palette name");
+        field->setMaxLength(40);
+        auto *save=button("Save colors","savePalette");
+        save->setMinimumWidth(118);
+        save->setEnabled(false);
+        line->addWidget(field,1);
+        line->addWidget(save);
+        connect(field,&QLineEdit::textChanged,save,[save](const QString &text) {
+            save->setEnabled(!text.trimmed().isEmpty());
+        });
+        connect(field,&QLineEdit::returnPressed,save,&QPushButton::click);
+        connect(save,&QPushButton::clicked,this,[this,field] {savePalette(field->text().trimmed());});
+
+        for (int i=0;i<custom.size()+presets.size();i++) {
+            const bool user=i<custom.size();
+            const auto entry=(user?custom.at(i):presets.at(i-custom.size())).toObject();
+            const QString name=entry.value("name").toString();
+            auto *strip=row();
+            auto *apply=button("","palette"+QString::number(i));
+            apply->setText(apply->fontMetrics().elidedText(name,Qt::ElideRight,user?115:185).replace("&","&&"));
+            apply->setToolTip(name.toHtmlEscaped());
+            apply->setAccessibleName(name);
+            apply->setIcon(swatches(entry));
+            apply->setIconSize(QSize(86,20));
+            apply->setCheckable(true);
+            apply->setStyleSheet("text-align: left; padding-left: 8px;");
+            auto patch=colors(entry);
+            if (!scene.contains("starColor")) patch.remove("starColor");
+            else if (category()=="Space" && !patch.contains("starColor")) patch.insert("starColor",entry.value("ink"));
+            if (!scene.contains("moonColor")) patch.remove("moonColor");
+            else if (!patch.contains("moonColor")) patch.insert("moonColor",entry.value("ink"));
+            bool active=true;
+            for (auto it=patch.begin();it!=patch.end();++it)
+                if (scene.value(it.key())!=it.value()) active=false;
+            apply->setChecked(active);
+            strip->addWidget(apply,1);
+            connect(apply,&QPushButton::clicked,this,[this,patch] {edit(patch,true);});
+            if (user) {
+                auto *remove=button("Delete","deletePalette"+QString::number(i));
+                remove->setFixedWidth(78);
+                remove->setAccessibleName("Delete "+name);
+                strip->addWidget(remove);
+                connect(remove,&QPushButton::clicked,this,[this,name] {
+                    if (!confirm("Delete palette “"+name+"”?")) return;
+                    for (int j=0;j<custom.size();j++) {
+                        if (custom.at(j).toObject().value("name").toString()==name) {
+                            custom.removeAt(j);
+                            publishPalettes();
+                            return;
+                        }
+                    }
+                });
+            }
+        }
+    }
+};

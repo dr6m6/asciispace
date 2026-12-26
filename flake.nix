@@ -6,22 +6,28 @@
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       tools = with pkgs; [ pkg-config wayland-scanner nodejs_22 gnumake ];
+      libraries = with pkgs; [ wayland qt6.qtbase qt6.qtsvg ];
       protocols = "${pkgs.wayland-protocols}/share/wayland-protocols";
       runtimePath = pkgs.lib.makeBinPath [ pkgs.coreutils pkgs.nodejs_22 pkgs.ffmpeg-headless ];
     in {
       devShells.${system}.default = pkgs.mkShell {
         nativeBuildInputs = tools;
-        buildInputs = [ pkgs.wayland ];
+        buildInputs = libraries;
         WAYLAND_PROTOCOLS = protocols;
       };
 
       packages.${system}.default = pkgs.stdenv.mkDerivation {
         pname = "asciispace";
-        version = (builtins.fromTOML (builtins.readFile ./plugin/plugin.toml)).version;
+        version = pkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION);
         src = ./.;
-        nativeBuildInputs = tools;
+        nativeBuildInputs = tools ++ [ pkgs.qt6.wrapQtAppsHook ];
         nativeCheckInputs = [ pkgs.ffmpeg-headless pkgs.desktop-file-utils ];
-        buildInputs = [ pkgs.wayland ];
+        buildInputs = libraries;
+        dontWrapQtApps = true;
+        preFixup = ''
+          wrapQtApp "$out/lib/asciispace/desktop/asciispace-studio"
+        '';
+        buildFlags = [ "studio" ];
         WAYLAND_PROTOCOLS = protocols;
         enableParallelBuilding = true;
         doCheck = true;
