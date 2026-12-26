@@ -150,8 +150,8 @@ grep -q '"enabled":false' "$session"
 grep -q '"shape":8' "$session"
 grep -q '"motionSpeed":137' "$session"
 # A single toggle leaves a still frame when there are no secondary effects.
-click 655 645
-click 578 688
+click 565 624
+click 630 696
 grep -q '"shape":8' "$session"
 grep -q '"motion":true' "$session"
 click 1110 318
@@ -175,7 +175,7 @@ click 1350 673
 grep -q '"detail":4' "$session"
 preview ultra
 if cmp -s "$HOME/coarse.png" "$HOME/ultra.png"; then exit 1; fi
-click 560 735
+click 550 734
 grep -q '"shape":13' "$session"
 grep -q '"detail":4' "$session"
 grep -q '"motion":false' "$session"
@@ -183,14 +183,14 @@ grep -q '"size":71' "$session"
 grep -q '"motionSpeed":137' "$session"
 grep -q '"glowLevel":112' "$session"
 grep -q '"enabled":false' "$session"
-# The three fixed cosmic compositions now live with the other live scenes.
-click 660 735
+# The three fixed cosmic compositions now live with the other classics.
+click 630 734
 grep -q '"shape":14' "$session"
-click 760 735
+click 710 734
 grep -q '"shape":16' "$session"
-click 860 735
+click 790 734
 grep -q '"shape":17' "$session"
-click 720 645
+click 666 626
 # Jupiter uses the current palette and wall time even with shape motion off.
 click 575 665
 grep -q '"shape":26' "$session"
@@ -229,19 +229,19 @@ assert int(scene[19])==s["starCount"] and scene[20]==s["moonColor"][1:] and scen
 assert "orbitDate" not in s and "hold" not in s
 PYTEST
 # Applying a palette to Koi must preserve Jupiter's custom moon color.
-click 874 630
-click 600 685
+click 770 630
+click 820 685
 click 1350 318
 click 1324 450
-click 720 645
+click 666 637
 click 575 665
 grep -q '"moonColor":"#' "$session"
 # Start the water controls check with the original colors.
-click 874 630
-click 600 685
+click 770 630
+click 820 685
 click 990 318
 click 1180 715
-click 720 645
+click 666 637
 click 575 665
 # Rate edits share one continuous timeline with the preview, independent of FX.
 click 1110 318
@@ -298,11 +298,14 @@ for shape in {27..34}; do
     grim "$HOME/space-$shape.png"
 done
 # Koi has its own motion and water controls, independent of the sky.
-click 874 630
+click 770 630
 click 600 685
+grep -q '"shape":23' "$session"
+click 820 685
 grep -q '"shape":35' "$session"
 grim "$HOME/koi.png"
-click 828 685
+click 870 645
+click 710 685
 grep -q '"shape":36' "$session"
 grep -q '^35 .* 1 16752007$' "$dir/scene"
 grim "$HOME/hamster.png"
@@ -310,7 +313,8 @@ click 1170 408
 grep -q '"glow":"#D2D3E2"' "$session"
 click 1385 516
 grep -q '"interact":false' "$session"
-click 600 685
+click 770 645
+click 820 685
 click 1210 372
 click 1190 425
 click 1240 477
@@ -324,7 +328,7 @@ PYTEST
 click 1110 318
 click 1385 369
 grep -q '"swim":false' "$session"
-click 720 645
+click 666 637
 click 710 665
 test "$(head -1 "$dir/scene" | cut -d' ' -f16)" -eq 1
 click 1290 372
@@ -384,8 +388,8 @@ click 1364 450
 click 990 318
 click 1385 250
 sleep .6
-click 795 630
-click 825 735
+click 565 630
+click 840 772
 grep -q '"shape":25' "$session"
 click 715 810
 click 1010 318
@@ -483,12 +487,12 @@ grep -q '"fps":120' "$session"
 # Picking a scene changes only its ID. Reimport also advances imageVersion.
 cp "$session" "$HOME/custom.json"
 cp "$dir/scene" "$HOME/custom-clock"
-click 655 645
-click 578 688
+click 565 624
+click 630 696
 grep -q '"shape":8' "$session"
 cp "$session" "$HOME/custom-luna.json"
-click 795 645
-click 825 735
+click 565 624
+click 840 772
 grep -q '"shape":25' "$session"
 cp "$session" "$HOME/custom-peaks.json"
 click 810 604
@@ -554,7 +558,7 @@ grep -q '"shape":1' "$session"
 click 1350 318
 click 1284 450
 grep -q '"preferred":1' "$dir/palettes.json"
-click 715 686
+click 630 660
 grep -q '"shape":2' "$session"
 grep -q '"ink":"#FFFFFF"' "$session"
 click 1350 368

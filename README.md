@@ -120,15 +120,15 @@ turn the scene off and on once in the studio. the plugin manages the contents of
 
 you can try a scene with the desktop wallpaper switched off. **fit** shows the whole scene. **100%** zooms in on the center so you can see individual characters. the preview has its own clock and runs at up to 10 fps between edits.
 
-### live scenes
+### classics
 
-select **live** below the preview. try **luna** for a cratered globe that turns once every 24 seconds at 100% speed. the rocking crescent is still under **shapes → moon**.
+select **classics** below the preview for 18 scenes from the former shapes, live and nature tabs. try **luna** for a cratered globe that turns once every 24 seconds at 100% speed. the rocking crescent is still under **classics → moon**.
 
 **saturn** has a moon that passes behind the planet. **jelly** pulses and trails its tentacles. **bloom** opens in layers and **tide** moves the reflection of a sunset on water.
 
-**abyss**, **eclipse** and **galaxy** are also under **live**. find the nine configurable scenes under **space**.
+**abyss**, **eclipse** and **galaxy** are also under **classics**. find the nine configurable scenes under **space**.
 
-**nature** adds northern lights, falling cherry blossoms, a gliding manta ray, a blinking eye and mountain peaks in drifting fog.
+the collection also includes northern lights, cherry blossoms, a blinking eye and mountain peaks in drifting fog.
 
 switching scenes keeps your scale, glow level, detail and seasonal effects. if the figure is still, turn on the first toggle in **motion**. loading a template restores its saved settings. older templates for retired scenes use luna with the original settings.
 
@@ -142,7 +142,11 @@ choose **animals → hamster** for a top-down view. **scene** offers golden, win
 
 gestures work on the desktop only. while interaction is active the plugin uses direct wayland output, even if you selected noctalia's background layer. the desktop surface receives pointer events instead of the wallpaper beneath it. apps keep their own clicks. in the studio, **100%** follows the hamster. see [performance measurements](docs/benchmarks.md#hamster).
 
-open **animals → koi** for two fish circling a pond. under **scene**, adjust how far the tails swing, how much of each fish has contrasting markings, and the strength of the ripples. set **motes** to zero for clear water or pick a color for the specks. **motion → swim** pauses the fish and water together, independently of space animation. the **koi** template restores the turquoise and orange pair at 103% scale.
+### ocean
+
+choose **ocean → manta** for the gliding ray. saved manta and koi templates still open the same scenes.
+
+open **ocean → koi** for two fish circling a pond. under **scene**, adjust how far the tails swing, how much of each fish has contrasting markings, and the strength of the ripples. set **motes** to zero for clear water or pick a color for the specks. **motion → swim** pauses the fish and water together, independently of space animation. the **koi** template restores the turquoise and orange pair at 103% scale.
 
 ### space
 

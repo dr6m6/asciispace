@@ -9,8 +9,13 @@ local preview=require("./preview.luau")
 local palettes=require("./palettes.luau")
 local tab=if scenes.hasSettings(s.shape) then "Scene" else "Image"
 local editing
-local collections={"Shapes","Live","Space","Nature","Animals"}
-local members={{1,2,3,4,5,6},{8,9,10,11,13,14,16,17},{scenes.jupiter,27,28,29,30,31,32,33,34},{21,22,23,24,25},{scenes.koi,scenes.hamster}}
+local collections={"Classics","Space","Ocean","Animals"}
+local members={
+    {1,2,3,4,5,6,8,9,10,11,13,14,16,17,21,22,24,25},
+    {scenes.jupiter,27,28,29,30,31,32,33,34},
+    {23,scenes.koi},
+    {scenes.hamster},
+}
 local function collection(shape)
     for i,ids in ipairs(members) do
         if table.find(ids,shape) then return i end
@@ -498,8 +503,8 @@ local function settings()
 end
 
 local function source()
-    local shapes={{},{},{}}
-    local columns=if group==2 then 4 else 3
+    local shapes={{},{},{},{}}
+    local columns=if group==1 then 5 else 3
     local tabs={}
     for i,name in ipairs(collections) do
         table.insert(tabs,button(name,function() group=i;render() end,group==i))
@@ -520,7 +525,7 @@ local function source()
         if i>3 then break end
         local name=item.name
         if utf8.len(name)>11 then name=name:sub(1,utf8.offset(name,11)-1).."…" end
-        table.insert(quick,ui.button({text=name,variant="outline",tooltip=item.name,enabled=not pending,
+        table.insert(quick,ui.button({text=name,variant=if group==1 then "secondary" else "outline",tooltip=item.name,enabled=not pending,
             controlSize="sm",fontSize=13,flexGrow=1,onClick=function() choose(item.id) end}))
     end
     local body={
@@ -549,11 +554,12 @@ local function source()
         ui.row({key="shapes2",gap=6,height=32},shapes[2]),
     }
     if #shapes[3]>0 then table.insert(body,ui.row({key="shapes3",gap=6,height=32},shapes[3])) end
+    if #shapes[4]>0 then table.insert(body,ui.row({key="shapes4",gap=6,height=32},shapes[4])) end
     if #quick>0 then
-        table.insert(body,label("Quick templates"))
+        if #shapes[4]==0 then table.insert(body,label("Quick templates")) end
         table.insert(body,ui.row({key="quick",gap=6,height=32},quick))
     end
-    return ui.column({width=400,gap=if #shapes[3]>0 then 6 else 12},body)
+    return ui.column({width=400,gap=if #shapes[4]>0 then 5 elseif #shapes[3]>0 then 6 else 12},body)
 end
 render=function()
     if not opened then return end
