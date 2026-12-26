@@ -6,6 +6,10 @@ static void thumbnail(const uint32_t *pixels,int w,int h,int crop,uint32_t *dest
         ox=ham_limit(round(runner->x)-tw/2,0,w-tw);
         oy=ham_limit(round(runner->y)-th/2,0,h-th);
     }
+    if(crop && is_reef(scene.shape) && scene.custom_sky){
+        ox=ham_limit(reef_x-tw/2,0,w-tw);
+        oy=ham_limit(reef_y-th/2,0,h-th);
+    }
     for(int y=0;y<th;y++){
         uint32_t *row=dest+y*stride;
         int top=crop?oy+y:y*h/th, bottom=crop?top+1:(y+1)*h/th;

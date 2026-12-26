@@ -29,6 +29,7 @@ static void input_region(struct output *o){
 }
 static void point(wl_fixed_t x,wl_fixed_t y){
     if(!focus || !interactive() || !focus->width || !focus->height) return;
+    if(focus->pet.following) focus->next=fmin(focus->next,now()+1./frame_rate());
     ham_pointer(&focus->pet,wl_fixed_to_double(x)*focus->w/focus->width,
                 wl_fixed_to_double(y)*focus->h/focus->height,now());
 }

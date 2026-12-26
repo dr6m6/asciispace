@@ -1,4 +1,4 @@
-local scenes = {jupiter=26,helix=31,koi=35,hamster=36,cat=37,dog=38,fox=39,penguin=40}
+local scenes = {jupiter=26,helix=31,koi=35,hamster=36,cat=37,dog=38,fox=39,penguin=40,manta=23,shark=41,clown=42,tang=43,lion=44}
 -- Stable one-based IDs, including the image slot at 7. Removed shapes
 -- leave gaps so existing templates always select the same drawing.
 scenes.names = {"Rift", "Moth", "Star", "Quill", "Moon", "Thorn", "Image",
@@ -32,6 +32,16 @@ scenes.models={
         controls={{"Axis tilt","axisTilt"},{"Beam width","beamWidth"},{"Field lines","fieldLines"}}},
     [34]={name="Sun",wave={"Corona wave","coronaWave"},colors={"#0C0305","#FF7240","#DE3611","#FFE6A3"},
         controls={{"Flares","flares"},{"Corona","corona"},{"Sunspots","sunspots"}}},
+    [scenes.manta]={name="Manta",reef=true,colors={"#020912","#4278AA","#0D2248","#9DFCF8"},
+        controls={{"Wing stroke","wingStroke"},{"Tail sway","rayTail"},{"Spots","raySpots"}}},
+    [scenes.shark]={name="Whale shark",reef=true,colors={"#020912","#83A6BF","#1D3853","#C6F4F2"},
+        controls={{"Tail sweep","sharkTail"},{"Spots","sharkSpots"},{"Fin span","sharkFins"}}},
+    [scenes.clown]={name="Clownfish",reef=true,colors={"#020912","#FF9137","#C64114","#FFF6DF"},
+        controls={{"Tail sweep","clownTail"},{"Stripe width","clownBands"},{"Fin span","clownFins"}}},
+    [scenes.tang]={name="Blue tang",reef=true,colors={"#020912","#50CAFF","#1432BC","#FFDA49"},
+        controls={{"Tail sweep","tangTail"},{"Markings","tangMarks"},{"Fin span","tangFins"}}},
+    [scenes.lion]={name="Lionfish",reef=true,colors={"#020912","#FF9465","#80213D","#FFE6BD"},
+        controls={{"Tail sweep","lionTail"},{"Stripes","lionStripes"},{"Fan spread","lionFins"}}},
     [scenes.koi]={name="Koi",colors={"#020910","#9EFFF4","#167BB2","#FF8151"},
         controls={{"Tail sweep","tailSweep"},{"Markings","markings"},{"Ripples","ripples"}}},
     [scenes.cat]={name="Cat",colors={"#07080C","#E6DCFA","#A1A6C4","#DD5C64"},controls={}},
@@ -43,10 +53,11 @@ scenes.models={
 for id,model in pairs(scenes.models) do scenes.names[id]=model.name end
 function scenes.hasSettings(id) return id==scenes.jupiter or scenes.models[id]~=nil end
 function scenes.isPet(id) return id>=scenes.hamster and id<=scenes.penguin end
-function scenes.isSpace(id) return scenes.hasSettings(id) and id~=scenes.koi and not scenes.isPet(id) end
+function scenes.isReef(id) return scenes.models[id]~=nil and scenes.models[id].reef==true end
+function scenes.isSpace(id) return scenes.hasSettings(id) and not scenes.isReef(id) and id~=scenes.koi and not scenes.isPet(id) end
 function scenes.moving(s)
     if scenes.isPet(s.shape) then return s.run~=false end
-    if s.shape==scenes.koi then return s.swim~=false end
+    if s.shape==scenes.koi or scenes.isReef(s.shape) then return s.swim~=false end
     if scenes.models[s.shape] then return s.spaceMotion~=false end
     return s.motion==true
 end
@@ -102,7 +113,7 @@ function scenes.originalColors(s)
         local jupiter=scenes.presets[4]
         s.bg,s.ink,s.glow,s.moonColor=jupiter.bg,jupiter.ink,jupiter.glow,nil
     end
-    s.starColor=nil
+    s.starColor=if scenes.isReef(s.shape) then "#276578" else nil
 end
 local function modelPreset(p)
     p.color,p.detail,p.fps=3,3,24
@@ -167,9 +178,14 @@ function scenes.encode(s)
         -- The low bit formerly indicated wide framing.
         local koi=s.shape==scenes.koi
         local sky=if koi then 1 else 1+(if s.starTwinkle~=false then 2 else 0)+(if s.starDrift~=false then 4 else 0)
-        line..=string.format(" %d %d %d %s %s",sky,
-            if s.moons==false then 0 else 1,if koi then s.motes or 65 elseif s.stars==false then 0 else s.starCount or 220,
-            (if model then scenes.accent(s) else scenes.moonColor(s)):sub(2),scenes.starColor(s):sub(2))
+        if scenes.isReef(s.shape) then
+            line..=string.format(" %d %d %d %s %s",s.shoal or 24,s.route or 100,s.plankton or 135,
+                scenes.accent(s):sub(2),scenes.starColor(s):sub(2))
+        else
+            line..=string.format(" %d %d %d %s %s",sky,
+                if s.moons==false then 0 else 1,if koi then s.motes or 65 elseif s.stars==false then 0 else s.starCount or 220,
+                (if model then scenes.accent(s) else scenes.moonColor(s)):sub(2),scenes.starColor(s):sub(2))
+        end
         if model then
             for _,control in ipairs(model.controls) do
                 line..=string.format(" %d",s[control[2]] or control[3] or 100)
@@ -200,6 +216,9 @@ function scenes.valid(s)
         and (s.tracks==nil or type(s.tracks)=="boolean")
         and (s.interact==nil or type(s.interact)=="boolean")
         and (s.swim==nil or type(s.swim)=="boolean")
+        and (s.shoal==nil or between(s.shoal,0,48))
+        and (s.route==nil or between(s.route,25,125))
+        and (s.plankton==nil or between(s.plankton,0,600))
         and (s.motes==nil or between(s.motes,0,600))
         and (s.spaceMotion==nil or type(s.spaceMotion)=="boolean")
         and (s.accent==nil or hex(s.accent))

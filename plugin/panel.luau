@@ -13,7 +13,7 @@ local collections={"Classics","Space","Ocean","Animals"}
 local members={
     {1,2,3,4,5,6,8,9,10,11,13,14,16,17,21,22,24,25},
     {scenes.jupiter,27,28,29,30,31,32,33,34},
-    {23,scenes.koi},
+    {scenes.manta,scenes.koi,scenes.shark,scenes.clown,scenes.tang,scenes.lion},
     {scenes.hamster,scenes.cat,scenes.dog,scenes.fox,scenes.penguin},
 }
 local function collection(shape)
@@ -377,6 +377,13 @@ local function sceneSettings()
         if s.moons~=false then table.insert(body,color("Moon color","moonColor")) end
     end
     table.insert(body,ui.separator({color="on_surface/0.18"}))
+    if scenes.isReef(s.shape) then
+        table.insert(body,slider("Swim range",s.route or 100,25,125,1,"%",function(v) edit("route",v) end))
+        table.insert(body,slider("Small fish",s.shoal or 24,0,48,1,"",function(v) edit("shoal",v) end))
+        table.insert(body,slider("Plankton",s.plankton or 135,0,600,1,"",function(v) edit("plankton",v) end))
+        table.insert(body,color("Water life","starColor"))
+        return ui.column({key="reef"..s.shape,gap=12},body)
+    end
     if s.shape==scenes.koi then
         table.insert(body,slider("Motes",s.motes or 65,0,600,1,"",function(v) edit("motes",v) end))
         table.insert(body,color("Mote color","starColor"))
@@ -453,7 +460,7 @@ local function settings()
             add(ui.separator({color="on_surface/0.18"}))
         elseif scenes.isPet(s.shape) then
             add(toggle("Run",scenes.moving(s),function(v) edit("run",v) end))
-        elseif s.shape==scenes.koi then
+        elseif s.shape==scenes.koi or scenes.isReef(s.shape) then
             add(toggle("Swim",scenes.moving(s),function(v) edit("swim",v) end))
         elseif scenes.models[s.shape] then
             add(toggle("Animate scene",scenes.moving(s),function(v) edit("spaceMotion",v) end))
@@ -475,7 +482,8 @@ local function settings()
         add(ui.separator({color="on_surface/0.18"}))
         add(adjust("FPS limit","fps",5,120,1,""))
         add(label(if s.shape==scenes.jupiter then "FX speed controls effects on the planet and stars."
-            elseif scenes.isPet(s.shape) then "Movement and mouse interaction run at up to 30 fps."
+            elseif scenes.isPet(s.shape) then "Up to 60 fps in turns, 30 fps while running."
+            elseif scenes.isReef(s.shape) then "Swimming and currents run at up to 24 fps."
             elseif s.shape==scenes.koi then "Fish and ripples move together at up to 24 fps."
             elseif scenes.models[s.shape] then "Speed also controls stars. Scene animation runs up to 24 fps."
             else "Frame limit applies to the whole wallpaper."))

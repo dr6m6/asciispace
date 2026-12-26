@@ -8,6 +8,7 @@ struct hamster {
     struct track tracks[TRACK_COUNT];
     int next_track,species;
     double distance;
+    double turn_rate,tail_lag;
     double x,y,angle,head,speed,step,wait,last,pet;
     int w,h,goal;
     double px,py,pressed,stroke,last_stroke,wall;
@@ -84,11 +85,18 @@ static void ham_advance(struct hamster *p,int w,int h,double t,double wall){
             p->goal=(p->goal+1)%(sizeof stops/sizeof *stops);
             p->wait=1.24+.49*cos(p->goal*7.9);
         }
-        double target=rest?p->angle:atan2(dy,dx);
-        double turn=remainder(target-p->angle,2*M_PI);
-        double delta=ham_limit(turn,-5.7*dt,5.7*dt);
+        // Stay on the same arc when the target crosses directly behind us.
+        double turn=rest?0:remainder(atan2(dy,dx)-p->angle,2*M_PI);
+        if(fabs(turn)>M_PI-.28 && turn*p->turn_rate<0 && fabs(p->turn_rate)>.3)
+            turn-=copysign(2*M_PI,turn);
+        double rate=ham_limit(8*turn,-4.2,4.2);
+        p->turn_rate+=ham_limit(rate-p->turn_rate,-28*dt,28*dt);
+        double delta=p->turn_rate*dt;
         p->angle+=delta;
-        p->head+=ham_limit(remainder(target-p->head,2*M_PI),-9.3*dt,9.3*dt);
+        // The head leads but never wraps independently of the spine.
+        double lead=ham_limit(.45*turn,-.48,.48);
+        p->head+=(p->angle+lead-p->head)*(1-exp(-19*dt));
+        p->tail_lag+=(p->turn_rate*5-p->tail_lag)*(1-exp(-8*dt));
         double desired=rest?0:fmin((scene.shape==PENGUIN?180:362)*s,sqrt(2500*s*d))*fade(1.25-fabs(turn)*.93);
         p->speed+=ham_limit(desired-p->speed,-1520*s*dt,1040*s*dt);
         double travel=rest?0:fmin(d,p->speed*dt);
@@ -156,7 +164,7 @@ static struct ham_pose ham_pose_at(const struct hamster *p,double t){
             double wag=dog?42*sin(t*9):cat?38*sin(t*2):28*sin(t*3);
             for(int i=0;i<160;i++){
                 double q=fmin(1,i/length);
-                a.tail[i]=a.wiggle+q*wag+(cat?28*q*sin(q*5-t*2):0);
+                a.tail[i]=a.wiggle+q*(wag+p->tail_lag)+(cat?28*q*sin(q*5-t*2):0);
                 double width=cat?10:dog?11-4*q:8+17*sin(M_PI*q);
                 a.width[i]=i<=length?width:sqrt(fmax(0,sq(width)-sq(i-length)));
                 a.tail_color[i]=q>.8?cream:cat && i%33<13?a.dark:coat;
@@ -217,9 +225,18 @@ static int ham_sample(const struct ham_pose *a,double X,double Y){
     }
     return -1;
 }
+static inline int pet_fps(const struct hamster *p){
+    // A turn in place is active even when forward speed is zero.
+    int limit=30;
+    if(fabs(p->turn_rate)>.06) limit=60;
+    else if(!scene.snow && !scene.shimmer && p->speed<.01 &&
+            (p->wait>.1 || p->following)) limit=12;
+    return scene.fps<limit?scene.fps:limit;
+}
+
 static void paw_prints(uint32_t *dst,int w,int h,struct patches *patches,double t,double s){
     if(!scene.tracks || !scene.motion) return;
-    int radius=ham_limit(ceil(12*s),4,18);
+    int size=s>=1.35?2:1, radius=size*9;
     for(int i=0;i<TRACK_COUNT;i++){
         struct track a=runner->tracks[i];
         double fadeout=1-(t-a.time)/3.2;
@@ -227,13 +244,16 @@ static void paw_prints(uint32_t *dst,int w,int h,struct patches *patches,double 
         int x=round(a.x),y=round(a.y)-scene.lift;
         if(x<radius || y<radius || x+radius>w || y+radius>h) continue;
         save_patch(patches,dst,w,(y-radius)*w+x-radius,2*radius,2*radius);
-        double cs=cos(a.angle)*12/radius,sn=sin(a.angle)*12/radius;
-        unsigned ink=blend(scene.background,scene.colors[1],145*fadeout);
-        for(int j=-radius;j<radius;j++) for(int k=-radius;k<radius;k++){
-            double u=(k+.5)*cs+(j+.5)*sn,v=fabs((j+.5)*cs-(k+.5)*sn);
-            int pad=scene.shape==PENGUIN ? (u>=-7 && u<9 && v<.55*(u+8) && u<6+2*cos(v)) :
-                sq(u+3)+sq(v*.89)<32 || sq(u-6)+sq(v)<6 || sq(u-4)+sq(v-6)<6;
-            if(pad) dst[(y+j)*w+x+k]=ink;
+        double cs=cos(a.angle),sn=sin(a.angle);
+        unsigned ink=blend(scene.background,scene.colors[1],185*fadeout);
+        int web=scene.shape==PENGUIN;
+        unsigned pad=web?(fabs(cs)>fabs(sn)?(cs>0?'>':'<'):(sn>0?'v':'^')):'x';
+        glyph(dst,w,h,x-2*size-round(2*size*cs),y-4*size-round(2*size*sn),size,pad,ink);
+        for(int j=-1;j<=1;j++){
+            double f=j?2:5;
+            int u=round(size*(f*cs-4*j*sn)),v=round(size*(f*sn+4*j*cs));
+            // The font's period occupies the bottom two rows.
+            glyph(dst,w,h,x+u-2*size,y+v-5*size,size,'.',ink);
         }
     }
 }
@@ -296,6 +316,32 @@ static int pet_sample(const struct ham_pose *a,double X,double Y){
     }
     return -1;
 }
+static inline void animal_cell(uint32_t *dst,int w,int h,int x0,int y0,int i,int j,
+                               int n,int r,int g,int b,double time){
+    int level=scene.detail-1,cw=widths[level],ch=heights[level];
+    double halo=scene.glow_level*.0037;
+    unsigned seed=hash((unsigned)j*4253u+i);
+    int index=glyph_index((35*r+55*g+10*b)/(100*n),seed);
+    double pulse=scene.shimmer?1+.13*sin(time*2+unit(seed)*6.28):1;
+    double fg=1.14*pulse/n;
+    unsigned text=ham_blend(scene.background,rgb(r*fg,g*fg,b*fg),n*255/4);
+    unsigned glow=ham_blend(scene.background,rgb(r/n,g/n,b/n),n*halo*pulse*255/4);
+    // Short legacy scene lines only describe two monochrome passes.
+    if(!scene.custom_sky){
+        text=blend(scene.background,scene.colors[0],n*255/4);
+        glow=blend(scene.background,scene.colors[1],n*halo*pulse*255/4);
+    }
+    const unsigned char *bits=level==3?tiny[index]:small[index];
+    for(int y=0;y<ch;y++) for(int x=0;x<cw;x++){
+        int lit=level>=2 && x<3 && y<5 && (bits[y]&(4>>x));
+        dst[(y0+y)*w+x0+x]=lit?text:glow;
+    }
+    if(level<2){
+        int size=2-level;
+        glyph(dst,w,h,x0+(cw-5*size)/2,y0+(ch-7*size)/2,size," .:-+xoXH8#@"[index],text);
+    }
+}
+
 static struct ham_box ham_draw(uint32_t *dst,int w,int h,struct patches *patches,double time){
     double t=scene.motion?time:0;
     ham_advance(runner,w,h,t,now());
@@ -306,7 +352,6 @@ static struct ham_box ham_draw(uint32_t *dst,int w,int h,struct patches *patches
     int radius=scene.shape==HAMSTER || scene.shape==PENGUIN ? 102 : 207;
     int nx=ceil(radius*s/cw),ny=ceil(radius*s/ch);
     struct ham_box box={round(cx)-nx*cw,round(cy)-ny*ch,2*nx*cw,2*ny*ch};
-    double halo=scene.glow_level*.0037;
     for(int j=-ny;j<ny;j++) for(int i=-nx;i<nx;i++){
         int x0=box.x+(nx+i)*cw,y0=box.y+(ny+j)*ch;
         if(x0<0 || y0<0 || x0+cw>w || y0+ch>h) continue;
@@ -320,26 +365,7 @@ static struct ham_box ham_draw(uint32_t *dst,int w,int h,struct patches *patches
             n++;r+=ink>>16;g+=(ink>>8)&255;b+=ink&255;
         }
         if(!n) continue;
-        unsigned seed=hash((unsigned)j*4253u+i);
-        int index=glyph_index((35*r+55*g+10*b)/(100*n),seed);
-        double pulse=scene.shimmer?1+.13*sin(time*2+unit(seed)*6.28):1;
-        double fg=1.14*pulse/n;
-        unsigned text=ham_blend(scene.background,rgb(r*fg,g*fg,b*fg),n*255/4);
-        unsigned glow=ham_blend(scene.background,rgb(r/n,g/n,b/n),n*halo*pulse*255/4);
-        // Short legacy scene lines only describe two monochrome passes.
-        if(!scene.custom_sky){
-            text=blend(scene.background,scene.colors[0],n*255/4);
-            glow=blend(scene.background,scene.colors[1],n*halo*pulse*255/4);
-        }
-        const unsigned char *bits=level==3?tiny[index]:small[index];
-        for(int y=0;y<ch;y++) for(int x=0;x<cw;x++){
-            int lit=level>=2 && x<3 && y<5 && (bits[y]&(4>>x));
-            dst[(y0+y)*w+x0+x]=lit?text:glow;
-        }
-        if(level<2){
-            int size=2-level;
-            glyph(dst,w,h,x0+(cw-5*size)/2,y0+(ch-7*size)/2,size," .:-+xoXH8#@"[index],text);
-        }
+        animal_cell(dst,w,h,x0,y0,i,j,n,r,g,b,time);
     }
     return box;
 }

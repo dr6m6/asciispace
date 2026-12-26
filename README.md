@@ -1,6 +1,6 @@
 # asciispace
 
-live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 34 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
+live ascii wallpapers for [noctalia](https://github.com/noctalia-dev/noctalia) on wayland. pick one of 38 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
 
 ![a lilac ascii moth slowly folding and spreading its wings](docs/demos/moth.gif)
 
@@ -134,17 +134,29 @@ switching scenes keeps your scale, glow level, detail and seasonal effects. if t
 
 ### animals
 
-choose **animals** for a top-down hamster, cat, dog, fox or penguin. **scene → paw prints** toggles the fading trail shared by the five pets. the penguin leaves webbed prints. for the hamster, **scene** offers golden, winter and smoky coats. use **image** to change the markings and fur colors, or **scene** for paws and ears. the **hamster** template starts with ultra detail, 100% scale and a 30 fps limit.
+choose **animals** for a top-down hamster, cat, dog, fox or penguin. **scene → paw prints** toggles the fading trail shared by the five pets. each paw uses an x and three dots. the penguin leaves directional marks. for the hamster, **scene** offers golden, winter and smoky coats. use **image** to change the markings and fur colors, or **scene** for paws and ears. the **hamster** template starts with ultra detail, 100% scale and a 30 fps limit.
 
 - hold the right mouse button on an empty part of the desktop for 140 ms, then move the pointer. your pet follows until you release. a quick click leaves its route alone.
 - hold the left button on your pet and stroke its back. it settles down and closes its eyes.
 - **scene → mouse interaction** turns both gestures off. **motion → run** pauses movement and interaction. turn off shimmer and seasonal particles too for a still frame.
 
+on the interactive desktop, pets can use up to 60 fps while turning and 30 fps on straight runs. quiet stops drop to 12 fps when shimmer and particles are off. **motion → fps limit** still applies. choose 60 for smoother turns.
+
 gestures work on the desktop only. while interaction is active the plugin uses direct wayland output, even if you selected noctalia's background layer. the desktop surface receives pointer events instead of the wallpaper beneath it. apps keep their own clicks. in the studio, **100%** follows your pet. see [performance measurements](docs/benchmarks.md#hamster).
 
 ### ocean
 
-choose **ocean → manta** for the gliding ray. saved manta and koi templates still open the same scenes.
+choose a swimmer under **ocean** and open **scene**. each of the five top-down scenes has its own palette and three controls. **100%** in the preview follows the lead swimmer.
+
+| swimmer | controls |
+|---|---|
+| manta | wing stroke, tail sway, spots |
+| whale shark | tail sweep, spots, fin span |
+| clownfish pair | tail sweep, stripe width, fin span |
+| blue tang trio | tail sweep, markings, fin span |
+| lionfish | tail sweep, stripes, fan spread |
+
+**swim range** changes the size of the route from 25% to 125%. **small fish** adds up to 48 fish in two passing schools. **plankton** sets the number of drifting specks up to 600. these three settings carry over between the five scenes. set either count to zero to hide that layer. **water life** colors both background layers. **motion → swim** pauses the swimmers and water together. for the full texture, try **image → ultra** at 100% scale.
 
 open **ocean → koi** for two fish circling a pond. under **scene**, adjust how far the tails swing, how much of each fish has contrasting markings, and the strength of the ripples. set **motes** to zero for clear water or pick a color for the specks. **motion → swim** pauses the fish and water together, independently of space animation. the **koi** template restores the turquoise and orange pair at 103% scale.
 
@@ -195,7 +207,7 @@ motion speed goes from **1% to 200%** in steps of one percentage point. it also 
 
 the four swatches show text, glow, background and accent. the eight stylized space scenes use the accent for details such as spiral cores and comet dust. change it under **scene → accent** or choose **follow text color**. **dusk** pairs lilac with rose, **frost** pairs ice blue with mint, and **mono**, **graphite** and **paper** use shades of gray.
 
-saving a palette also keeps custom moon and star colors. star a palette to mark it as a favorite and apply its colors. the five pets, koi and the eight stylized space scenes each remember their own edits. other scenes share one palette. you can delete any palette and restore the defaults later.
+saving a palette also keeps custom moon and star colors. star a palette to mark it as a favorite and apply its colors. the five pets, all six ocean scenes and the eight stylized space scenes each remember their own edits. other scenes share one palette. you can delete any palette and restore the defaults later.
 
 ![the same moth in mono, paper, frost and dusk as the palette changes](docs/demos/palettes.gif)
 

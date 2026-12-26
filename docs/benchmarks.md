@@ -12,14 +12,27 @@ one run on a 144 hz headless output with pixman, five seconds per row. cpu is th
 
 | activity | fps | cpu |
 |---|---:|---:|
-| automatic run and pauses | 20.8 | 1.70% |
-| following the pointer | 29.5 | 2.33% |
-| right button held still | 12.0 | 0.91% |
-| petting | 11.9 | 0.95% |
-| small hamster with petals | 30.2 | 0.80% |
+| automatic run and pauses | 22.2 | 1.73% |
+| following the pointer | 30.0 | 2.40% |
+| right button held still | 12.0 | 0.92% |
+| petting | 12.0 | 1.02% |
+| small hamster with petals | 35.2 | 0.98% |
+| full circle with the pointer | 59.5 | 4.91% |
 | paused, no effects | 0 | 0.00% |
 
-the first four cases use the golden coat at 100% scale, ultra detail and 30 fps, with shimmer and seasonal effects off. stops use up to 12 fps. the small case uses 27% scale, 200% motion speed, shimmer and 44 petals. the test checks that a single hold reaches two moving targets and that the hamster stays put during strokes.
+the first four cases use the golden coat at 100% scale, ultra detail and 30 fps, with shimmer and seasonal effects off. stops use up to 12 fps. the small case uses 27% scale, 200% motion speed, shimmer and 44 petals. the circle uses the golden coat at 100% scale with a 60 fps limit and a 230 px radius. the test checks that a single hold reaches two moving targets and that the hamster stays put during strokes.
+
+## ocean
+
+cpu time per frame in a standalone render at 1920 × 1080, ultra detail and 100% scale. each row averages 144 samples across a 12-second loop. the scene uses its original colors, 112% glow, 24 small fish and 135 plankton specks, with shimmer and seasonal particles off. these numbers exclude display and compositing.
+
+| swimmer | ms per frame |
+|---|---:|
+| manta | 3.71 |
+| whale shark | 4.29 |
+| clownfish | 2.32 |
+| blue tang | 2.73 |
+| lionfish | 3.68 |
 
 ## desktop output in noctalia 5.8.0
 

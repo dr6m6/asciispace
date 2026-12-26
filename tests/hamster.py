@@ -72,6 +72,17 @@ def test(home):
         scene.write_text("35 2 27 2 1 44 80 87 07080C 4 FFF1D7 807C9E FFAACA 128 0 1 200 1 15835800")
         time.sleep(.5)
         measure("small + petals")
+        # A complete circle under one hold exercises the turn-specific frame cap.
+        scene.write_text("35 2 100 0 0 0 100 60 07080C 4 FFF2D6 FFAE52 FFFFFF 100 0 1 100 1 16752007 1")
+        time.sleep(.5)
+        move(1190,540)
+        event(2,273,1)
+        time.sleep(3)
+        def circle(t):
+            angle = 2 * math.pi * t / seconds
+            move(round(960 + 230*math.cos(angle)), round(540 + 230*math.sin(angle)))
+        measure("full turn", circle)
+        event(2,273,0)
         scene.write_text("35 2 100 0 0 0 100 30 07080C 4 FFF2D6 FFAE52 FFFFFF 100 0 0 100 1 16752007")
         time.sleep(.5)
         measure("paused")

@@ -190,6 +190,69 @@ static void check_hamster(void){
         }
     }
 }
+static void check_turns(void){
+    assert(parse("36 2 100 0 0 0 100 60 07080C 4 E6DCFA A1A6C4 FFFFFF 100 0 1 100 1 16752007 1"));
+    for(int id=HAMSTER;id<=PENGUIN;id++){
+        scene.shape=id;
+        struct hamster p={0};
+        ham_advance(&p,W,H,0,10);
+        ham_button(&p,1,1,10);
+        // Full revolutions in both directions across the atan2 seam.
+        for(int direction=-1;direction<=1;direction+=2){
+            double angle=p.angle;
+            for(int i=1;i<=200;i++){
+                double target=angle+direction*2*M_PI*i/170;
+                ham_pointer(&p,p.x+125*cos(target),p.y+125*sin(target),11+p.last);
+                double previous=p.angle,rate=p.turn_rate;
+                ham_advance(&p,W,H,p.last+1./60,11+p.last);
+                assert(fabs(p.angle-previous)<=4.21/60);
+                assert(fabs(p.turn_rate-rate)<=28.01/60);
+                assert(fabs(p.head-p.angle)<.65);
+                if(fabs(p.turn_rate)>.06) assert(pet_fps(&p)==60);
+            }
+            assert((p.angle-angle)*direction>2*M_PI);
+        }
+        // A target wobbling on the opposite bearing must not reverse the turn.
+        p.speed=p.turn_rate=0;p.x=W/2;p.y=H/2;
+        double target=p.angle+M_PI;
+        for(int i=0;i<16;i++){
+            double a=target+(i%2?.02:-.02);
+            ham_pointer(&p,p.x+200*cos(a),p.y+200*sin(a),11+p.last);
+            ham_advance(&p,W,H,p.last+1./60,11+p.last);
+            assert(p.turn_rate>0 && pet_fps(&p)==60);
+        }
+    }
+}
+
+static void check_reef(void){
+    char line[256];
+    for(int shape=MANTA;shape<SHAPE_COUNT;shape++){
+        if(!is_reef(shape)) continue;
+        snprintf(line,sizeof line,"%d 2 100 0 0 0 100 60 020912 4 83A6BF 1D3853 FEFEFE 112 0 1 100 24 100 135 C6F4F2 276578 100 100 100",shape);
+        assert(parse(line) && frame_rate()==24 && scene.shoal==24 && scene.route==100);
+        draw(first,W,H,1.25,NULL);
+        draw(second,W,H,13.25,NULL);
+        assert(!memcmp(first,second,sizeof first));
+        for(int k=0;k<6;k++){
+            assert(parse(line));
+            if(k<3) scene.controls[k]=0;
+            if(k==3) scene.shoal=0;
+            if(k==4) scene.stars=0;
+            if(k==5) scene.route=45;
+            draw(second,W,H,1.25,NULL);
+            assert(memcmp(first,second,sizeof first));
+        }
+        scene.motion=0;
+        scene.snow=MAX_FLAKES;
+        struct frame_cache cache={0};
+        draw(first,W,H,0,&cache);
+        draw(first,W,H,1,&cache);
+        draw(second,W,H,1,NULL);
+        assert(!memcmp(first,second,sizeof first));
+    }
+    assert(!parse("40 2 100 0 0 0 100 60 020912 4 83A6BF 1D3853 FEFEFE 112 0 1 100 49 100 135 C6F4F2 276578 100 100 100"));
+}
+
 static void check_models(void){
     // Each control must change the selected scene independently of animation.
     char line[256];
@@ -318,6 +381,8 @@ int main(void){
     check_seasons();
     check_models();
     check_hamster();
+    check_turns();
+    check_reef();
     check_space_edges();
     // Retired zoom flag is accepted but cannot animate a saved still scene.
     assert(parse("1 1 100 1 0 0 75 15 000000 3 ffffff 777777 ffffff 0") && !animated());
@@ -359,7 +424,7 @@ int main(void){
         assert(span(first)>100);
         assert(cache.valid==(shape==JUPITER) && memcmp(first,second,sizeof(first)));
         if(shape==1) assert(span(second)<span(first)*.75);
-        if(shape==LUNA || shape==KOI || shape==HELIX){
+        if(shape==LUNA || shape==KOI || shape==HELIX || shape>=WHALE_SHARK){
             draw(second,W,H,shape==LUNA ? 24 : 12,NULL);
             assert(!memcmp(first,second,sizeof first));
             draw(second,W,H,.8,NULL);
@@ -386,7 +451,7 @@ int main(void){
         }
         scene.detail=3;
     }
-    assert(count==34);
+    assert(count==38);
     assert(parse("7 3 200 0 0 0 100 24 000000"));
     draw(first,W,H,0,NULL);
     assert(span(first)>100);
@@ -449,5 +514,5 @@ int main(void){
     for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
     assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
     assert(!set_slide(.25,0,0) && !scene.radius);
-    puts("ok: 34 moving scenes, wing span, independent speed, idle frames");
+    puts("ok: 38 moving scenes, wing span, independent speed, idle frames");
 }

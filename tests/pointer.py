@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import socket
+import signal
 import struct
 import time
 import sys
@@ -34,7 +35,8 @@ def event(op,*values):
     request(4,4,b"")
 
 if __name__=="__main__" and len(sys.argv)==1:
-    time.sleep(120)
+    # The parent shell stops the pointer in its EXIT trap.
+    signal.pause()
 elif __name__=="__main__":
     y,end=map(int,sys.argv[1:])
     def send(op,*values):

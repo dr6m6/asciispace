@@ -36,9 +36,13 @@ the designs draw on the geometry of [spiral and edge-on galaxies](https://scienc
 
 all eight projections accept a lighting percentage after the three controls. the studio stores a separate value per scene and sends only the active one. zero or an absent field in the renderer input retains the original lighting. the effects use the existing projection grid and motion phase, so the renderer can still cache a stationary scene while the stars move.
 
+### ocean
+
+[reef.h](../engine/reef.h) renders the five top-down swimmers on the same glyph grid as the pets. the manta retains its id. short legacy renderer inputs still use the original projection. the eight fields after motion speed carry the small fish count, swim range, plankton count, accent, water life color and three species controls. wing contours are sampled once per half-unit along each wing and interpolated across the glyphs. the two schools and plankton share the 12-second swim clock. the studio follows the lead swimmer in crop mode.
+
 ### animals
 
-[hamster.h](../engine/hamster.h) advances an independent pose per output. it samples local body, head and paw coordinates on the selected glyph grid. the fields after motion speed hold the interaction flag, decimal rgb accent and an optional paw print flag. up to 20 footprints fade over 3.2 seconds of animation time. their rectangles reuse the star patch budget since pets have no stars. each buffer restores its last seasonal particle patches and clears the previous animal rectangle. the wayland damage region covers the old and new screen positions of the animal and the particles, independent of which buffer the compositor released.
+[hamster.h](../engine/hamster.h) advances an independent pose per output. it samples local body, head and paw coordinates on the selected glyph grid. the fields after motion speed hold the interaction flag, decimal rgb accent and an optional paw print flag. the steering model limits angular acceleration, keeps the head on the same arc as the body and lets the tail follow. the direct renderer checks angular velocity before reducing the frame rate at rest. up to 20 ascii footprints fade over 3.2 seconds of animation time. their rectangles reuse the star patch budget since pets have no stars. each buffer restores its last seasonal particle patches and clears the previous animal rectangle. the wayland damage region covers the old and new screen positions of the animal and the particles, independent of which buffer the compositor released.
 
 [pointer.h](../engine/pointer.h) handles [wayland pointer events](https://wayland.freedesktop.org/docs/html/apa.html#protocol-spec-wl_pointer) on the background surface and maps logical coordinates to the scaled buffer. button holds and strokes use monotonic time, so reducing the animation speed still allows a short stroke. the studio and lock screen receive no input from this handler.
 

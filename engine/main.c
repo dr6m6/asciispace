@@ -241,8 +241,7 @@ static int update(struct output *o,double time,double start) {
     // Keep an absolute deadline. Reset after a pause instead of catching up
     // on missed frames. The compositor must still signal frame_done.
     int fps=frame_rate();
-    if(partial && !scene.snow && !scene.shimmer && o->pet.speed<.01 &&
-       (o->pet.wait>0 || o->pet.following) && fps>12) fps=12;
+    if(partial) fps=pet_fps(&o->pet);
     double period=1./(o->returning ? fmax(SLIDE_FPS,scene.fps) : fps);
     if(o->dirty || o->next+period<=time) o->next=time;
     o->next+=period;
