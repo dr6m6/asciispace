@@ -1,6 +1,15 @@
 name: Desktop wallpapers
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Apple silicon build host
+        type: choice
+        options:
+          - macos-26
+          - macos-15
+        default: macos-26
 
 permissions:
   contents: read
@@ -14,7 +23,7 @@ jobs:
           - os: windows-2025
             target: windows
             name: windows-x64
-          - os: macos-15
+          - os: ${{ inputs.macos }}
             target: macos
             name: macos-universal
     runs-on: ${{ matrix.os }}
