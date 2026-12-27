@@ -1,6 +1,8 @@
 # asciispace
 
-live ascii wallpapers for linux. use the standalone studio, the command line or the [noctalia](https://github.com/noctalia-dev/noctalia) plugin. pick one of 38 animated wallpapers or turn a picture into ascii art. tweak the glow, switch palettes and watch the preview as you go.
+live ascii wallpapers for linux, macos and windows. the [mac and windows test builds](docs/portable.md) start with a hamster and put 38 scenes in the menu bar or system tray.
+
+on linux, use the standalone studio, the command line or the [noctalia](https://github.com/noctalia-dev/noctalia) plugin. turn a picture into ascii art, tweak the glow, switch palettes and watch the preview as you go.
 
 ![a lilac ascii moth slowly folding and spreading its wings](docs/demos/moth.gif)
 
@@ -17,6 +19,8 @@ live ascii wallpapers for linux. use the standalone studio, the command line or 
 the moth and the first five shapes in this gallery come with the plugin. to try **orbit**, import the png from the [bundled generator](docs/generators.md#halftone-patterns), set scale to 60%.
 
 ## installation
+
+for macos and windows, see [installation, downloads and pet controls](docs/portable.md).
 
 on x86-64 linux with nix, run the studio directly.
 

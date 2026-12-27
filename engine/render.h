@@ -3,6 +3,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+// Legacy memory model macros collide with the depth variables in abyss.
+#undef near
+#undef far
+#endif
 #include "assets.h"
 // IDs are persisted by the plugin. Never renumber surviving scenes.
 enum { LUNA=7, SATURN, JELLY, BLOOM, TIDE=12, ABYSS, ECLIPSE=15, GALAXY,
@@ -473,9 +480,16 @@ static void draw_at(uint32_t *dst,int w,int h,double t,struct frame_cache *cache
 }
 
 static inline double now(void) {
+#ifdef _WIN32
+    LARGE_INTEGER ticks,frequency;
+    QueryPerformanceCounter(&ticks);
+    QueryPerformanceFrequency(&frequency);
+    return (double)ticks.QuadPart/frequency.QuadPart;
+#else
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC,&t);
     return t.tv_sec+t.tv_nsec/1e9;
+#endif
 }
 // All outputs share an anchor, including previews launched after a speed edit.
 static time_t orbit_time(double mono) {

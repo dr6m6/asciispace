@@ -26,6 +26,16 @@ build:
 build/assets.h: engine/assets.mjs ascii.mjs art.mjs glyphs.mjs silhouettes.mjs | build
 	node $< > $@.tmp && mv $@.tmp $@
 
+build/wall-catalog.h: desktop/portable/catalog.mjs desktop/scenes.mjs | build
+	node $< > $@.tmp && mv $@.tmp $@
+
+build/portable-test: tests/portable.c desktop/portable/wall.c desktop/portable/wall.h $(wildcard engine/*.h) build/assets.h build/wall-catalog.h
+	$(CC) $(CPPFLAGS) -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Ibuild -Iengine $< $(LDFLAGS) -lm -o $@
+
+check-portable: build/portable-test
+	build/portable-test
+.PHONY: check-portable
+
 build/layer.xml: engine/wlr-layer-shell-unstable-v1.xml | build
 	cp $< $@
 build/xdg.xml: | build
@@ -44,7 +54,7 @@ plugin/asciispace: engine/main.c engine/desktop.h engine/pointer.h engine/lock.h
 build/%-test: tests/%.c engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/reef.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -Iengine $< -lm -o $@
 
-check-desktop: studio build/picture-test build/motion-test
+check-desktop: studio build/picture-test build/motion-test check-portable
 	node --test *.test.mjs tests/*.test.mjs
 	bash packaging/check-studio.sh build/asciispace-studio desktop/studio.mjs
 	plugin/asciispace --check
