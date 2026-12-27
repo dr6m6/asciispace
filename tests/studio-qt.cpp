@@ -34,7 +34,16 @@ int main(int argc,char **argv) {
     QApplication app(argc,argv);
     app.setQuitOnLastWindowClosed(false);
     configureApp(app);
+#ifdef ASCIISPACE_PORTABLE
+    PortableSession session(root.path()+"/asciispace");
+    checkModels(session.models);
+    auto legacyMenu=wall_defaults();
+    legacyMenu.shape=1;
+    session.open(legacyMenu,false);
+    Studio ui(session);
+#else
     Studio ui(QStandardPaths::findExecutable("node"),QFileInfo("desktop/studio.mjs").absoluteFilePath());
+#endif
     ui.resize(828,576);
     ui.show();
     const auto capture=[&](QString name) {
@@ -100,15 +109,28 @@ int main(int argc,char **argv) {
     check(scale,"scale");
     scale->setValue(117);
     waitFor([&]{return saved()["size"].toInt()==117;},"persist slider");
+#ifdef ASCIISPACE_PORTABLE
+    const auto loginEnabled=[] { return loginOn; };
+    const auto wallpaperEnabled=[] { return wallpaperOn; };
+    const auto savedPalette=[&]{return !readObject(data+"session.json")["palettes"].toArray().isEmpty();};
+    const auto savedTemplate=[&]{return !readObject(data+"session.json")["templates"].toObject().isEmpty();};
+    const bool canImport=true;
+#else
+    const auto loginEnabled=[&]{return QFile::exists(root.path()+"/autostart/asciispace.desktop");};
+    const auto wallpaperEnabled=[&]{return QFile::exists(data+"frame.bmp");};
+    const auto savedPalette=[&]{return QFile::exists(data+"palettes.json");};
+    const auto savedTemplate=[&]{return !QDir(data+"templates").entryList(QDir::Files).isEmpty();};
+    const bool canImport=!QStandardPaths::findExecutable("ffmpeg").isEmpty();
+#endif
     click("autostart");
-    waitFor([&]{return ui.isEnabled() && QFile::exists(root.path()+"/autostart/asciispace.desktop");},"autostart on");
+    waitFor([&]{return ui.isEnabled() && loginEnabled();},"autostart on");
     click("autostart");
-    waitFor([&]{return ui.isEnabled() && !QFile::exists(root.path()+"/autostart/asciispace.desktop");},"autostart off");
+    waitFor([&]{return ui.isEnabled() && !loginEnabled();},"autostart off");
     click("wallpaper");
-    waitFor([&]{return ui.isEnabled() && QFile::exists(data+"frame.bmp");},"wallpaper on");
+    waitFor([&]{return ui.isEnabled() && wallpaperEnabled();},"wallpaper on");
     check(wallpaper->isChecked() && wallpaper->text()=="On","active wallpaper switch");
     click("wallpaper");
-    waitFor([&]{return ui.isEnabled() && !QFile::exists(data+"frame.bmp");},"wallpaper off");
+    waitFor([&]{return ui.isEnabled() && !wallpaperEnabled();},"wallpaper off");
     check(!wallpaper->isChecked() && wallpaper->text()=="Off","inactive wallpaper switch");
     click("crop");
     waitFor([&]{return preview->oneToOne;},"actual pixels");
@@ -163,7 +185,7 @@ int main(int argc,char **argv) {
     check(palette,"palette name");
     palette->setText("test");
     click("savePalette");
-    waitFor([&]{return ui.isEnabled() && QFile::exists(data+"palettes.json");},"save palette");
+    waitFor([&]{return ui.isEnabled() && savedPalette();},"save palette");
     capture("palettes");
     QTimer::singleShot(30,[&]{
         QWidget *dialog=app.activeModalWidget();
@@ -173,7 +195,7 @@ int main(int argc,char **argv) {
         dialog->findChild<QPushButton*>("saveTemplate")->click();
     });
     click("templates");
-    waitFor([&]{return ui.isEnabled() && !QDir(data+"templates").entryList(QDir::Files).isEmpty();},"save template");
+    waitFor([&]{return ui.isEnabled() && savedTemplate();},"save template");
     const QString png=root.path()+"/studio.png";
     auto fileAction=[&](QString key) {
         QTimer::singleShot(70,[&] {
@@ -192,7 +214,7 @@ int main(int argc,char **argv) {
     };
     fileAction("savePng");
     check(QImage(png).size()==QSize(1920,1080),"export");
-    if (!QStandardPaths::findExecutable("ffmpeg").isEmpty()) {
+    if (canImport) {
         const auto beforeImage=preview->frame.cacheKey();
         fileAction("import");
         waitFor([&]{return saved()["id"]=="image";},"import");
@@ -254,8 +276,33 @@ int main(int argc,char **argv) {
     auto *number=ui.findChild<QSpinBox*>("sizeValue");
     number->setFocus();
     number->findChild<QLineEdit*>()->setText("93%");
+#ifdef ASCIISPACE_PORTABLE
+    const auto file=data+"session.json";
+    check(QFile::rename(file,file+".old") && QDir().mkdir(file),"simulate failed save");
+    ui.quitAfterSaving();
+    check(ui.isVisible() && ui.isEnabled() && number->value()==93,"retain edit after failed save");
+    check(QDir().rmdir(file) && QFile::rename(file+".old",file),"restore writable session");
+#endif
     ui.close();
     waitFor([&]{return !ui.isVisible();},"close");
     check(saved()["id"]=="moth" && saved()["size"]==93,"flush on close");
+#ifdef ASCIISPACE_PORTABLE
+    ui.reopen();
+    check(ui.isVisible() && ui.isEnabled(),"reopen studio");
+    ui.findChild<QComboBox*>("resolution")->setCurrentIndex(1);
+    const auto last=root.path()+"/last.png";
+    QTimer::singleShot(20,[&]{
+        auto *dialog=qobject_cast<QFileDialog*>(app.activeModalWidget());
+        check(dialog,"export while quitting");
+        dialog->setDirectory(root.path());
+        dialog->findChild<QLineEdit*>("fileNameEdit")->setText("last.png");
+        QMetaObject::invokeMethod(dialog,"accept",Qt::QueuedConnection);
+    });
+    ui.findChild<QPushButton*>("savePng")->click();
+    check(!ui.isEnabled(),"export pending");
+    ui.quitAfterSaving();
+    QTimer::singleShot(10000,&app,[]{QCoreApplication::exit(1);});
+    check(app.exec()==0 && QImage(last).size()==QSize(3840,2160),"quit after saving 4K");
+#endif
     puts("ok: 38 native scenes, editing, autostart, wallpaper, templates, palettes, export and close");
 }

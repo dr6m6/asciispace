@@ -420,7 +420,12 @@ private:
         color(id()=="hamster"?"Paws and ears":"Accent","accent");
         divider();
         toggle("Paw prints","tracks");
-        if (output=="wayland") {
+        if (output=="macos" || output=="windows") {
+            toggle("Mouse interaction","interact");
+            note(output=="macos" ?
+                "On the desktop, hold Option to lead your pet. Hold Shift and Option and stroke its back to pet it." :
+                "On the desktop, hold Ctrl to lead your pet. Hold Shift and stroke its back to pet it.");
+        } else if (output=="wayland") {
             toggle("Mouse interaction","interact");
             note("Hold the right mouse button on the desktop to lead your pet. Hold the left button and stroke its back to pet it.");
         } else note("Mouse interaction is available with direct Wayland output.");

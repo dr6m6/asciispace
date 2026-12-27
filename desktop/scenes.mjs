@@ -18,7 +18,7 @@ const common = {
   size:100,glowLevel:100,detail:3,fps:24,motion:true,motionSpeed:100,shimmer:false,
   speed:100,season:1,snow:0,snowColor:'#F4F7FF',petalColor:'#FFAACA',seedColor:'#F5EDBD',leafColor:'#FF9834',
 }
-const bounds = {
+export const bounds = {
   size:[25,200],glowLevel:[0,200],detail:[1,4],fps:[5,120],motionSpeed:[1,200],
   speed:[1,200],season:[1,4],snow:[0,240],starCount:[1,600],framing:[1,3],alignX:[0,100],alignY:[0,100],
 }

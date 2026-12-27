@@ -29,12 +29,36 @@ build/assets.h: engine/assets.mjs ascii.mjs art.mjs glyphs.mjs silhouettes.mjs |
 build/wall-catalog.h: desktop/portable/catalog.mjs desktop/scenes.mjs | build
 	node $< > $@.tmp && mv $@.tmp $@
 
-build/portable-test: tests/portable.c desktop/portable/wall.c desktop/portable/wall.h $(wildcard engine/*.h) build/assets.h build/wall-catalog.h
+build/portable-test: tests/portable.c desktop/portable/wall.c desktop/portable/input.h desktop/portable/wall.h $(wildcard engine/*.h) build/assets.h build/wall-catalog.h
 	$(CC) $(CPPFLAGS) -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Ibuild -Iengine $< $(LDFLAGS) -lm -o $@
 
 check-portable: build/portable-test
 	build/portable-test
 .PHONY: check-portable
+
+build/studio-models.h: desktop/portable/models.mjs desktop/scenes.mjs | build
+	node $< > $@.tmp && mv $@.tmp $@
+
+build/portable-fixtures.json: tests/portable-fixtures.mjs desktop/scenes.mjs | build
+	node $< > $@.tmp && mv $@.tmp $@
+
+build/portable-%.o: desktop/portable/%.c desktop/portable/wall.h desktop/portable/input.h $(wildcard engine/*.h) build/assets.h build/wall-catalog.h
+	$(CC) $(CPPFLAGS) -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Ibuild -Iengine -c $< -o $@
+
+portable_objects = build/portable-wall.o build/portable-frame.o
+portable_headers = $(wildcard desktop/native/*.h desktop/portable/*.h) desktop/native/main.cpp build/studio-models.h
+qt_test = $(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fPIC -DQT_NO_DEBUG -O2 -Wall -Wextra -Ibuild $(shell pkg-config --cflags Qt6Widgets)
+
+build/portable-studio-test: tests/portable-studio.cpp tests/studio-qt.cpp $(portable_headers) $(portable_objects)
+	$(qt_test) $< $(portable_objects) $(LDFLAGS) $(shell pkg-config --libs Qt6Widgets) -o $@
+
+build/library-test: tests/library.cpp desktop/portable/library.h | build
+	$(qt_test) $< $(LDFLAGS) $(shell pkg-config --libs Qt6Gui) -o $@
+
+check-portable-studio: check-portable build/library-test build/portable-fixtures.json build/portable-studio-test
+	build/library-test
+	timeout 60 build/portable-studio-test $(PORTABLE_SCREENSHOTS)
+.PHONY: check-portable-studio
 
 build/layer.xml: engine/wlr-layer-shell-unstable-v1.xml | build
 	cp $< $@
@@ -47,7 +71,7 @@ build/%.h: build/%.xml
 build/%.c: build/%.xml
 	wayland-scanner private-code $< $@
 
-plugin/asciispace: engine/main.c engine/desktop.h engine/pointer.h engine/lock.h engine/stream.h engine/preview.h engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/reef.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
+plugin/asciispace: engine/main.c engine/desktop.h engine/pointer.h engine/lock.h engine/stream.h engine/preview.h engine/thumbnail.h engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/reef.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $(filter %.c,$^) $(LDLIBS) -o build/asciispace
 	mv build/asciispace $@
 

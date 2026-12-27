@@ -1,6 +1,4 @@
-#include <stdlib.h>
-#include "wall.h"
-#include "render.h"
+#include "input.h"
 
 enum field { SHAPE, COAT, SCALE, SPEED, TRACKS, INTERACT, PAUSE };
 struct option {
@@ -29,7 +27,23 @@ static const struct option options[] = {
 int wall_items(void) { return sizeof options / sizeof *options; }
 
 WallSettings wall_defaults(void) {
-    return (WallSettings){.shape=HAMSTER,.scale=100,.speed=100,.tracks=1,.interact=1};
+    return (WallSettings){.shape=HAMSTER,.scale=100,.speed=100,.tracks=1,.interact=1,.fps=30};
+}
+
+double wall_time(void) { return now(); }
+
+static struct scene selected;
+int wall_set_scene(WallSettings *s,const char *encoded,WallPhoto photo) {
+    if(!load_model(encoded,photo)) return 0;
+    selected=scene;
+    s->shape=scene.shape;
+    s->fps=scene.fps;
+    s->scale=scene.size;
+    s->speed=scene.motion_speed;
+    s->tracks=scene.tracks;
+    s->interact=scene.interact;
+    if(!++s->revision) s->revision=1;
+    return 1;
 }
 
 static int *setting(WallSettings *s,enum field field) {
@@ -60,7 +74,9 @@ void wall_validate(WallSettings *s) {
     }
 }
 
-int wall_interactive(const WallSettings *s) { return is_pet(s->shape) && s->interact && !s->pause; }
+int wall_interactive(const WallSettings *s) {
+    return is_pet(s->shape) && s->interact && !s->pause && (!s->revision || selected.motion);
+}
 
 WallItem wall_item(const WallSettings *s,int i) {
     if((unsigned)i>=(unsigned)wall_items()) return (WallItem){0};
@@ -125,20 +141,23 @@ void wall_pointer(Wall *wall,double x,double y,int left,int right) {
 }
 
 static int configure(Wall *wall,WallSettings s) {
-    wall_validate(&s);
-    const struct option *opt=s.shape==HAMSTER ? find_option(COAT,s.coat) : find_option(SHAPE,s.shape);
-    scene=(struct scene){0};
-    if(!opt || !parse(opt->preset)) return 0;
-    scene.size=fmin(200,scene.size*s.scale/100);
-    scene.motion_speed=fmin(200,scene.motion_speed*s.speed/100);
-    scene.tracks=s.tracks;
-    scene.interact=s.interact;
+    if(s.revision) scene=selected;
+    else {
+        wall_validate(&s);
+        const struct option *opt=s.shape==HAMSTER ? find_option(COAT,s.coat) : find_option(SHAPE,s.shape);
+        if(!opt || !load_model(opt->preset,(WallPhoto){0})) return 0;
+        scene.size=fmin(200,scene.size*s.scale/100);
+        scene.motion_speed=fmin(200,scene.motion_speed*s.speed/100);
+        scene.tracks=s.tracks;
+        scene.interact=s.interact;
+    }
     if(wall->settings.shape!=s.shape){
         wall->elapsed=0;
         wall->pet=(struct hamster){0};
     } else {
         scene.motion_offset=wall->model.motion_offset+
             wall->elapsed*(wall->model.motion_speed-scene.motion_speed)*.01;
+        scene.snow_offset=wall->model.snow_offset+wall->elapsed*(wall->model.speed-scene.speed)*.01;
     }
     if(!wall_interactive(&s)) wall_leave(wall);
     wall->cache.valid=0;
@@ -152,7 +171,7 @@ static int configure(Wall *wall,WallSettings s) {
 
 static int step(Wall *wall,const WallSettings *settings,double time) {
     WallSettings old=wall->settings;
-    int changed=!wall->ready || old.shape!=settings->shape || old.coat!=settings->coat ||
+    int changed=!wall->ready || old.revision!=settings->revision || old.shape!=settings->shape || old.coat!=settings->coat ||
         old.scale!=settings->scale || old.speed!=settings->speed || old.tracks!=settings->tracks ||
         old.interact!=settings->interact || old.pause!=settings->pause;
     if(!changed && (old.pause || time<wall->next)) return 0;
@@ -164,9 +183,9 @@ static int step(Wall *wall,const WallSettings *settings,double time) {
     draw(wall->pixels,wall->w,wall->h,wall->elapsed,&wall->cache);
     int fps=is_pet(scene.shape) ? pet_fps(runner) : frame_rate();
     runner=&local_hamster;
-    // Keep the cadence on a 30 Hz timer when the desired rate is 12 or 24.
+    // Keep the cadence even when timer and render frequencies differ.
     if(changed || time-wall->next>.1) wall->next=time;
-    wall->next+=1./fps;
+    wall->next=animated() ? wall->next+1./fps : INFINITY;
     return 1;
 }
 

@@ -1,4 +1,8 @@
+#ifdef ASCIISPACE_PORTABLE
+#include "../portable/bridge.h"
+#else
 #include "bridge.h"
+#endif
 #include "widgets.h"
 #include "settings.h"
 
@@ -47,7 +51,7 @@ class Studio final : public QWidget {
     double elapsed = 0, shownTime = 0;
     QJsonValue shownUtc;
     bool paused = false, cropped = false, pendingFrame = true, maximized = false;
-    bool ready = false, busy = false, closing = false, broken = false;
+    bool ready = false, busy = false, closing = false, broken = false, saveFailed = false;
     int revision = 0, writes = 0;
 
     void clearStatus() {
@@ -86,15 +90,14 @@ class Studio final : public QWidget {
         bridge.send(request,
             [=](const Json &result, const QByteArray &frame) {
                 if (version != revision) return;
-                if (result.contains("error") || frame.size()!=800*450*4+54) {
+                if (result.contains("error") || frame.size()!=800*450*4+Bridge::previewOffset) {
                     const auto error = result["error"].toString("Incomplete preview.");
                     if (checking) return finishCheck(error);
                     message(error);
                     nextFrame.setInterval(1800);
                     return;
                 }
-                // The native renderer emits a fixed top-down 32-bit BMP.
-                QImage image(reinterpret_cast<const uchar *>(frame.constData()+54),
+                QImage image(reinterpret_cast<const uchar *>(frame.constData()+Bridge::previewOffset),
                              800,450,800*4,QImage::Format_RGB32);
                 preview->frame=image.copy();
                 preview->oneToOne=cropped;
@@ -242,12 +245,14 @@ class Studio final : public QWidget {
         enabled->setChecked(state["enabled"].toBool());
         enabled->setText(enabled->isChecked() ? "On" : "Off");
         login->setChecked(state["autostart"].toBool());
+        login->setEnabled(state["autostartAvailable"].toBool(true));
     }
     void apply(const Json &next) {
         if (state["enabled"]!=next["enabled"]) clearStatus();
         const bool changed = scene!=next["scene"].toObject();
         const bool refreshSettings=changed || next["palettes"]!=state["palettes"] || next["backend"]!=state["backend"];
-        const bool imported=next["hasImage"]!=state["hasImage"] || next["hasSourceColors"]!=state["hasSourceColors"];
+        const bool imported=next["hasImage"]!=state["hasImage"] || next["hasSourceColors"]!=state["hasSourceColors"]
+                            || next["imageKey"]!=state.value("imageKey");
         if (imported) memory.remove("image");
         state=next;
         scene=next["scene"].toObject();
@@ -266,9 +271,10 @@ class Studio final : public QWidget {
         autosave.start(110);
         requestFrame();
     }
-    void flush() {
-        if (!autosave.isActive()) return;
+    bool flush() {
+        if (!autosave.isActive() && !saveFailed) return true;
         autosave.stop();
+        saveFailed=false;
         ++writes;
         const auto saved=scene;
         bridge.send({{"op","update"},{"edit",Json{{"scene",saved}}}},
@@ -278,16 +284,24 @@ class Studio final : public QWidget {
                     closing=false;
                     setEnabled(true);
                     message(r["error"].toString());
+#ifdef ASCIISPACE_PORTABLE
+                    // This controller replies synchronously. Keep the edit
+                    // visible and retry on the next change or close.
+                    saveFailed=true;
+                    quitting=false;
+#else
                     if (saved==scene) apply(state);
+#endif
                 } else {
                     state=r["state"].toObject();
                     if (saved==scene) switches();
                 }
                 closeIfDone();
             });
+        return !saveFailed;
     }
     void refresh() {
-        if (!ready || busy || broken || closing || !bridge.idle() || autosave.isActive() ||
+        if (!ready || busy || broken || closing || saveFailed || !bridge.idle() || autosave.isActive() ||
             isMinimized() || QApplication::activeModalWidget()) return;
         int version=revision;
         bridge.send({{"op","state"}},[this,version](const Json &r,const QByteArray &){
@@ -300,7 +314,7 @@ class Studio final : public QWidget {
     // Serialise discrete library actions after the last slider edit.
     void change(const Json &edit, const QString &success={}, const QString &path={}) {
         if (busy || broken || closing) return;
-        flush();
+        if (!flush()) { switches(); return; }
         busy=true;
         setEnabled(false);
         ++revision;
@@ -348,19 +362,26 @@ class Studio final : public QWidget {
         dialog.selectFile("asciispace-"+scene["id"].toString()+"-"+QString::number(width)+".png");
         if (!dialog.exec()) return;
         const auto path=dialog.selectedFiles().first();
+        flush();
         busy=true;
         setEnabled(false);
-        flush();
         bridge.send(request,
             [this,path](const Json &r, const QByteArray &png) {
                 busy=false;
                 setEnabled(true);
                 QSaveFile file(path);
-                if (r.contains("error")) message(r["error"].toString());
-                else if (!png.startsWith("\x89PNG")) message("Could not encode the image.");
+                QString error;
+                if (r.contains("error")) error=r["error"].toString();
+                else if (!png.startsWith("\x89PNG")) error="Could not encode the image.";
                 else if (!file.open(QIODevice::WriteOnly) || file.write(png)!=png.size() || !file.commit())
-                    message(file.errorString());
-                else message("Saved " + QFileInfo(path).fileName(),false);
+                    error=file.errorString();
+                if (!error.isEmpty()) {
+                    closing=false;
+#ifdef ASCIISPACE_PORTABLE
+                    quitting=false;
+#endif
+                    message(error);
+                } else message("Saved " + QFileInfo(path).fileName(),false);
                 closeIfDone();
             });
     }
@@ -557,7 +578,10 @@ class Studio final : public QWidget {
     void closeEvent(QCloseEvent *event) override {
         if (!broken) {
             finishInput();
-            flush();
+            if (!flush()) {
+                event->ignore();
+                return;
+            }
         }
         if (!broken && (writes || busy)) {
             closing=true;
@@ -565,7 +589,14 @@ class Studio final : public QWidget {
             event->ignore();
             return;
         }
+#ifdef ASCIISPACE_PORTABLE
+        closing=false;
+        nextFrame.stop();
+        poll.stop();
+        if (quitting) QTimer::singleShot(0,qApp,&QCoreApplication::quit);
+#else
         closing=true;
+#endif
         event->accept();
     }
     void keyPressEvent(QKeyEvent *event) override {
@@ -581,6 +612,9 @@ class Studio final : public QWidget {
         }
     }
 
+#ifdef ASCIISPACE_PORTABLE
+    bool quitting=false;
+#endif
     bool checking;
     void finishCheck(const QString &error) {
         if (error.isEmpty()) qInfo("ok: native studio rendered a preview");
@@ -589,7 +623,68 @@ class Studio final : public QWidget {
     }
 
 public:
+#ifdef ASCIISPACE_PORTABLE
+    void quitAfterSaving() {
+        const bool retry=saveFailed;
+        quitting=true;
+        if (!close() && retry && saveFailed && !busy &&
+            QMessageBox::question(this,"Quit asciispace","Cannot save the last edit. Discard it and quit?",
+                QMessageBox::Discard|QMessageBox::Cancel,QMessageBox::Cancel)==QMessageBox::Discard) {
+            broken=true;
+            quitting=true;
+            close();
+        }
+    }
+    void reopen() {
+        if (quitting) return;
+        closing=false;
+        if (!busy && !broken) setEnabled(true);
+        if (isMinimized()) showNormal(); else show();
+        raise();
+        activateWindow();
+        refresh();
+        requestFrame();
+    }
+    void showEvent(QShowEvent *event) override {
+        QWidget::showEvent(event);
+        nextFrame.start(100);
+        poll.start(2300);
+    }
+    void report(const QString &error) { reopen(); message(error); }
+    void menuAction(PortableSession &session,int index) {
+        if (!ready || busy || broken || QApplication::activeModalWidget()) return;
+        finishInput();
+        if (!flush()) return;
+        auto &current=session.menu;
+        auto next=current;
+        wall_select(&next,index);
+        if (next.pause!=current.pause) {
+            current.pause=next.pause;
+            return;
+        }
+        Json s=scene;
+        if (next.shape!=current.shape) {
+            memory[scene["id"].toString()]=scene;
+            const auto defaults=session.models.defaults(next.shape);
+            s=memory.value(defaults["id"].toString(),defaults);
+        } else if (next.coat!=current.coat) {
+            auto colors=session.models.coat(next.coat);
+            for (auto k: {"ink","glow","accent"}) s[k]=colors[k];
+        } else if (next.scale!=current.scale) s["size"]=next.scale;
+        else if (next.speed!=current.speed) s["motionSpeed"]=next.speed;
+        else if (next.tracks!=current.tracks) s["tracks"]=bool(next.tracks);
+        else if (next.interact!=current.interact) s["interact"]=bool(next.interact);
+        else return;
+        change({{"scene",s}});
+    }
+    void menuSwitch(const QString &key,bool on) {
+        if (!QApplication::activeModalWidget()) change({{key,on}});
+    }
+    friend void smokeTest(Studio &,PortableSession &,const QString &);
+    Studio(PortableSession &session) : bridge(session),checking(false) {
+#else
     Studio(const QString &node,const QString &script,bool check=false) : checking(check) {
+#endif
         build();
         setEnabled(false);
         noticeTimeout.setSingleShot(true);
@@ -606,12 +701,18 @@ public:
             message(error);
             noticeTimeout.stop();
         };
+#ifndef ASCIISPACE_PORTABLE
         bridge.start(node,script);
+#endif
         bridge.send({{"op","init"}},[this](const Json &reply,const QByteArray &){
             if (!reply.contains("state")) bridge.failed(reply["error"].toString("Missing scene data."));
             else initialize(reply);
         });
         if (checking) QTimer::singleShot(12000,this,[this]{finishCheck("Preview timed out.");});
+#ifdef ASCIISPACE_PORTABLE
+        nextFrame.stop();
+        poll.stop();
+#endif
     }
 };
 
@@ -642,7 +743,9 @@ static void configureApp(QApplication &app) {
     app.setStyleSheet(studioStyle(font));
 }
 
-#ifndef ASCIISPACE_STUDIO_TEST
+#if defined(ASCIISPACE_PORTABLE) && !defined(ASCIISPACE_STUDIO_TEST)
+#include "../portable/application.h"
+#elif !defined(ASCIISPACE_STUDIO_TEST)
 int main(int argc,char **argv) {
     QApplication app(argc,argv);
     configureApp(app);

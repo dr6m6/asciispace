@@ -1,8 +1,8 @@
 # asciispace
 
-live ascii wallpapers for linux, macos and windows. the [mac and windows test builds](docs/portable.md) start with a hamster and put 38 scenes in the menu bar or system tray.
+live ascii wallpapers and a desktop studio for linux, macos and windows. the [mac and windows test builds](docs/portable.md) start with a hamster. choose from 38 animated scenes or turn a picture into ascii art.
 
-on linux, use the standalone studio, the command line or the [noctalia](https://github.com/noctalia-dev/noctalia) plugin. turn a picture into ascii art, tweak the glow, switch palettes and watch the preview as you go.
+tweak the glow, switch palettes and watch the preview as you go. linux also includes a command line and a [noctalia](https://github.com/noctalia-dev/noctalia) plugin.
 
 ![a lilac ascii moth slowly folding and spreading its wings](docs/demos/moth.gif)
 
@@ -37,7 +37,7 @@ nix develop --command make -j3 studio
 
 ## standalone studio
 
-open **asciispace** in your applications menu or run `asciispace`. the native qt 6 window opens with a live preview. choose a scene, adjust it on the right, then turn on the switch in the upper right. click **start at login** if you want the wallpaper to return on your next login. closing the window leaves the wallpaper running. **templates** saves the whole scene including an imported image. **palettes** saves just the colors.
+open **asciispace** in your applications menu or run `asciispace`. the native qt 6 window opens with a live preview. choose a scene, adjust it on the right, and use the switch in the upper right to turn live wallpaper on or off. click **start at login** if you want the wallpaper to return on your next login. closing the window leaves the wallpaper running. **templates** saves the whole scene including an imported image. **palettes** saves just the colors.
 
 click a color swatch to open the picker or type a hex code next to it. you can also type a number next to a slider.
 
@@ -45,13 +45,14 @@ click a color swatch to open the picker or type a hex code next to it. you can a
 
 | desktop | how to turn it on |
 |---|---|
+| macos 13+ and windows 10 (1809+) or 11 x64 | starts on. use **open studio** from the menu bar or tray to reopen the editor. |
 | sway, niri, hyprland | turn on the switch in the upper right. disable any competing wallpaper manager if it covers the scene. |
 | gnome shell | install the package, log out and back in, then enable **asciispace** in extensions or run `gnome-extensions enable asciispace@dr6m6`. |
 | kde plasma 6 with qt 6.8+ | install the package, right-click the desktop, open **desktop and wallpaper** and choose **asciispace** as the wallpaper type. repeat on each display. |
 
-on gnome and plasma, also turn on the switch in the studio. both integrations display one shared scene, cropped to fill each monitor, at up to 20 fps. turning it off reveals the original gnome background. plasma shows a dark background until you select another wallpaper type. interactive pet gestures require direct wayland output. on other wayland compositors the direct renderer needs layer-shell and viewporter support.
+on gnome and plasma, also turn on the switch in the studio. both integrations display one shared scene, cropped to fill each monitor, at up to 20 fps. turning it off reveals the original gnome background. plasma shows a dark background until you select another wallpaper type. on linux, interactive pet gestures require direct wayland output. on other wayland compositors the direct renderer needs layer-shell and viewporter support.
 
-### command line
+### linux command line
 
 ```sh
 asciispace list

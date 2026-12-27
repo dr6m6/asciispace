@@ -11,7 +11,7 @@ on:
           - macos-15
           - macos-15-intel
           - macos-26-intel
-        default: macos-26
+        default: macos-15-intel
 
 permissions:
   contents: read
@@ -29,7 +29,7 @@ jobs:
             target: macos
             name: macos-universal
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
-      - name: Build, test and package
+      - name: Install verified Qt kit, build and test studio and wallpaper
         id: build
         shell: bash
         run: bash packaging/portable.sh ${{ matrix.target }}
@@ -67,10 +67,10 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = x86_64
           volume="$RUNNER_TEMP/volume"
-          hdiutil attach -nobrowse -readonly -mountpoint "$volume" *.dmg
+          hdiutil attach -nobrowse -readonly -mountpoint "$volume" ./*.dmg
           trap 'hdiutil detach "$volume"' EXIT
           test -L "$volume/Applications"
           app="$RUNNER_TEMP/asciispace.app"
           ditto "$volume/asciispace.app" "$app"
-          codesign --verify --strict --all-architectures "$app"
+          codesign --verify --deep --strict --all-architectures "$app"
           "$app/Contents/MacOS/asciispace" --smoke

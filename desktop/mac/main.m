@@ -1,24 +1,25 @@
 #import <Cocoa/Cocoa.h>
+#import <CoreServices/CoreServices.h>
 #import <QuartzCore/QuartzCore.h>
 #import <ServiceManagement/ServiceManagement.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
-#include "wall.h"
+#include "host.h"
 
-static void preferences(WallSettings *settings, BOOL save) {
+WallSettings host_preferences(void) {
+    WallSettings previous = wall_defaults();
     NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
     const struct { const char *key; int *field; } fields[] = {
-        {"shape", &settings->shape}, {"coat", &settings->coat},
-        {"scale", &settings->scale}, {"speed", &settings->speed},
-        {"tracks", &settings->tracks}, {"interact", &settings->interact}
+        {"shape", &previous.shape}, {"coat", &previous.coat},
+        {"scale", &previous.scale}, {"speed", &previous.speed},
+        {"tracks", &previous.tracks}, {"interact", &previous.interact}
     };
     for (size_t i = 0; i < sizeof fields / sizeof *fields; i++) {
         NSString *key = @(fields[i].key);
-        if (save) [prefs setInteger:*fields[i].field forKey:key];
-        else if ([prefs objectForKey:key]) *fields[i].field = (int)[prefs integerForKey:key];
+        if ([prefs objectForKey:key]) *fields[i].field = (int)[prefs integerForKey:key];
     }
-    if (!save) wall_validate(settings);
+    wall_validate(&previous);
+    return previous;
 }
 
 // Panels stay below Finder icons and never take clicks. Only sample a gesture
@@ -95,37 +96,69 @@ static BOOL desktopAt(NSPoint location) {
 }
 @end
 
-@interface App : NSObject <NSApplicationDelegate, NSMenuDelegate>
+@interface ASHost : NSObject <NSMenuDelegate>
 @property(nonatomic) BOOL smoke;
+- (BOOL)start;
+- (void)finish;
+- (BOOL)wallpaper:(BOOL)enabled;
+- (BOOL)check;
 @end
 
-@implementation App {
-    WallSettings _settings;
+static ASHost *host;
+static BOOL launchAtLogin;
+
+@implementation ASHost {
     NSStatusItem *_status;
     NSArray<Wallpaper *> *_displays;
+    NSPanel *_cover;
     NSTimer *_timer;
+    NSInteger _refresh, _rate;
+    BOOL _sleeping;
 }
 
-- (void)selectItem:(NSMenuItem *)sender {
-    wall_select(&_settings, (int)sender.tag);
-    preferences(&_settings, YES);
+// Qt owns the application delegate. Capture the launch event while AppKit
+// dispatches it, before the studio starts in the first Qt event loop turn.
++ (void)load {
+    @autoreleasepool {
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(launched:)
+            name:NSApplicationDidFinishLaunchingNotification object:nil];
+    }
 }
 
-- (void)toggleLogin:(id)sender API_AVAILABLE(macos(13.0)) {
-    SMAppService *service = SMAppService.mainAppService;
-    NSError *error = nil;
-    if (service.status == SMAppServiceStatusEnabled) [service unregisterAndReturnError:&error];
-    else if (service.status != SMAppServiceStatusRequiresApproval) [service registerAndReturnError:&error];
-    if (error) [[NSAlert alertWithError:error] runModal];
-    else if (service.status == SMAppServiceStatusRequiresApproval) [SMAppService openSystemSettingsLoginItems];
++ (void)launched:(NSNotification *)note {
+    NSAppleEventDescriptor *event = NSAppleEventManager.sharedAppleEventManager.currentAppleEvent;
+    launchAtLogin = event.eventID == kAEOpenApplication &&
+        [event paramDescriptorForKeyword:keyAEPropData].enumCodeValue == keyAELaunchedAsLogInItem;
+    [NSNotificationCenter.defaultCenter removeObserver:self name:note.name object:nil];
 }
+
+- (void)open:(id)sender {
+    if (@available(macOS 14.0, *)) [NSApp activate];
+    else [NSApp activateIgnoringOtherApps:YES];
+    studio_open();
+}
+
+- (void)reopen:(NSAppleEventDescriptor *)event reply:(NSAppleEventDescriptor *)reply {
+    [self open:nil];
+}
+
+- (void)toggle:(id)sender { studio_toggle(); }
+- (void)selectItem:(NSMenuItem *)sender { studio_select((int)sender.tag); }
+- (void)toggleLogin:(id)sender { studio_login(); }
+- (void)quit:(id)sender { studio_quit(); }
 
 - (void)menuNeedsUpdate:(NSMenu *)menu {
+    const WallSettings *settings = studio_settings();
     [menu removeAllItems];
     menu.autoenablesItems = NO;
+    [menu addItemWithTitle:@"Open studio" action:@selector(open:) keyEquivalent:@""].target = self;
+    NSMenuItem *toggle = [menu addItemWithTitle:@"Wallpaper" action:@selector(toggle:) keyEquivalent:@""];
+    toggle.target = self;
+    toggle.state = studio_enabled() ? NSControlStateValueOn : NSControlStateValueOff;
+    [menu addItem:NSMenuItem.separatorItem];
     NSMutableDictionary<NSString *, NSMenu *> *groups = [NSMutableDictionary dictionary];
     for (int i = 0; i < wall_items(); i++) {
-        WallItem option = wall_item(&_settings, i);
+        WallItem option = wall_item(settings, i);
         NSMenu *section = menu;
         if (option.group) {
             NSString *title = @(option.group);
@@ -143,26 +176,46 @@ static BOOL desktopAt(NSPoint location) {
         item.state = option.checked ? NSControlStateValueOn : NSControlStateValueOff;
         item.enabled = option.enabled;
     }
-    if (wall_interactive(&_settings)) {
+    if (studio_enabled() && wall_interactive(settings)) {
         [menu addItem:NSMenuItem.separatorItem];
         [menu addItemWithTitle:@"Hold ⌥ to guide" action:NULL keyEquivalent:@""].enabled = NO;
         [menu addItemWithTitle:@"Hold ⇧⌥ and stroke to pet" action:NULL keyEquivalent:@""].enabled = NO;
     }
     [menu addItem:NSMenuItem.separatorItem];
-    if (@available(macOS 13.0, *)) {
-        NSMenuItem *item = [menu addItemWithTitle:@"Start at login" action:@selector(toggleLogin:) keyEquivalent:@""];
-        item.target = self;
+    NSMenuItem *login = [menu addItemWithTitle:@"Start at login" action:@selector(toggleLogin:) keyEquivalent:@""];
+    login.target = self;
+    if (!_smoke) {
         SMAppServiceStatus status = SMAppService.mainAppService.status;
-        if (status == SMAppServiceStatusEnabled) item.state = NSControlStateValueOn;
-        if (status == SMAppServiceStatusRequiresApproval) item.title = @"Allow login in System Settings…";
+        if (status == SMAppServiceStatusEnabled) login.state = NSControlStateValueOn;
+        if (status == SMAppServiceStatusRequiresApproval) login.title = @"Allow login in System Settings…";
     }
-    [menu addItemWithTitle:@"Quit asciispace" action:@selector(terminate:) keyEquivalent:@"q"].target = NSApp;
+    [menu addItemWithTitle:@"Quit asciispace" action:@selector(quit:) keyEquivalent:@"q"].target = self;
+}
+
+- (void)updateTimer {
+    // The renderer skips unneeded frames. Keep gesture sampling responsive
+    // even if the user requests a low animation rate.
+    NSInteger rate = 0;
+    if (!_sleeping && _displays.count) {
+        const WallSettings *settings = studio_settings();
+        rate = MAX(wall_interactive(settings) ? 30 : 5, MIN(settings->fps, _refresh));
+        if (settings->pause) rate = 5;
+    }
+    if (rate == _rate) return;
+    [_timer invalidate];
+    _timer = nil;
+    _rate = rate;
+    if (!rate) return;
+    _timer = [NSTimer timerWithTimeInterval:1.0/rate target:self selector:@selector(tick:) userInfo:nil repeats:YES];
+    [NSRunLoop.mainRunLoop addTimer:_timer forMode:NSRunLoopCommonModes];
 }
 
 - (void)tick:(NSTimer *)timer {
+    [self updateTimer];
+    const WallSettings *settings = studio_settings();
     NSPoint location = NSZeroPoint;
     BOOL guide = NO, pet = NO;
-    if (!_smoke && wall_interactive(&_settings)) {
+    if (!_smoke && wall_interactive(settings)) {
         NSEventModifierFlags keys = NSEvent.modifierFlags;
         if ((keys & NSEventModifierFlagOption) && !(keys & (NSEventModifierFlagControl | NSEventModifierFlagCommand))
             && !NSEvent.pressedMouseButtons) {
@@ -179,106 +232,160 @@ static BOOL desktopAt(NSPoint location) {
             wall_pointer(display.wall, (location.x - NSMinX(rect)) / NSWidth(rect),
                          (NSMaxY(rect) - location.y) / NSHeight(rect), pet, guide);
         } else wall_leave(display.wall);
-        @autoreleasepool { [display render:&_settings]; }
+        @autoreleasepool { [display render:settings]; }
     }
 }
 
-- (void)rebuildDisplays {
+- (BOOL)rebuildDisplays {
     NSMutableArray *next = [NSMutableArray array];
+    NSInteger refresh = 0;
     for (NSScreen *screen in NSScreen.screens) {
-        Wallpaper *panel = [[Wallpaper alloc] initForScreen:screen settings:&_settings];
-        if (panel) [next addObject:panel];
-        else NSLog(@"Could not create wallpaper for %@", screen.localizedName);
+        Wallpaper *panel = [[Wallpaper alloc] initForScreen:screen settings:studio_settings()];
+        if (!panel) {
+            for (Wallpaper *display in next) [display close];
+            return NO;
+        }
+        [next addObject:panel];
+        refresh = MAX(refresh, screen.maximumFramesPerSecond);
     }
     for (Wallpaper *display in _displays) [display close];
     _displays = next;
+    _refresh = refresh > 0 ? MIN(120, refresh) : 60;
+    [self updateTimer];
+    return YES;
 }
 
-- (void)applicationDidChangeScreenParameters:(NSNotification *)note {
-    if (_status) [self rebuildDisplays];
+- (BOOL)wallpaper:(BOOL)enabled {
+    if (!enabled) {
+        [_cover close];
+        _cover = nil;
+        for (Wallpaper *display in _displays) [display close];
+        _displays = nil;
+        [self updateTimer];
+        return YES;
+    }
+    if (_displays) return YES;
+    if (![self rebuildDisplays]) return NO;
+    if (_smoke) {
+        // Leave an ordinary window over one desktop point during the test.
+        NSRect screen = NSScreen.mainScreen.frame;
+        NSRect bounds = NSMakeRect(NSMidX(screen)-24, NSMidY(screen)-24, 48, 48);
+        _cover = [[NSPanel alloc] initWithContentRect:bounds styleMask:NSWindowStyleMaskBorderless
+                                            backing:NSBackingStoreBuffered defer:NO];
+        _cover.releasedWhenClosed = NO;
+        _cover.hidesOnDeactivate = NO;
+        [_cover orderFrontRegardless];
+    }
+    return YES;
+}
+
+- (void)screensChanged:(NSNotification *)note {
+    if (_displays && ![self rebuildDisplays]) studio_error("Could not update the wallpaper for these displays.");
 }
 
 - (void)screensSleeping:(NSNotification *)note {
-    _timer.fireDate = NSDate.distantFuture;
+    _sleeping = YES;
+    [self updateTimer];
     for (Wallpaper *display in _displays) wall_leave(display.wall);
 }
 
 - (void)screensAwake:(NSNotification *)note {
-    _timer.fireDate = NSDate.date;
+    _sleeping = NO;
+    [self updateTimer];
 }
 
-- (void)applicationDidFinishLaunching:(NSNotification *)note {
-    _settings = wall_defaults();
-    if (!_smoke) preferences(&_settings, NO);
+- (BOOL)start {
     _status = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
+    if (!_status.button) return NO;
     _status.button.image = [NSImage imageWithSystemSymbolName:@"sparkles" accessibilityDescription:@"asciispace"];
     _status.button.toolTip = @"asciispace";
     _status.menu = [[NSMenu alloc] initWithTitle:@"asciispace"];
     _status.menu.delegate = self;
     [self menuNeedsUpdate:_status.menu];
-    [self rebuildDisplays];
-
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(screensChanged:)
+        name:NSApplicationDidChangeScreenParametersNotification object:nil];
     NSNotificationCenter *events = NSWorkspace.sharedWorkspace.notificationCenter;
     [events addObserver:self selector:@selector(screensSleeping:) name:NSWorkspaceScreensDidSleepNotification object:nil];
     [events addObserver:self selector:@selector(screensAwake:) name:NSWorkspaceScreensDidWakeNotification object:nil];
-    _timer = [NSTimer timerWithTimeInterval:1.0/30 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
-    [NSRunLoop.mainRunLoop addTimer:_timer forMode:NSRunLoopCommonModes];
-    if (_smoke) {
-        // Cover one test point with an ordinary window. A gesture over it
-        // must never reach the pet, even though the wallpaper is visible.
-        NSRect screen = NSScreen.mainScreen.frame;
-        NSPoint middle = NSMakePoint(NSMidX(screen), NSMidY(screen));
-        NSPanel *cover = [[NSPanel alloc] initWithContentRect:NSMakeRect(middle.x-24, middle.y-24, 48, 48)
-            styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
-        cover.releasedWhenClosed = NO;
-        cover.hidesOnDeactivate = NO;
-        [cover orderFrontRegardless];
-        [NSTimer scheduledTimerWithTimeInterval:1 repeats:NO block:^(NSTimer *timer) {
-            (void)timer;
-            BOOL ok = self->_displays.count && self->_displays.count == NSScreen.screens.count &&
-                      self->_status.menu.numberOfItems > 1 && cover.visible && !desktopAt(middle);
-            int exposed = 0;
-            for (Wallpaper *panel in self->_displays) {
-                CALayer *layer = panel.contentView.layer;
-                ok &= panel.visible && panel.ignoresMouseEvents && panel.frames > 1 &&
-                      panel.level > CGWindowLevelForKey(kCGDesktopWindowLevelKey) &&
-                      panel.level < CGWindowLevelForKey(kCGDesktopIconWindowLevelKey) &&
-                      layer.contents && !CGRectIsEmpty(layer.bounds);
-                NSRect r = panel.frame;
-                for (int i = 1; i < 6; i++) for (int j = 1; j < 6; j++) {
-                    NSPoint p = NSMakePoint(NSMinX(r) + i*NSWidth(r)/6, NSMinY(r) + j*NSHeight(r)/6);
-                    exposed += desktopAt(p);
-                }
-            }
-            [cover close];
-            // A local build may have a full-screen editor in front of it.
-            printf("macOS desktop hit test: %d exposed points\n", exposed);
-            if (getenv("GITHUB_ACTIONS") && !exposed) ok = NO;
-            if (!ok) {
-                fprintf(stderr, "macOS display or menu smoke check failed\n");
-                exit(1);
-            }
-            puts("ok: macOS menu, wallpaper panels and animation");
-            [NSApp terminate:nil];
-        }];
-    }
+    [NSAppleEventManager.sharedAppleEventManager setEventHandler:self andSelector:@selector(reopen:reply:)
+        forEventClass:kCoreEventClass andEventID:kAEReopenApplication];
+    return YES;
 }
 
-- (void)applicationWillTerminate:(NSNotification *)note {
-    [_timer invalidate];
-    for (Wallpaper *display in _displays) [display close];
-    [NSStatusBar.systemStatusBar removeStatusItem:_status];
+- (BOOL)check {
+    [self menuNeedsUpdate:_status.menu];
+    NSRect rect = _cover.frame;
+    BOOL ok = _displays.count && _displays.count == NSScreen.screens.count &&
+        [_status.menu itemAtIndex:0].action == @selector(open:) &&
+        [_status.menu itemAtIndex:1].state == NSControlStateValueOn &&
+        _cover.visible && !desktopAt(NSMakePoint(NSMidX(rect), NSMidY(rect)));
+    int exposed = 0;
+    for (Wallpaper *panel in _displays) {
+        CALayer *layer = panel.contentView.layer;
+        ok &= panel.visible && panel.ignoresMouseEvents && panel.frames > 1 &&
+              panel.level > CGWindowLevelForKey(kCGDesktopWindowLevelKey) &&
+              panel.level < CGWindowLevelForKey(kCGDesktopIconWindowLevelKey) &&
+              layer.contents && !CGRectIsEmpty(layer.bounds);
+        NSRect r = panel.frame;
+        for (int i = 1; i < 6; i++) for (int j = 1; j < 6; j++) {
+            NSPoint p = NSMakePoint(NSMinX(r) + i*NSWidth(r)/6, NSMinY(r) + j*NSHeight(r)/6);
+            exposed += desktopAt(p);
+        }
+    }
+    printf("macOS desktop hit test: %d exposed points\n", exposed);
+    if (getenv("GITHUB_ACTIONS") && !exposed) ok = NO;
+    return ok;
+}
+
+- (void)finish {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
+    [NSAppleEventManager.sharedAppleEventManager removeEventHandlerForEventClass:kCoreEventClass
+                                                                    andEventID:kAEReopenApplication];
+    [self wallpaper:NO];
+    if (_status) [NSStatusBar.systemStatusBar removeStatusItem:_status];
 }
 @end
 
-int main(int argc, char **argv) {
-    @autoreleasepool {
-        NSApplication *app = NSApplication.sharedApplication;
-        [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
-        __attribute__((objc_precise_lifetime)) App *delegate = [App new];
-        delegate.smoke = argc == 2 && !strcmp(argv[1], "--smoke");
-        app.delegate = delegate;
-        [app run];
+int host_start(int smoke) {
+    if (host) return 0;
+    NSRunningApplication *current = NSRunningApplication.currentApplication;
+    if (!smoke && current.bundleIdentifier) {
+        for (NSRunningApplication *other in
+             [NSRunningApplication runningApplicationsWithBundleIdentifier:current.bundleIdentifier]) {
+            if (other.processIdentifier == current.processIdentifier || other.terminated) continue;
+            [other activateWithOptions:NSApplicationActivateAllWindows];
+            return 0;
+        }
     }
-    return 0;
+    host = [ASHost new];
+    host.smoke = smoke;
+    if ([host start]) return 1;
+    host_finish();
+    return -1;
+}
+
+int host_at_login(void) { return launchAtLogin; }
+int host_wallpaper(int enabled) { return [host wallpaper:enabled != 0]; }
+int host_check(void) { return host.smoke && [host check]; }
+
+int host_autostart(int set) {
+    if (host.smoke) return 0;
+    SMAppService *service = SMAppService.mainAppService;
+    if (set > 0 && service.status == SMAppServiceStatusNotRegistered) {
+        if (![service registerAndReturnError:NULL]) return -1;
+    } else if (set == 0 && (service.status == SMAppServiceStatusEnabled ||
+                           service.status == SMAppServiceStatusRequiresApproval)) {
+        if (![service unregisterAndReturnError:NULL]) return -1;
+    }
+    if (set > 0 && service.status == SMAppServiceStatusRequiresApproval)
+        [SMAppService openSystemSettingsLoginItems];
+    if (service.status == SMAppServiceStatusEnabled) return 1;
+    return service.status == SMAppServiceStatusNotRegistered ||
+        service.status == SMAppServiceStatusRequiresApproval ? 0 : -1;
+}
+
+void host_finish(void) {
+    [host finish];
+    host = nil;
 }

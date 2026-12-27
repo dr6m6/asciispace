@@ -1,12 +1,26 @@
 #ifndef ASCIISPACE_WALL_H
 #define ASCIISPACE_WALL_H
 #include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 // Single UI thread. One settings object shared by all displays.
-// Persist these integers except pause. Invalid saved values are reset.
+// The first six fields are also used to migrate menu-only preferences.
 typedef struct {
     int shape, coat, scale, speed, tracks, interact, pause;
+    int fps;
+    unsigned revision;
 } WallSettings;
+typedef struct {
+    const unsigned char *data;
+    int w,h,stride;
+    int64_t key;
+} WallPhoto;
+// RGB888 input. Pixel data is borrowed only for the duration of a call.
+int wall_set_scene(WallSettings *settings,const char *encoded,WallPhoto photo);
+double wall_time(void);
+int wall_frame(uint32_t *dst,int width,int crop,const char *encoded,WallPhoto photo,double time,int64_t utc);
 WallSettings wall_defaults(void);
 void wall_validate(WallSettings *settings);
 int wall_interactive(const WallSettings *settings);
@@ -38,4 +52,7 @@ int wall_draw(Wall *wall, const WallSettings *settings);
 // Call wall_leave if pointer outside, inactive or obstructed by app.
 void wall_pointer(Wall *wall, double x, double y, int left, int right);
 void wall_leave(Wall *wall);
+#ifdef __cplusplus
+}
+#endif
 #endif

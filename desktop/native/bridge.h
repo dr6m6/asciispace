@@ -42,6 +42,7 @@ class Bridge : public QObject {
     }
 
 public:
+    static constexpr int previewOffset=54; // top-down 32-bit BMP
     std::function<void(QString)> failed;
 
     Bridge() {

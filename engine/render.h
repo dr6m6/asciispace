@@ -46,7 +46,7 @@ struct scene {
 static struct scene scene;
 static int load_picture(void);
 
-static int parse_at(const char *s,double t) {
+static int parse_scene(const char *s,double t,int memory_image) {
     struct scene a={.detail=3,.glow_level=100,.moons=1,.stars=220,.controls={1,1,1},.planet_count=4,.route=100,
                     .framing=IMAGE_FIT,.align_x=50,.align_y=50};
     int first,mode,x,y,wave,image_tail;
@@ -119,7 +119,7 @@ static int parse_at(const char *s,double t) {
         a.size<25 || a.size>200 || (unsigned)a.season>4 || (unsigned)a.shimmer>1 ||
         (unsigned)a.snow>MAX_FLAKES || a.speed<1 || a.speed>200 || a.fps<4 || a.fps>120)
         return 0;
-    if(a.shape==6 && !load_picture()) return 0;
+    if(a.shape==6 && !memory_image && !load_picture()) return 0;
     memcpy(a.colors,palettes[a.palette],sizeof(a.colors));
     for(int c=0;c<3;c++) a.snow_color[c]=snow>>(16-8*c);
     if(n>=12) for(int c=0;c<3;c++){
@@ -185,6 +185,7 @@ static inline int set_slide(double seconds,int from,int to) {
     return 1;
 }
 
+static int parse_at(const char *s,double t) { return parse_scene(s,t,0); }
 static int parse(const char *s) { return parse_at(s,0); }
 
 static uint32_t hash(uint32_t x) {
