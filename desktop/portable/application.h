@@ -58,7 +58,12 @@ int main(int argc,char **argv) {
             else if (smoke || (!background && !host_at_login())) studio_open();
             if (smoke) {
                 smokeTest(*editor,*session,dir);
-                QCoreApplication::exit(0);
+                if (!editor->close()) throw std::runtime_error("Closing the studio failed.");
+                QTimer::singleShot(5000,&app,[]{
+                    fprintf(stderr,"Tray quit timed out.\n");
+                    QCoreApplication::exit(1);
+                });
+                studio_quit();
             }
         } catch (const std::exception &error) {
             fprintf(stderr,"Studio error: %s\n",error.what());

@@ -90,6 +90,12 @@ int main(int argc,char **argv) {
     rejected(restored,[&]{restored.update({{"load","damaged"}});});
     restored.update({{"remove","damaged"}});
     check(damaged.exists() && images().size()==2,"do not remove a changed file");
+    input.fill(QColor("#804088"));
+    check(input.save(path),"restore original photo");
+    recovery.importImage(path);
+    check(recovery.image()==first && images().filter(".damaged-").size()==1,"reimport and retain damaged copy");
+    input.fill(Qt::cyan);
+    check(input.save(path),"restore color test input");
 
     for (auto codec : {"jpeg","webp"}) {
         if (!QImageReader::supportedImageFormats().contains(codec) && !app.arguments().contains("--require-formats")) continue;

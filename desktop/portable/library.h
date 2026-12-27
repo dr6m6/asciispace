@@ -14,6 +14,7 @@
 #include <QSaveFile>
 #include <QSet>
 #include <QStringList>
+#include <QUuid>
 #include <algorithm>
 #include <functional>
 #include <stdexcept>
@@ -228,7 +229,18 @@ public:
         const auto file=imageFile(id);
         const bool create=!QFileInfo::exists(file);
         if (create) writeFile(file,pixels);
-        else require(readFile(file,pictureLimit)==pixels, "Stored picture is damaged.");
+        else {
+            const QFileInfo prior(file);
+            require(prior.isFile(), "Cannot restore the stored picture.");
+            if (prior.size()!=pixels.size() || readFile(file,pictureLimit)!=pixels) {
+                // A reimport can repair the exact content referenced by old
+                // templates. Preserve the damaged file for manual recovery.
+                const auto backup=file+".damaged-"+QUuid::createUuid().toString(QUuid::WithoutBraces);
+                require(QFile::rename(file,backup),"Cannot preserve the damaged picture.");
+                try { writeFile(file,pixels); }
+                catch (...) { QFile::rename(backup,file); throw; }
+            }
+        }
         try { commit(next,imported); }
         catch (...) {
             if (create && !references(data).contains(id)) discard(id);

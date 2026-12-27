@@ -287,6 +287,13 @@ int main(int argc,char **argv) {
     waitFor([&]{return !ui.isVisible();},"close");
     check(saved()["id"]=="moth" && saved()["size"]==93,"flush on close");
 #ifdef ASCIISPACE_PORTABLE
+    {
+        QTimer deadline;
+        QObject::connect(&deadline,&QTimer::timeout,[]{QCoreApplication::exit(1);});
+        deadline.start(2000);
+        QTimer::singleShot(0,&ui,&Studio::quitAfterSaving);
+        check(app.exec()==0,"quit from the tray when already hidden");
+    }
     ui.reopen();
     check(ui.isVisible() && ui.isEnabled(),"reopen studio");
     ui.findChild<QComboBox*>("resolution")->setCurrentIndex(1);

@@ -625,6 +625,12 @@ class Studio final : public QWidget {
 public:
 #ifdef ASCIISPACE_PORTABLE
     void quitAfterSaving() {
+        // A hidden window has already flushed all edits. Qt may skip
+        // closeEvent entirely on a second close from the system menu.
+        if (!isVisible() && !busy && !saveFailed && !autosave.isActive()) {
+            QCoreApplication::quit();
+            return;
+        }
         const bool retry=saveFailed;
         quitting=true;
         if (!close() && retry && saveFailed && !busy &&
