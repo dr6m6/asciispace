@@ -19,7 +19,7 @@ inline Target target() {
     return {"macos-universal.dmg","Quit asciispace, open the disk image and replace asciispace in Applications."};
 #else
     const auto path=QCoreApplication::applicationFilePath();
-    if (path.startsWith("/nix/store/"))
+    if (path.startsWith(QStringLiteral("/nix/store/")))
         return {{},"Update your Nix input or run nix run --refresh github:dr6m6/asciispace."};
     if (path=="/usr/lib/asciispace/desktop/asciispace-studio") {
         if (QFileInfo::exists("/var/lib/dpkg/info/asciispace.list"))

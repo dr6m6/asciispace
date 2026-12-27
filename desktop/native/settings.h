@@ -233,6 +233,7 @@ private:
         number->setAccessibleName(label+" value");
         number->setObjectName(key+"Value");
         number->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        number->setLayoutDirection(Qt::LeftToRight);
         number->setAlignment(Qt::AlignCenter);
         number->setKeyboardTracking(false);
         number->setRange(lo,hi);

@@ -21,6 +21,9 @@ inline QString studioStyle(const QFont &font) {
     QLineEdit, QPushButton[secondary="true"] { background: #1b1c1c; }
     QLineEdit[hex="true"] { background: transparent; padding: 0; }
     QSpinBox { background: #1b1c1c; color: white; border: 1px solid #393939; padding: 0 4px; }
+    /* Qt 6.11 clips the editor at the x coordinate of the right button
+       even with NoButtons. Anchor both empty button rects on the left. */
+    QSpinBox::up-button, QSpinBox::down-button { subcontrol-position: left center; }
     QSpinBox QLineEdit {
         background: #1b1c1c; color: white; selection-color: black; selection-background-color: white;
         border: 0; min-height: 0; padding: 0;
