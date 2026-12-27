@@ -224,15 +224,36 @@ static BOOL desktopAt(NSPoint location) {
     _timer = [NSTimer timerWithTimeInterval:1.0/30 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
     [NSRunLoop.mainRunLoop addTimer:_timer forMode:NSRunLoopCommonModes];
     if (_smoke) {
+        // Cover one test point with an ordinary window. A gesture over it
+        // must never reach the pet, even though the wallpaper is visible.
+        NSRect screen = NSScreen.mainScreen.frame;
+        NSPoint middle = NSMakePoint(NSMidX(screen), NSMidY(screen));
+        NSPanel *cover = [[NSPanel alloc] initWithContentRect:NSMakeRect(middle.x-24, middle.y-24, 48, 48)
+            styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+        cover.releasedWhenClosed = NO;
+        cover.hidesOnDeactivate = NO;
+        [cover orderFrontRegardless];
         [NSTimer scheduledTimerWithTimeInterval:1 repeats:NO block:^(NSTimer *timer) {
             (void)timer;
             BOOL ok = self->_displays.count && self->_displays.count == NSScreen.screens.count &&
-                      self->_status.menu.numberOfItems > 1;
+                      self->_status.menu.numberOfItems > 1 && cover.visible && !desktopAt(middle);
+            int exposed = 0;
             for (Wallpaper *panel in self->_displays) {
                 CALayer *layer = panel.contentView.layer;
                 ok &= panel.visible && panel.ignoresMouseEvents && panel.frames > 1 &&
+                      panel.level > CGWindowLevelForKey(kCGDesktopWindowLevelKey) &&
+                      panel.level < CGWindowLevelForKey(kCGDesktopIconWindowLevelKey) &&
                       layer.contents && !CGRectIsEmpty(layer.bounds);
+                NSRect r = panel.frame;
+                for (int i = 1; i < 6; i++) for (int j = 1; j < 6; j++) {
+                    NSPoint p = NSMakePoint(NSMinX(r) + i*NSWidth(r)/6, NSMinY(r) + j*NSHeight(r)/6);
+                    exposed += desktopAt(p);
+                }
             }
+            [cover close];
+            // A local build may have a full-screen editor in front of it.
+            printf("macOS desktop hit test: %d exposed points\n", exposed);
+            if (getenv("GITHUB_ACTIONS") && !exposed) ok = NO;
             if (!ok) {
                 fprintf(stderr, "macOS display or menu smoke check failed\n");
                 exit(1);

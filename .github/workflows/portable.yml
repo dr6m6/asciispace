@@ -36,3 +36,30 @@ jobs:
           path: ${{ steps.build.outputs.path }}
           if-no-files-found: error
           retention-days: 7
+
+  intel:
+    name: Open the packaged disk image on Intel
+    needs: package
+    runs-on: macos-26-intel
+    timeout-minutes: 8
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Fetch the universal build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name asciispace-macos-universal
+      - name: Check signature and run the installed app
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          volume="$RUNNER_TEMP/volume"
+          hdiutil attach -nobrowse -readonly -mountpoint "$volume" *.dmg
+          trap 'hdiutil detach "$volume"' EXIT
+          test -L "$volume/Applications"
+          app="$RUNNER_TEMP/asciispace.app"
+          ditto "$volume/asciispace.app" "$app"
+          codesign --verify --strict --all-architectures "$app"
+          "$app/Contents/MacOS/asciispace" --smoke

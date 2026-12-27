@@ -72,10 +72,10 @@ static DWORD process_id(HWND window) {
 // between DefView and WorkerW in Progman. Older shells give the background
 // its own top-level WorkerW. Never move or hide Explorer's own windows.
 // https://github.com/lively-community/lively/issues/2074
-static Desktop locate(HWND progman) {
+static Desktop locate(HWND progman, const wchar_t *icon_class, const wchar_t *worker_class) {
     DWORD pid = process_id(progman);
-    HWND icons = FindWindowExW(progman, NULL, L"SHELLDLL_DefView", NULL);
-    HWND worker = FindWindowExW(progman, NULL, L"WorkerW", NULL);
+    HWND icons = FindWindowExW(progman, NULL, icon_class, NULL);
+    HWND worker = FindWindowExW(progman, NULL, worker_class, NULL);
     if (icons && worker && process_id(worker) == pid && process_id(icons) == pid)
         return (Desktop){progman, icons, worker};
     // A raised desktop can be mid-transition. Don't attach to an unrelated
@@ -84,14 +84,15 @@ static Desktop locate(HWND progman) {
         return (Desktop){0};
 
     HWND host = icons ? progman : NULL;
-    while (!icons && (host = FindWindowExW(NULL, host, L"WorkerW", NULL))) {
+    while (!icons && (host = FindWindowExW(NULL, host, worker_class, NULL))) {
         if (process_id(host) == pid)
-            icons = FindWindowExW(host, NULL, L"SHELLDLL_DefView", NULL);
+            icons = FindWindowExW(host, NULL, icon_class, NULL);
     }
     if (icons) {
-        worker = FindWindowExW(NULL, host, L"WorkerW", NULL);
-        if (worker && process_id(worker) == pid && IsWindowVisible(worker))
-            return (Desktop){worker, icons, worker};
+        while ((host = FindWindowExW(NULL, host, worker_class, NULL))) {
+            if (process_id(host) == pid && IsWindowVisible(host))
+                return (Desktop){host, icons, host};
+        }
     }
     return (Desktop){0};
 }
@@ -103,10 +104,10 @@ static Desktop find_desktop(void) {
     // view and wallpaper before interpreting the resulting window tree.
     DWORD_PTR ignored;
     SendMessageTimeoutW(progman, 0x052c, 0xd, 1, SMTO_ABORTIFHUNG, 500, &ignored);
-    Desktop d = locate(progman);
+    Desktop d = locate(progman, L"SHELLDLL_DefView", L"WorkerW");
     if (!d.parent) {
         SendMessageTimeoutW(progman, 0x052c, 0, 0, SMTO_ABORTIFHUNG, 500, &ignored);
-        d = locate(progman);
+        d = locate(progman, L"SHELLDLL_DefView", L"WorkerW");
     }
     return d;
 }
@@ -224,15 +225,21 @@ static int held(int key) {
     return (GetAsyncKeyState(key) & 0x8000) != 0;
 }
 
+static int over_desktop(HWND target) {
+    if (!target) return 0;
+    if (target == desktop.icons || target == desktop.parent || target == desktop.worker ||
+        IsChild(desktop.icons, target)) return 1;
+    for (unsigned i = 0; i < count; ++i) if (target == outputs[i].window) return 1;
+    return 0;
+}
+
 static void tick(void) {
     POINT pt = {0};
     int left = 0, right = 0;
     // Do not intercept Explorer clicks, lasso selection or context menus.
     // Sample modifiers only with the pointer on the desktop itself.
     if (!in_menu && count && wall_interactive(&settings) && GetCursorPos(&pt)) {
-        HWND target = WindowFromPoint(pt);
-        if (target == desktop.icons || target == desktop.parent || target == desktop.worker ||
-            IsChild(desktop.icons, target)) {
+        if (over_desktop(WindowFromPoint(pt))) {
             int shift = held(VK_SHIFT), ctrl = held(VK_CONTROL);
             if (shift != ctrl && !held(VK_MENU) && !held(VK_LBUTTON) && !held(VK_RBUTTON)) {
                 left = shift;
@@ -358,29 +365,39 @@ static int matches_frame(HDC dc, Wall *wall) {
     return 0;
 }
 
-// Use a private, hidden host without touching Explorer or user preferences.
-// Check child creation, stacking and the actual GDI output on both layouts.
+// Discover both arrangements using private window classes. Keep the legacy
+// top-level worker offscreen. Never send test messages to the real shell.
 static int smoke(HWND host) {
     RECT r = {0, 0, 640, 360};
-    HWND worker = CreateWindowW(L"STATIC", NULL, WS_CHILD, 0, 0, 640, 360, host, NULL, instance, NULL);
+    const wchar_t *name = L"asciispace.test.worker";
+    WNDCLASSW wc = {.lpfnWndProc = DefWindowProcW, .hInstance = instance, .lpszClassName = name};
+    if (!RegisterClassW(&wc)) return 1;
     HWND icons = CreateWindowW(L"STATIC", NULL, WS_CHILD, 0, 0, 640, 360, host, NULL, instance, NULL);
+    HWND list = CreateWindowW(L"STATIC", NULL, WS_CHILD, 0, 0, 640, 360, icons, NULL, instance, NULL);
     HMENU menu = build_menu(0);
-    int ok = icons && worker && menu && GetMenuItemCount(menu) > 2 &&
-             SetWindowPos(icons, HWND_TOP, 0, 0, 640, 360, SWP_NOACTIVATE);
+    int ok = icons && list && menu && GetMenuItemCount(menu) > 2;
     DestroyMenu(menu);
     HDC dc = CreateCompatibleDC(NULL);
     HBITMAP image = CreateBitmap(640, 360, 1, 32, NULL);
     HGDIOBJ old = image && dc ? SelectObject(dc, image) : NULL;
     ok = ok && old;
     for (int raised = 0; ok && raised < 2; ++raised) {
-        desktop = (Desktop){raised ? host : worker, icons, worker};
-        ok = add_screen(NULL, NULL, &r, 0);
+        HWND worker = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, name, NULL,
+            raised ? WS_CHILD : WS_POPUP, 0, 0, 640, 360, raised ? host : NULL, NULL, instance, NULL);
+        ok = worker && SetWindowPos(worker, HWND_BOTTOM, raised ? 0 : -32000, 0, 640, 360,
+                                    SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        desktop = locate(host, L"STATIC", name);
+        ok = ok && desktop.parent == (raised ? host : worker) &&
+             desktop.icons == icons && desktop.worker == worker &&
+             over_desktop(list) && !over_desktop(GetDesktopWindow()) &&
+             add_screen(NULL, NULL, &r, 0);
         HWND child = outputs[0].window;
         if (ok) ok = GetParent(child) == desktop.parent &&
             (!raised || GetWindow(child, GW_HWNDPREV) == icons) &&
             SendMessageW(child, WM_PRINTCLIENT, (WPARAM)dc, PRF_CLIENT) &&
             matches_frame(dc, outputs[0].wall);
         detach();
+        if (worker) DestroyWindow(worker);
     }
     if (old) SelectObject(dc, old);
     if (image) DeleteObject(image);
