@@ -24,6 +24,7 @@ Examples
   asciispace set moth size=94 motionSpeed=70 glowLevel=135
   asciispace set koi fps=24 ink='#9efff4'
   asciispace set cat interact=true tracks=true
+  asciispace set willow wind=70 fireflies=160 interact=false
   asciispace set image sourceColors=true
   asciispace status --json`
 

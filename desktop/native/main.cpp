@@ -30,6 +30,9 @@ class Studio final : public QWidget {
     Bridge bridge;
     Json state, scene;
     QHash<QString,Json> models, memory;
+    Json nature;
+    QPushButton *gust=nullptr;
+    double gustAt=-10;
     QMap<QString,QPushButton *> tabs, choices;
     Settings *settings = new Settings;
     QWidget *viewer = new QWidget;
@@ -86,6 +89,7 @@ class Studio final : public QWidget {
         const int version = revision;
         pendingFrame = false;
         Json request{{"op","preview"},{"time",time},{"crop",cropped},{"scene",scene}};
+        if (scene.contains("wind") && gustAt>=0) request["gust"]=gustAt;
         if (paused && scene["id"]=="jupiter" && shownUtc.isDouble()) request["utc"]=shownUtc;
         bridge.send(request,
             [=](const Json &result, const QByteArray &frame) {
@@ -166,6 +170,19 @@ class Studio final : public QWidget {
         return model["id"]=="image" ? "Classics" : model["group"].toString();
     }
 
+    void rememberNature() {
+        if (scene.contains("wind"))
+            for (auto key: {"wind","fireflies","interact"}) nature[key]=scene[key];
+    }
+    Json recall(const Json &defaults) {
+        rememberNature();
+        memory[scene["id"].toString()]=scene;
+        auto next=memory.value(defaults["id"].toString(),defaults);
+        if (next.contains("wind"))
+            for (auto it=nature.constBegin();it!=nature.constEnd();++it) next[it.key()]=it.value();
+        return next;
+    }
+
     void selectGroup(const QString &name) {
         for (auto it=tabs.cbegin();it!=tabs.cend();++it) {
             it.value()->setChecked(it.key()==name);
@@ -204,8 +221,7 @@ class Studio final : public QWidget {
             }
             auto *b=button(model["name"].toString(),"scene-"+id,[=] {
                 if (scene["id"]==id) { choices[id]->setChecked(true); return; }
-                memory[scene["id"].toString()]=scene;
-                scene=memory.value(id,models[id]["defaults"].toObject());
+                scene=recall(models[id]["defaults"].toObject());
                 showScene();
                 edit({});
             });
@@ -235,7 +251,10 @@ class Studio final : public QWidget {
 
     void showScene() {
         const auto model=models.value(scene["id"].toString());
+        if (subject->text()!=model["name"].toString()) gustAt=-10;
         subject->setText(model["name"].toString());
+        gust->setVisible(scene.contains("wind"));
+        gust->setEnabled(scene["motion"].toBool());
         preview->setAccessibleName(subject->text()+" preview");
         selectGroup(collection(model));
         settings->setScene(scene,state["palettes"].toArray(),state["backend"].toString(),
@@ -254,6 +273,7 @@ class Studio final : public QWidget {
         const bool imported=next["hasImage"]!=state["hasImage"] || next["hasSourceColors"]!=state["hasSourceColors"]
                             || next["imageKey"]!=state.value("imageKey");
         if (imported) memory.remove("image");
+        if (changed) rememberNature();
         state=next;
         scene=next["scene"].toObject();
         switches();
@@ -267,6 +287,8 @@ class Studio final : public QWidget {
 
     void edit(const Json &patch) {
         for (auto it=patch.begin();it!=patch.end();++it) scene[it.key()]=it.value();
+        if (patch.contains("motion")) gust->setEnabled(scene["motion"].toBool());
+        if (patch.contains("motionSpeed") || patch.contains("motion")) gustAt=-10;
         ++revision;
         autosave.start(110);
         requestFrame();
@@ -354,6 +376,7 @@ class Studio final : public QWidget {
         // Freeze the export pose before the file chooser runs its event loop.
         const int width=resolution->currentData().toInt();
         Json request{{"op","export"},{"scene",scene},{"time",shownTime},{"width",width}};
+        if (scene.contains("wind") && gustAt>=0) request["gust"]=gustAt;
         if (scene["id"]=="jupiter" && shownUtc.isDouble()) request["utc"]=shownUtc;
         QFileDialog dialog(this,"Save PNG",QStandardPaths::writableLocation(QStandardPaths::PicturesLocation),
                           "PNG image (*.png)");
@@ -514,6 +537,15 @@ class Studio final : public QWidget {
         strip->addWidget(subject);
         strip->addStretch();
         strip->setSpacing(6);
+        gust=button("Gust","gust",[this]{
+            if (paused) pausePreview();
+            clockStep();
+            double phase=elapsed*scene["motionSpeed"].toDouble()*.01;
+            if (phase-gustAt>=3.7) gustAt=phase;
+            requestFrame();
+        });
+        gust->setToolTip("Send a gust across the preview");
+        strip->addWidget(gust);
         pause=button({},"pause",[this]{pausePreview();});
         pause->setIcon(glyph(Glyph::Pause));
         pause->setAccessibleName("Pause preview");
@@ -670,9 +702,7 @@ public:
         }
         Json s=scene;
         if (next.shape!=current.shape) {
-            memory[scene["id"].toString()]=scene;
-            const auto defaults=session.models.defaults(next.shape);
-            s=memory.value(defaults["id"].toString(),defaults);
+            s=recall(session.models.defaults(next.shape));
         } else if (next.coat!=current.coat) {
             auto colors=session.models.coat(next.coat);
             for (auto k: {"ink","glow","accent"}) s[k]=colors[k];

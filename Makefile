@@ -78,11 +78,11 @@ build/%.h: build/%.xml
 build/%.c: build/%.xml
 	wayland-scanner private-code $< $@
 
-plugin/asciispace: engine/main.c engine/desktop.h engine/pointer.h engine/lock.h engine/stream.h engine/preview.h engine/thumbnail.h engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/reef.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
+plugin/asciispace: engine/main.c engine/desktop.h engine/pointer.h engine/lock.h engine/stream.h engine/preview.h engine/thumbnail.h engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/reef.h $(wildcard engine/nature*.h) engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h build/layer.h build/viewporter.h build/layer.c build/xdg.c build/viewporter.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) $(filter %.c,$^) $(LDLIBS) -o build/asciispace
 	mv build/asciispace $@
 
-build/%-test: tests/%.c engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/reef.h engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h
+build/%-test: tests/%.c engine/render.h engine/motion.h engine/scenery.h engine/collection.h engine/jupiter.h engine/seasons.h engine/space.h engine/koi.h engine/hamster.h engine/reef.h $(wildcard engine/nature*.h) engine/orbits.h engine/orbits-data.h engine/picture.h build/assets.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -Iengine $< -lm -o $@
 
 check-desktop: studio build/picture-test build/motion-test check-portable

@@ -86,6 +86,11 @@ public:
             put(n("framing")); put(n("alignX")); put(n("alignY")); put(flag("sourceColors"));
         } else if (group=="Animals") {
             put(flag("interact")); put(color("accent").toInt(nullptr,16)); put(flag("tracks"));
+        } else if (group=="Nature") {
+            put(flag("interact")); put(n("wind")); put(n("fireflies"));
+            line<<color("accent")<<color("starColor");
+            const auto controls=m.value("controls").toArray();
+            for (int i=1;i<=2;i++) put(s.value(controls[i].toObject()["key"].toString()).toInt());
         } else if (group=="Ocean" || group=="Space") {
             const auto controls=m.value("controls").toArray();
             if (group=="Ocean") {

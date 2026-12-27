@@ -23,6 +23,7 @@ double wall_time(void);
 int wall_frame(uint32_t *dst,int width,int crop,const char *encoded,WallPhoto photo,double time,int64_t utc);
 WallSettings wall_defaults(void);
 void wall_validate(WallSettings *settings);
+int wall_nature(const WallSettings *settings);
 int wall_interactive(const WallSettings *settings);
 
 // Render each group as one submenu, a NULL group as a top-level toggle.

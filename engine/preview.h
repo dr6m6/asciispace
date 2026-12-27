@@ -13,8 +13,15 @@ static int read_studio(const char *file,double elapsed,int *crop) {
     FILE *f=fopen(file,"r");
     if(!f) return 0;
     char line[256];
+    int previous=scene.shape;
+    double gust=scene.gust_at;
     int ok=fgets(line,sizeof line,f) && line[1]==' ' && parse_at(line+2,elapsed);
     if(ok) *crop=line[0]=='1';
+    if(ok && is_nature(scene.shape) && scene.motion){
+        double phase=scene.motion_offset+elapsed*scene.motion_speed*.01;
+        if(scene.shape==previous && phase-gust<3.7) scene.gust_at=gust;
+        else if(scene.gust_at==-1) scene.gust_at=phase;
+    }
     fclose(f);
     return ok;
 }

@@ -24,7 +24,7 @@ on macos and windows, the hamster is the first wallpaper you’ll see. hold **op
 
 <!-- scenes:start -->
 <details>
-<summary>browse all 38 animated scenes</summary>
+<summary>browse all 43 animated scenes</summary>
 
 | collection | scenes |
 | --- | --- |
@@ -32,6 +32,7 @@ on macos and windows, the hamster is the first wallpaper you’ll see. hold **op
 | [space](#space) · 9 | jupiter, whirlpool, nursery, comet, binary, helix, sombrero, pulsar, sun |
 | [ocean](#ocean) · 6 | manta, koi, whale shark, clownfish, blue tang, lionfish |
 | [animals](#animals) · 5 | hamster, cat, dog, fox, penguin |
+| [nature](#nature) · 5 | willow, dandelion, poppies, spruce forest, wheat |
 
 </details>
 <!-- scenes:end -->
@@ -82,6 +83,7 @@ asciispace set koi fps=24
 asciispace set moth motionSpeed=70 glowLevel=135
 asciispace save dusk
 asciispace set hamster tracks=true
+asciispace set willow wind=70 fireflies=160 interact=false
 asciispace load dusk
 asciispace status --json
 asciispace off
@@ -226,6 +228,22 @@ on the interactive desktop, pets can use up to 60 fps while turning and 30 fps o
 
 gestures work on the desktop only. while interaction is active the plugin uses direct wayland output, even if you selected noctalia's background layer. the desktop surface receives pointer events instead of the wallpaper beneath it. apps keep their own clicks. in the studio, **100%** follows your pet. see [performance measurements](docs/benchmarks.md#hamster).
 
+### nature
+
+choose **nature** and press **gust** above the preview to send a single wave of wind through the scene. **scene → wind** starts at 32%. raise it to see the willow branches bend or the wheat bow. the water reflects the moving plants.
+
+| scene | controls |
+| --- | --- |
+| willow | branch length and crown density |
+| dandelion | fluff and seed flight |
+| poppies | bloom and petal folds |
+| spruce forest | forest density and mist |
+| wheat | number of ears and awn length |
+
+**fireflies** starts at 120 and goes from 0 to 600. the lights spread across the whole screen even when you shrink the plants. choose **firefly color** to change their glow.
+
+sweep the pointer sideways on an uncovered part of the desktop to stir the wind. this works on direct wayland output, macos and windows. the bundled noctalia plugin switches to direct output while the gesture is active. turn off **scene → mouse interaction** to keep the breeze, ripples and fireflies moving on their own. **motion → animate scene** pauses them together.
+
 ### ocean
 
 choose a swimmer under **ocean** and open **scene**. each of the five top-down scenes has its own palette and three controls. **100%** in the preview follows the lead swimmer.
@@ -289,7 +307,7 @@ motion speed goes from **1% to 200%** in steps of one percentage point. it also 
 
 the four swatches show text, glow, background and accent. the eight stylized space scenes use the accent for details such as spiral cores and comet dust. change it under **scene → accent** or choose **follow text color**. **dusk** pairs lilac with rose, **frost** pairs ice blue with mint, and **mono**, **graphite** and **paper** use shades of gray.
 
-saving a palette also keeps custom moon and star colors. star a palette to mark it as a favorite and apply its colors. the five pets, all six ocean scenes and the eight stylized space scenes each remember their own edits. other scenes share one palette. you can delete any palette and restore the defaults later.
+saving a palette also keeps custom moon and star colors. star a palette to mark it as a favorite and apply its colors. the five nature scenes, five pets, six ocean scenes and eight stylized space scenes each remember their own edits. other scenes share one palette. you can delete any palette and restore the defaults later.
 
 ![the same moth in mono, paper, frost and dusk as the palette changes](docs/demos/palettes.gif)
 

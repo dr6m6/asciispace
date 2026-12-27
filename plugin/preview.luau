@@ -7,6 +7,7 @@ local width,height=1920,1080
 local busy=false
 local elapsed,last=0,-1000
 local motion,snow=0,0
+local gustAt=-10
 local dir=noctalia.pluginDataDir()
 local binary=renderer.binary
 
@@ -16,10 +17,11 @@ local studio,socket
 local function quote(s)
     return "'" .. string.gsub(s,"'","'\\''") .. "'"
 end
-local function stream(s)
+local function stream(s,gust)
     local file=studio or string.format("preview-%.0f",os.clock()*1e6)
     local target=dir.."/"..file
     local config=(if preview.crop then "1 " else "0 ")..scenes.encode(s)
+    if gust then config..=" -1" end
     if not noctalia.writeFile(target..".tmp",config) or not noctalia.renameFile(target..".tmp",target) then
         preview.failed=true
         return
@@ -81,11 +83,22 @@ function preview.start(render)
         end
     end
 end
+function preview.gust(s)
+    if not refresh or not scenes.isNature(s.shape) or not scenes.moving(s) then return end
+    if ui.pixelStream then stream(s,true)
+    elseif motion-gustAt>=3.7 then gustAt=motion end
+end
+local function snapshot(s)
+    if scenes.isNature(s.shape) and motion-gustAt<3.7 then
+        return scenes.encode(s)..string.format(" %.9f",gustAt)
+    end
+    return scenes.encode(s)
+end
 function preview.change(s)
     if not refresh then return end
     preview.failed=false
     if ui.pixelStream then stream(s);return end
-    frame=scenes.encode(s)
+    frame=snapshot(s)
     local stars=scenes.isSpace(s.shape) and s.stars~=false and (s.starTwinkle~=false or s.starDrift~=false)
     panel.setNeedsFrameTick(s.shape==scenes.jupiter or stars or s.shimmer or s.snow>0 or (s.shape~=7 and scenes.moving(s)))
     request()
@@ -101,7 +114,7 @@ function preview.tick(s,delta)
         fps=math.min(fps,1+math.floor((s.orbitSpeed or 1)/20))
     end
     if not busy and not preview.failed and elapsed-last>=1000/fps then
-        frame=scenes.encode(s)
+        frame=snapshot(s)
         request()
     end
 end

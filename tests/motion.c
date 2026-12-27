@@ -224,6 +224,83 @@ static void check_turns(void){
     }
 }
 
+static void check_nature(void){
+    const char *willow="44 0 100 0 0 0 100 60 000000 3 69E5B7 AFF699 FEFEFE 100 0 1 100";
+    const char *bad[]={"2 32 120 B9D8BD FFED87 100 100","1 101 120 B9D8BD FFED87 100 100",
+        "1 32 601 B9D8BD FFED87 100 100","1 32 120 B9D8BD FFED87 24 100",
+        "1 32 120 B9D8BD FFED87 100 166","1 32 120 B9D8BD FFED87 100 nan"};
+    char buf[192];
+    for(unsigned i=0;i<sizeof bad/sizeof *bad;i++){
+        snprintf(buf,sizeof buf,"%s %s",willow,bad[i]);
+        assert(!parse(buf));
+    }
+    snprintf(buf,sizeof buf,"%s 0 100 0 B9D8BD FFED87 100 100",willow);
+    for(int id=WILLOW;id<=WHEAT;id++){
+        assert(parse(buf) && !scene.interact && !scene.stars && frame_rate()==24);
+        scene.shape=id;
+        draw(first,W,H,1.5,NULL);
+        // No fireflies or snow. The water still reflects the moving plants.
+        int water=W*(H*4/5),lit=0;
+        for(int p=water;p<W*H;p++) lit+=first[p]!=0;
+        assert(lit>200);
+        draw(second,W,H,2,NULL);
+        assert(memcmp(first+water,second+water,(W*H-water)*sizeof *first));
+        for(int k=0;k<3;k++){
+            scene.controls[k]=.5;
+            draw(second,W,H,1.5,NULL);
+            assert(memcmp(first,second,sizeof first));
+            scene.controls[k]=1;
+        }
+        scene.gust_at=0;
+        draw(second,W,H,1.5,NULL);
+        assert(memcmp(first,second,sizeof first));
+    }
+    // With no cursor the fireflies still reach the screen edges at 25%.
+    // Their positions away from the plant stay put as the drawing grows.
+    assert(parse(buf));
+    scene.size=25;
+    scene.fireflies=120;
+    draw(first,W,H,2,NULL);
+    scene.size=100;
+    draw(second,W,H,2,NULL);
+    int edges[4]={0};
+    for(int y=0;y<H/2;y++) for(int x=0;x<W;x++){
+        int p=y*W+x;
+        if(x<W/12 || x>=W-W/12){
+            assert(first[p]==second[p]);
+            edges[x>W/2]+=first[p]!=0;
+        }
+        if(y<H/12) edges[2]+=first[p]!=0;
+    }
+    for(int p=W*(H-H/12);p<W*H;p++) edges[3]+=first[p]!=0;
+    for(int i=0;i<4;i++) assert(edges[i]>20);
+
+    // Ignore entry, short jitter, vertical motion and a jump after a pause.
+    struct nature_wind s={0};
+    wind_pointer(&s,960,540,350,170,0);
+    wind_pointer(&s,960,540,357,170,.02);
+    wind_pointer(&s,960,540,357,340,.04);
+    wind_pointer(&s,960,540,300,180,.2);
+    assert(!s.distance);
+    wind_input=&s;
+    plant_zoom=1;breeze=1;plant_time=0;
+    update_wind();
+    // At 25% speed the simulation step is below 15 ms. The branches must
+    // still see delayed wind instead of losing the entire history.
+    for(int i=1;i<=38;i++){
+        wind_pointer(&s,960,540,300+i*9,180,.2+i/24.);
+        plant_time=i/96.;
+        update_wind();
+        assert(fabs(wind(460))<=wind_limit);
+    }
+    assert(s.used>10 && air_at(460,plant_time-.13)>wind_target(460,plant_time-.13,0)+.1);
+    wind_leave(&s);
+    assert(!s.tracking && !s.travel);
+    for(int i=0;i<100;i++){plant_time+=.04;update_wind();}
+    assert(fabs(sample_wind(response,460))<.001);
+    wind_input=NULL;
+}
+
 static void check_reef(void){
     char line[256];
     for(int shape=MANTA;shape<SHAPE_COUNT;shape++){
@@ -383,6 +460,7 @@ int main(void){
     check_hamster();
     check_turns();
     check_reef();
+    check_nature();
     check_space_edges();
     // Retired zoom flag is accepted but cannot animate a saved still scene.
     assert(parse("1 1 100 1 0 0 75 15 000000 3 ffffff 777777 ffffff 0") && !animated());
@@ -424,7 +502,7 @@ int main(void){
         assert(span(first)>100);
         assert(cache.valid==(shape==JUPITER) && memcmp(first,second,sizeof(first)));
         if(shape==1) assert(span(second)<span(first)*.75);
-        if(shape==LUNA || shape==KOI || shape==HELIX || shape>=WHALE_SHARK){
+        if(shape==LUNA || shape==KOI || shape==HELIX || (shape>=WHALE_SHARK && shape<=LIONFISH)){
             draw(second,W,H,shape==LUNA ? 24 : 12,NULL);
             assert(!memcmp(first,second,sizeof first));
             draw(second,W,H,.8,NULL);
@@ -451,7 +529,7 @@ int main(void){
         }
         scene.detail=3;
     }
-    assert(count==38);
+    assert(count==43);
     assert(parse("7 3 200 0 0 0 100 24 000000"));
     draw(first,W,H,0,NULL);
     assert(span(first)>100);
@@ -514,5 +592,5 @@ int main(void){
     for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
     assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
     assert(!set_slide(.25,0,0) && !scene.radius);
-    puts("ok: 38 moving scenes, wing span, independent speed, idle frames");
+    puts("ok: 43 moving scenes, wing span, independent speed, idle frames");
 }

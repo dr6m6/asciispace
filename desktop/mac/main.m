@@ -22,8 +22,8 @@ WallSettings host_preferences(void) {
     return previous;
 }
 
-// Panels stay below Finder icons and never take clicks. Only sample a gesture
-// while Option is held. Ask for the hit window's layer, never an image of it.
+// Panels stay below Finder icons and never take clicks. Ask for the hit
+// window's layer, never an image of it.
 static BOOL desktopAt(NSPoint location) {
     NSInteger number = [NSWindow windowNumberAtPoint:location belowWindowWithWindowNumber:0];
     if (number <= 0) return YES;
@@ -178,8 +178,12 @@ static BOOL launchAtLogin;
     }
     if (studio_enabled() && wall_interactive(settings)) {
         [menu addItem:NSMenuItem.separatorItem];
-        [menu addItemWithTitle:@"Hold ⌥ to guide" action:NULL keyEquivalent:@""].enabled = NO;
-        [menu addItemWithTitle:@"Hold ⇧⌥ and stroke to pet" action:NULL keyEquivalent:@""].enabled = NO;
+        if (wall_nature(settings)) {
+            [menu addItemWithTitle:@"Sweep sideways to stir the wind" action:NULL keyEquivalent:@""].enabled = NO;
+        } else {
+            [menu addItemWithTitle:@"Hold ⌥ to guide" action:NULL keyEquivalent:@""].enabled = NO;
+            [menu addItemWithTitle:@"Hold ⇧⌥ and stroke to pet" action:NULL keyEquivalent:@""].enabled = NO;
+        }
     }
     [menu addItem:NSMenuItem.separatorItem];
     NSMenuItem *login = [menu addItemWithTitle:@"Start at login" action:@selector(toggleLogin:) keyEquivalent:@""];
@@ -214,21 +218,22 @@ static BOOL launchAtLogin;
     [self updateTimer];
     const WallSettings *settings = studio_settings();
     NSPoint location = NSZeroPoint;
-    BOOL guide = NO, pet = NO;
+    BOOL guide = NO, pet = NO, wind = NO;
     if (!_smoke && wall_interactive(settings)) {
         NSEventModifierFlags keys = NSEvent.modifierFlags;
-        if ((keys & NSEventModifierFlagOption) && !(keys & (NSEventModifierFlagControl | NSEventModifierFlagCommand))
+        if ((wall_nature(settings) || (keys & NSEventModifierFlagOption)) && !(keys & (NSEventModifierFlagControl | NSEventModifierFlagCommand))
             && !NSEvent.pressedMouseButtons) {
             location = NSEvent.mouseLocation;
             if (desktopAt(location)) {
-                pet = (keys & NSEventModifierFlagShift) != 0;
-                guide = !pet;
+                wind = wall_nature(settings);
+                pet = !wind && (keys & NSEventModifierFlagShift) != 0;
+                guide = !wind && !pet;
             }
         }
     }
     for (Wallpaper *display in _displays) {
         NSRect rect = display.frame;
-        if ((guide || pet) && NSPointInRect(location, rect)) {
+        if ((guide || pet || wind) && NSPointInRect(location, rect)) {
             wall_pointer(display.wall, (location.x - NSMinX(rect)) / NSWidth(rect),
                          (NSMaxY(rect) - location.y) / NSHeight(rect), pet, guide);
         } else wall_leave(display.wall);

@@ -2,7 +2,7 @@
 // menu apps do not need a JS runtime or a per-user copy of the scene catalog.
 import {coats, encode, scenes} from '../scenes.mjs'
 
-const groupOrder = ['Animals','Classics','Ocean','Space']
+const groupOrder = ['Animals','Classics','Nature','Ocean','Space']
 const builtin = scenes.filter(s=>s.id!=='image')
 const hamster = builtin.find(s=>s.id==='hamster')
 const entries = groupOrder.flatMap(group=>builtin.filter(s=>s.group===group))

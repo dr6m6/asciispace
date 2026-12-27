@@ -194,7 +194,7 @@ click 710 734
 grep -q '"shape":16' "$session"
 click 790 734
 grep -q '"shape":17' "$session"
-click 666 626
+click 636 626
 # Jupiter uses the current palette and wall time even with shape motion off.
 click 575 665
 grep -q '"shape":26' "$session"
@@ -233,19 +233,19 @@ assert int(scene[19])==s["starCount"] and scene[20]==s["moonColor"][1:] and scen
 assert "orbitDate" not in s and "hold" not in s
 PYTEST
 # Applying a palette to Koi must preserve Jupiter's custom moon color.
-click 770 630
+click 712 630
 click 710 685
 click 1350 318
 click 1324 450
-click 666 637
+click 636 637
 click 575 665
 grep -q '"moonColor":"#' "$session"
 # Start the water controls check with the original colors.
-click 770 630
+click 712 630
 click 710 685
 click 990 318
 click 1180 715
-click 666 637
+click 636 637
 click 575 665
 # Rate edits share one continuous timeline with the preview, independent of FX.
 click 1110 318
@@ -302,7 +302,7 @@ for shape in {27..34}; do
     grim "$HOME/space-$shape.png"
 done
 # Koi has its own motion and water controls, independent of the sky.
-click 770 630
+click 712 630
 for id in 23 41 42 43 44; do
     case "$id" in
         23) click 575 685 ;;
@@ -320,7 +320,34 @@ done
 click 710 685
 grep -q '"shape":35' "$session"
 grim "$HOME/koi.png"
-click 870 645
+# Nature uses its own two controls and a shared, independent breeze.
+click 877 645
+for id in 45 46 47 48 49; do
+    case "$id" in
+        45) click 575 685 ;;
+        46) click 710 685 ;;
+        47) click 840 685 ;;
+        48) click 610 729 ;;
+        49) click 815 729 ;;
+    esac
+    grep -q "\"shape\":$id" "$session"
+    grep -q "^$((id-1)) .* 1 32 120 .* FFED87 100 100$" "$dir/scene"
+    grim "$HOME/nature-$id.png"
+done
+if [[ -x "${PLUGIN_DIR:-$root/plugin}/asciispace" ]]; then
+    click 1385 673
+    grep -q '"natureInteract":false' "$session"
+    click 575 685
+    grep -q '^44 .* 0 32 120 .* FFED87 100 100$' "$dir/scene"
+    click 1210 372
+    test "$(head -1 "$dir/scene" | cut -d' ' -f19)" -gt 32
+    click 772 318
+    if compgen -G "$dir/preview-*" >/dev/null; then
+        grep -q ' -1$' "$dir"/preview-*
+    fi
+    test "$(head -1 "$dir/scene" | wc -w)" -eq 24
+fi
+click 795 645
 for pet in 37 38 39 40; do
     case "$pet" in
         37) click 710 685 ;;
@@ -347,7 +374,7 @@ else
     click 1385 516
     grep -q '"tracks":false' "$session"
 fi
-click 770 645
+click 712 645
 click 710 685
 click 1210 372
 click 1190 425
@@ -362,7 +389,7 @@ PYTEST
 click 1110 318
 click 1385 369
 grep -q '"swim":false' "$session"
-click 666 637
+click 636 637
 click 710 665
 test "$(head -1 "$dir/scene" | cut -d' ' -f16)" -eq 1
 click 1290 372

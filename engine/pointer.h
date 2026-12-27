@@ -10,10 +10,10 @@ static struct wl_surface *cursor_surface;
 static struct wl_cursor_theme *cursor_theme;
 
 static int interactive(void){
-    return is_pet(scene.shape) && scene.interact && scene.motion;
+    return (is_pet(scene.shape) || is_nature(scene.shape)) && scene.interact && scene.motion;
 }
 static void unfocus(void){
-    if(focus) ham_release(&focus->pet);
+    if(focus){ham_release(&focus->pet);wind_leave(&focus->wind);}
     focus=NULL;
 }
 static void input_region(struct output *o){
@@ -29,9 +29,13 @@ static void input_region(struct output *o){
 }
 static void point(wl_fixed_t x,wl_fixed_t y){
     if(!focus || !interactive() || !focus->width || !focus->height) return;
+    double px=wl_fixed_to_double(x)*focus->w/focus->width,py=wl_fixed_to_double(y)*focus->h/focus->height;
+    if(is_nature(scene.shape)){
+        wind_pointer(&focus->wind,focus->w,focus->h,px,py,now());
+        return;
+    }
     if(focus->pet.following) focus->next=fmin(focus->next,now()+1./frame_rate());
-    ham_pointer(&focus->pet,wl_fixed_to_double(x)*focus->w/focus->width,
-                wl_fixed_to_double(y)*focus->h/focus->height,now());
+    ham_pointer(&focus->pet,px,py,now());
 }
 static void enter(void *data,struct wl_pointer *p,uint32_t serial,struct wl_surface *surface,wl_fixed_t x,wl_fixed_t y){
     (void)data;
@@ -63,7 +67,7 @@ static void motion(void *data,struct wl_pointer *p,uint32_t ms,wl_fixed_t x,wl_f
 }
 static void button(void *data,struct wl_pointer *p,uint32_t serial,uint32_t ms,uint32_t key,uint32_t state){
     (void)data;(void)p;(void)serial;(void)ms;
-    if(focus && interactive() && (key==BTN_LEFT || key==BTN_RIGHT))
+    if(focus && interactive() && is_pet(scene.shape) && (key==BTN_LEFT || key==BTN_RIGHT))
         ham_button(&focus->pet,key==BTN_RIGHT,state==WL_POINTER_BUTTON_STATE_PRESSED,now());
 }
 static void axis(void *data,struct wl_pointer *p,uint32_t ms,uint32_t which,wl_fixed_t value){

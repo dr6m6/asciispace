@@ -31,6 +31,10 @@ If you move the executable, disable start at login first. The test binary has no
 
 Quit the previous menu-only build before opening this one. The studio reads its saved settings on first use. The current scene, wallpaper switch, templates and palettes persist between launches. Pause resets on restart. The profile lives in `%LOCALAPPDATA%\asciispace` on Windows and `~/Library/Application Support/asciispace` on macOS. Back up the entire folder, including `images`, with the app closed.
 
+## Try the wind
+
+Select **Nature → Willow**. Press **Gust** in the preview or move the pointer sideways over an uncovered part of the desktop. With **Scene → Mouse interaction** off, branches sway in the breeze and the water reflects them. **Fireflies** controls the number of lights across the screen.
+
 ## Play with the pets
 
 ![A golden hamster follows the pointer around the desktop](demos/hamster.gif)

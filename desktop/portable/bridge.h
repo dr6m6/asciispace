@@ -42,10 +42,8 @@ class PortableSession {
             auto colors=models.coat(previous.coat);
             for (auto it=colors.begin();it!=colors.end();++it) s[it.key()]=it.value();
         }
-        if (s.contains("tracks")) {
-            s["tracks"]=bool(previous.tracks);
-            s["interact"]=bool(previous.interact);
-        }
+        if (s.contains("tracks")) s["tracks"]=bool(previous.tracks);
+        if (s.contains("interact")) s["interact"]=bool(previous.interact);
         return s;
     }
 
@@ -137,7 +135,9 @@ class Bridge : public QObject {
     int jobs=0;
     void render(const Object &request,const Reply &reply) {
         const auto scene=session.models.validate(request.value("scene").toObject());
-        const auto encoded=session.encode(scene);
+        auto encoded=session.encode(scene);
+        if (scene.contains("wind") && request.contains("gust"))
+            encoded+=" "+QByteArray::number(request["gust"].toDouble(),'f',9);
         const auto image=session.library.image();
         const int width=request.value("width").toInt(800);
         const bool crop=request.value("crop").toBool();

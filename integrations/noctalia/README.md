@@ -1,6 +1,6 @@
 # asciispace
 
-Pick a live ASCII wallpaper from 38 scenes, or turn a photo into text art. Try different colors, movement and seasonal effects in a live preview before switching on the wallpaper.
+Pick a live ASCII wallpaper from 43 scenes, or turn a photo into text art. Try different colors, movement and seasonal effects in a live preview before switching on the wallpaper.
 
 ## Plugin
 
@@ -11,7 +11,7 @@ Pick a live ASCII wallpaper from 38 scenes, or turn a photo into text art. Try d
 
 ## Requirements
 
-Install [asciispace 0.15.0](https://github.com/dr6m6/asciispace/blob/main/docs/packages.md) and make sure Noctalia can run `asciispace-render`, `node` (22.2 or newer), `ffmpeg` and `sh` on its PATH. The renderer is a separate native executable. This package asks it for pixels and displays them through Noctalia's layer and widgets. No browser is needed for this plugin. Keep the standalone wallpaper switched off while using this one.
+Install [asciispace](https://github.com/dr6m6/asciispace/blob/main/docs/packages.md) from the same revision as this plugin and make sure Noctalia can run `asciispace-render`, `node` (22.2 or newer), `ffmpeg` and `sh` on its PATH. The renderer is a separate native executable. This package asks it for pixels and displays them through Noctalia's layer and widgets. No browser is needed for this plugin. Keep the standalone wallpaper switched off while using this one.
 
 ## Usage
 
@@ -23,7 +23,7 @@ noctalia msg panel-toggle dr6m6/asciispace:studio
 
 Add **asciispace** to the bar in Settings → Bar → Widget list. Left-click the sparkle to open the studio or right-click it to toggle the wallpaper. Add the **asciispace** shortcut to the control center for a second toggle.
 
-Choose Classics, Space, Ocean or Animals below the preview, then select a scene. Edit its palette and motion, or choose an image from disk. Switch on the wallpaper in the upper right. The background layer shows the same scene on all displays at up to 30 fps. Changing Noctalia's wallpaper path stops the animation. This layer ignores clicks, so pets follow their own paths.
+Choose Classics, Space, Ocean, Animals or Nature below the preview, then select a scene. Edit its palette and motion, or choose an image from disk. Switch on the wallpaper in the upper right. The background layer shows the same scene on all displays at up to 30 fps. Changing Noctalia's wallpaper path stops the animation. This layer ignores clicks, so pets follow their own paths and plants sway in the breeze. In Nature, press **Gust** above the preview to try the wind. Change **Fireflies** to adjust the number of lights across the screen.
 
 New photos keep their colors. After applying a palette, click **Image → Original colors** to restore the photo without changing its framing or motion. For older grayscale imports, choose the original file again.
 

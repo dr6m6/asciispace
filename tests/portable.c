@@ -31,7 +31,7 @@ static void catalog(void) {
         assert(step(w,&s,i+1.2));
         count++;
     }
-    assert(count==38);
+    assert(count==43);
     assert(!wall_item(&s,-1).enabled && !wall_item(&s,wall_items()).enabled);
     wall_select(&s,index_of("Winter"));
     assert(s.coat==0);
@@ -93,6 +93,26 @@ static void hamster(void) {
     wall_free(a);wall_free(b);
 }
 
+static void nature(void) {
+    WallSettings s=wall_defaults();
+    wall_select(&s,index_of("Willow"));
+    assert(wall_nature(&s) && wall_interactive(&s));
+    Wall *a=wall_create(800,450),*b=wall_create(800,450);
+    assert(a && b && step(a,&s,0) && step(b,&s,0));
+    wall_pointer(a,.35,.3,0,0);
+    wall_pointer(a,.55,.3,0,0);
+    assert(a->wind.travel>0 && !b->wind.travel);
+    assert(step(a,&s,.05) && step(b,&s,.05));
+    assert(memcmp(a->pixels,b->pixels,800*450*4));
+    wall_select(&s,index_of("Mouse interaction"));
+    assert(!wall_interactive(&s));
+    assert(step(a,&s,.1) && step(b,&s,.1));
+    wall_pointer(a,.45,.4,0,0);
+    assert(!a->wind.used && !a->wind.tracking && !memcmp(a->pixels,b->pixels,800*450*4));
+    assert(step(a,&s,.4) && memcmp(a->pixels,b->pixels,800*450*4));
+    wall_free(a);wall_free(b);
+}
+
 int main(void) {
     assert(!wall_create(-1,720) && !wall_create(800,0) && !wall_create(65536,1));
     Wall *w=wall_create(3840,2160);
@@ -101,5 +121,6 @@ int main(void) {
     wall_free(w);
     catalog();
     hamster();
-    puts("ok: 38 native menu scenes, coats, tracks, gestures, pause, independent displays");
+    nature();
+    puts("ok: 43 native menu scenes, coats, tracks, gestures, pause, independent displays");
 }

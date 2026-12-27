@@ -28,6 +28,7 @@ struct output {
     struct wl_callback *frame;
     struct buffer buf[2];
     struct hamster pet;
+    struct nature_wind wind;
     struct ham_box displayed;
     struct patch flakes[MAX_FLAKES+TRACK_COUNT];
     int flake_count;
@@ -215,7 +216,9 @@ static int update(struct output *o,double time,double start) {
         b->cache->hamster.w=0;
     }
     runner=&o->pet;
+    wind_input=interactive() && is_nature(scene.shape) ? &o->wind : NULL;
     draw(b->pixels,o->w,o->h,time-start,o->returning ? NULL : b->cache);
+    wind_input=NULL;
     if(fresh && b->offset) printf("backdrop %s\n",backdrop_path);
     wl_surface_attach(o->surface,b->wl,0,0);
     // Buffer age and the previous on-screen frame need not match.
@@ -252,7 +255,7 @@ static int read_scene(double *start) {
     FILE *f=fopen("scene","r");
     if(!f) return 0;
     char line[256]={0};
-    int was_interactive=interactive();
+    int was_interactive=interactive(),old_shape=scene.shape,old_size=scene.size;
     double time=now();
     int valid=fgets(line,sizeof(line),f)!=NULL && parse_at(line,time-*start);
     if(valid && fgets(line,sizeof(line),f)) parse_clock(line,time,start);
@@ -261,6 +264,7 @@ static int read_scene(double *start) {
         struct output *o=&outputs[i];
         o->dirty=1;
         if(was_interactive!=interactive()) input_region(o);
+        if(old_shape!=scene.shape || old_size!=scene.size || !interactive()) o->wind=(struct nature_wind){0};
         if(!is_pet(scene.shape)) o->pet=(struct hamster){0};
         for(int j=0;j<2;j++) if(o->buf[j].cache){
             o->buf[j].cache->valid=0;

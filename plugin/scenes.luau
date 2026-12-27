@@ -1,4 +1,5 @@
-local scenes = {jupiter=26,helix=31,koi=35,hamster=36,cat=37,dog=38,fox=39,penguin=40,manta=23,shark=41,clown=42,tang=43,lion=44}
+local scenes = {jupiter=26,helix=31,koi=35,hamster=36,cat=37,dog=38,fox=39,penguin=40,manta=23,shark=41,clown=42,tang=43,lion=44,
+    willow=45,dandelion=46,poppies=47,forest=48,wheat=49}
 -- Stable one-based IDs, including the image slot at 7. Removed shapes
 -- leave gaps so existing templates always select the same drawing.
 scenes.names = {"Rift", "Moth", "Star", "Quill", "Moon", "Thorn", "Image",
@@ -48,14 +49,31 @@ scenes.models={
     [scenes.dog]={name="Dog",colors={"#07080C","#FFF6DF","#E7A151","#45989B"},controls={}},
     [scenes.fox]={name="Fox",colors={"#07080C","#FFF6DF","#E26428","#391F22"},controls={}},
     [scenes.penguin]={name="Penguin",colors={"#030A11","#F2FFFF","#597AA1","#FFAD54"},controls={}},
+    [scenes.willow]={name="Willow",nature=true,colors={"#03090B","#69E5B7","#AFF699","#B9D8BD"},
+        controls={{"Branch length","branchLength"},{"Crown density","crownDensity"}}},
+    [scenes.dandelion]={name="Dandelion",nature=true,colors={"#040914","#DAF6FF","#649DED","#73B5C6"},
+        controls={{"Fluff","fluff"},{"Seed flight","seedFlight"}}},
+    [scenes.poppies]={name="Poppies",nature=true,colors={"#0F040A","#FF614F","#C3193F","#62AD8A"},
+        controls={{"Bloom","bloom"},{"Petal folds","folds"}}},
+    [scenes.forest]={name="Spruce forest",nature=true,colors={"#070714","#A8ADFF","#E3D3FF","#8D69EF"},
+        controls={{"Forest density","density"},{"Mist","mist"}}},
+    [scenes.wheat]={name="Wheat",nature=true,colors={"#0F0903","#FFDA8B","#FB9738","#C68A3A"},
+        controls={{"Ears","ears"},{"Awn length","awns"}}},
     [scenes.hamster]={name="Hamster",colors=scenes.coats[1].colors,controls={}},
 }
 for id,model in pairs(scenes.models) do scenes.names[id]=model.name end
 function scenes.hasSettings(id) return id==scenes.jupiter or scenes.models[id]~=nil end
 function scenes.isPet(id) return id>=scenes.hamster and id<=scenes.penguin end
 function scenes.isReef(id) return scenes.models[id]~=nil and scenes.models[id].reef==true end
-function scenes.isSpace(id) return scenes.hasSettings(id) and not scenes.isReef(id) and id~=scenes.koi and not scenes.isPet(id) end
+function scenes.isNature(id) return scenes.models[id]~=nil and scenes.models[id].nature==true end
+function scenes.isSpace(id) return scenes.hasSettings(id) and id>=scenes.jupiter and id<scenes.koi end
+function scenes.interactive(s)
+    if scenes.isNature(s.shape) then return s.natureInteract~=false end
+    return scenes.isPet(s.shape) and s.interact~=false
+end
+scenes.plantRanges={{25,150},{20,165}}
 function scenes.moving(s)
+    if scenes.isNature(s.shape) then return s.natureMotion~=false end
     if scenes.isPet(s.shape) then return s.run~=false end
     if s.shape==scenes.koi or scenes.isReef(s.shape) then return s.swim~=false end
     if scenes.models[s.shape] then return s.spaceMotion~=false end
@@ -118,7 +136,7 @@ function scenes.originalColors(s)
         local jupiter=scenes.presets[4]
         s.bg,s.ink,s.glow,s.moonColor=jupiter.bg,jupiter.ink,jupiter.glow,nil
     end
-    s.starColor=if scenes.isReef(s.shape) then "#276578" else nil
+    s.starColor=if scenes.isReef(s.shape) then "#276578" elseif scenes.isNature(s.shape) then "#FFED87" else nil
 end
 local function modelPreset(p)
     p.color,p.detail,p.fps=3,3,24
@@ -183,7 +201,10 @@ function scenes.encode(s)
         -- The low bit formerly indicated wide framing.
         local koi=s.shape==scenes.koi
         local sky=if koi then 1 else 1+(if s.starTwinkle~=false then 2 else 0)+(if s.starDrift~=false then 4 else 0)
-        if scenes.isReef(s.shape) then
+        if scenes.isNature(s.shape) then
+            line..=string.format(" %d %d %d %s %s",if scenes.interactive(s) then 1 else 0,s.wind or 32,s.fireflies or 120,
+                scenes.accent(s):sub(2),scenes.starColor(s):sub(2))
+        elseif scenes.isReef(s.shape) then
             line..=string.format(" %d %d %d %s %s",s.shoal or 24,s.route or 100,s.plankton or 135,
                 scenes.accent(s):sub(2),scenes.starColor(s):sub(2))
         else
@@ -211,15 +232,22 @@ function scenes.valid(s)
     for _,model in pairs(scenes.models) do
         local amount=model.wave and s[model.wave[2]]
         if amount~=nil and not between(amount,0,100) then return false end
-        for _,c in ipairs(model.controls) do
+        for i,c in ipairs(model.controls) do
             local v=s[c[2]]
-            if v~=nil and not between(v,if c[3] then 1 else 0,c[3] or 200) then return false end
+            if model.nature then
+                local range=scenes.plantRanges[i]
+                if v~=nil and not between(v,range[1],range[2]) then return false end
+            elseif v~=nil and not between(v,if c[3] then 1 else 0,c[3] or 200) then return false end
         end
     end
     return between(s.color,1,6)
         and (s.run==nil or type(s.run)=="boolean")
         and (s.tracks==nil or type(s.tracks)=="boolean")
         and (s.interact==nil or type(s.interact)=="boolean")
+        and (s.natureMotion==nil or type(s.natureMotion)=="boolean")
+        and (s.natureInteract==nil or type(s.natureInteract)=="boolean")
+        and (s.wind==nil or between(s.wind,0,100))
+        and (s.fireflies==nil or between(s.fireflies,0,600))
         and (s.swim==nil or type(s.swim)=="boolean")
         and (s.shoal==nil or between(s.shoal,0,48))
         and (s.route==nil or between(s.route,25,125))

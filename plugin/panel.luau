@@ -10,12 +10,13 @@ local preview=require("./preview.luau")
 local palettes=require("./palettes.luau")
 local tab=if scenes.hasSettings(s.shape) then "Scene" else "Image"
 local editing
-local collections={"Classics","Space","Ocean","Animals"}
+local collections={"Classics","Space","Ocean","Animals","Nature"}
 local members={
     {1,2,3,4,5,6,8,9,10,11,13,14,16,17,21,22,24,25},
     {scenes.jupiter,27,28,29,30,31,32,33,34},
     {scenes.manta,scenes.koi,scenes.shark,scenes.clown,scenes.tang,scenes.lion},
     {scenes.hamster,scenes.cat,scenes.dog,scenes.fox,scenes.penguin},
+    {scenes.willow,scenes.dandelion,scenes.poppies,scenes.forest,scenes.wheat},
 }
 local function collection(shape)
     for i,ids in ipairs(members) do
@@ -374,6 +375,23 @@ local function sceneSettings()
     if scenes.isPet(s.shape) then return petSettings() end
     local model=scenes.models[s.shape]
     local body={}
+    if scenes.isNature(s.shape) then
+        table.insert(body,slider("Wind",s.wind or 32,0,100,1,"%",function(v) edit("wind",v) end))
+        for i,c in ipairs(model.controls) do
+            local range,key=scenes.plantRanges[i],c[2]
+            table.insert(body,slider(c[1],s[key] or 100,range[1],range[2],1,"%",function(v) edit(key,v) end))
+        end
+        table.insert(body,color("Accent","accent"))
+        table.insert(body,ui.separator({color="on_surface/0.18"}))
+        table.insert(body,slider("Fireflies",s.fireflies or 120,0,600,1,"",function(v) edit("fireflies",v) end))
+        table.insert(body,color("Firefly color","starColor"))
+        if renderer.bundled then
+            table.insert(body,toggle("Mouse interaction",scenes.interactive(s),function(v) edit("natureInteract",v) end))
+            table.insert(body,label("Sweep sideways on the desktop to stir the wind."))
+            table.insert(body,label("Mouse interaction uses direct Wayland output."))
+        end
+        return ui.column({key="nature"..s.shape,gap=10},body)
+    end
     if model then
         for _,c in ipairs(model.controls) do
             local key=c[2]
@@ -471,6 +489,8 @@ local function settings()
             add(toggle("Run",scenes.moving(s),function(v) edit("run",v) end))
         elseif s.shape==scenes.koi or scenes.isReef(s.shape) then
             add(toggle("Swim",scenes.moving(s),function(v) edit("swim",v) end))
+        elseif scenes.isNature(s.shape) then
+            add(toggle("Animate scene",scenes.moving(s),function(v) edit("natureMotion",v) end))
         elseif scenes.models[s.shape] then
             add(toggle("Animate scene",scenes.moving(s),function(v) edit("spaceMotion",v) end))
         elseif not picture then
@@ -492,6 +512,7 @@ local function settings()
         add(adjust("FPS limit","fps",5,120,1,""))
         add(label(if s.shape==scenes.jupiter then "FX speed controls effects on the planet and stars."
             elseif scenes.isPet(s.shape) then "Up to 60 fps in turns, 30 fps while running."
+            elseif scenes.isNature(s.shape) then "Plants, water and fireflies move at up to 24 fps."
             elseif scenes.isReef(s.shape) then "Swimming and currents run at up to 24 fps."
             elseif s.shape==scenes.koi then "Fish and ripples move together at up to 24 fps."
             elseif scenes.models[s.shape] then "Speed also controls stars. Scene animation runs up to 24 fps."
@@ -550,14 +571,17 @@ local function source()
         table.insert(quick,ui.button({text=name,variant=if group==1 then "secondary" else "outline",tooltip=item.name,enabled=not pending,
             controlSize="sm",fontSize=13,flexGrow=1,onClick=function() choose(item.id) end}))
     end
+    local actions={title(scenes.names[s.shape])}
+    if scenes.isNature(s.shape) then
+        table.insert(actions,ui.button({text="Gust",controlSize="sm",variant="outline",enabled=scenes.moving(s),
+            tooltip="Send a gust across the preview",onClick=function() preview.gust(s) end}))
+    end
+    table.insert(actions,ui.button({text="Fit",variant=if not preview.crop then "primary" else "outline",controlSize="sm",
+        onClick=function() preview.crop=false;preview.change(s);render() end}))
+    table.insert(actions,ui.button({text="100%",variant=if preview.crop then "primary" else "outline",controlSize="sm",
+        onClick=function() preview.crop=true;preview.change(s);render() end}))
     local body={
-        ui.row({gap=6,height=32,align="center"},{
-            title(scenes.names[s.shape]),
-            ui.button({text="Fit",variant=if not preview.crop then "primary" else "outline",controlSize="sm",
-                onClick=function() preview.crop=false;preview.change(s);render() end}),
-            ui.button({text="100%",variant=if preview.crop then "primary" else "outline",controlSize="sm",
-                onClick=function() preview.crop=true;preview.change(s);render() end}),
-        }),
+        ui.row({gap=6,height=32,align="center"},actions),
         ui.row({key="preview",height=225},{preview.view()}),
         ui.row({key="import",gap=8,height=38},{
             ui.button({text=if pending then "Importing…" else "Choose image",glyph="folder",

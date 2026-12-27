@@ -257,15 +257,16 @@ static int over_desktop(HWND target) {
 static void tick(void) {
     const WallSettings *settings = studio_settings();
     POINT pt = {0};
-    int left = 0, right = 0;
+    int left = 0, right = 0, wind = 0;
     // Do not intercept Explorer clicks, lasso selection or context menus.
     // Sample modifiers only with the pointer on the desktop itself.
     if (!testing && !in_menu && count && wall_interactive(settings) && GetCursorPos(&pt)) {
         if (over_desktop(WindowFromPoint(pt))) {
             int shift = held(VK_SHIFT), ctrl = held(VK_CONTROL);
-            if (shift != ctrl && !held(VK_MENU) && !held(VK_LBUTTON) && !held(VK_RBUTTON)) {
-                left = shift;
-                right = ctrl;
+            if ((wall_nature(settings) || shift != ctrl) && !held(VK_MENU) && !held(VK_LBUTTON) && !held(VK_RBUTTON)) {
+                wind = wall_nature(settings);
+                left = !wind && shift;
+                right = !wind && ctrl;
             }
         }
     }
@@ -273,7 +274,7 @@ static void tick(void) {
         Output *out = &outputs[i];
         if (!out->window) continue;
         RECT r = out->screen;
-        if ((left || right) && PtInRect(&r, pt)) {
+        if ((left || right || wind) && PtInRect(&r, pt)) {
             wall_pointer(out->wall, (double)(pt.x - r.left) / (r.right - r.left),
                          (double)(pt.y - r.top) / (r.bottom - r.top), left, right);
         } else wall_leave(out->wall);
@@ -301,7 +302,7 @@ static HMENU build_menu(int startup) {
         AppendMenuA(group ? sub : menu, flags, i + 1, item.label);
     }
     if (wall_interactive(settings))
-        AppendMenuW(menu, MF_GRAYED, 0, L"Hold Ctrl to follow or Shift to pet");
+        AppendMenuW(menu, MF_GRAYED, 0, wall_nature(settings) ? L"Sweep sideways to stir the wind" : L"Hold Ctrl to follow or Shift to pet");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
     AppendMenuW(menu, startup < 0 ? MF_GRAYED : startup ? MF_CHECKED : 0, LOGIN, L"Start at login");
     AppendMenuW(menu, MF_STRING, QUIT, L"Quit asciispace");

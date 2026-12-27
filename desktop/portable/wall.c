@@ -74,8 +74,10 @@ void wall_validate(WallSettings *s) {
     }
 }
 
+int wall_nature(const WallSettings *s) { return is_nature(s->shape); }
+
 int wall_interactive(const WallSettings *s) {
-    return is_pet(s->shape) && s->interact && !s->pause && (!s->revision || selected.motion);
+    return (is_pet(s->shape) || wall_nature(s)) && s->interact && !s->pause && (!s->revision || selected.motion);
 }
 
 WallItem wall_item(const WallSettings *s,int i) {
@@ -83,7 +85,8 @@ WallItem wall_item(const WallSettings *s,int i) {
     const struct option *opt=options+i;
     int enabled=1;
     if(opt->field==COAT) enabled=s->shape==HAMSTER;
-    if(opt->field==TRACKS || opt->field==INTERACT) enabled=is_pet(s->shape);
+    if(opt->field==TRACKS) enabled=is_pet(s->shape);
+    if(opt->field==INTERACT) enabled=is_pet(s->shape) || wall_nature(s);
     WallSettings copy=*s;
     int current=*setting(&copy,opt->field);
     return (WallItem){opt->group,opt->name,opt->group ? current==opt->value : current,enabled};
@@ -104,6 +107,7 @@ struct Wall {
     WallSettings settings;
     struct scene model;
     struct hamster pet;
+    struct nature_wind wind;
     struct frame_cache cache;
     uint32_t pixels[];
 };
@@ -123,7 +127,7 @@ int wall_height(const Wall *wall) { return wall->h; }
 const uint32_t *wall_pixels(const Wall *wall) { return wall->pixels; }
 
 void wall_leave(Wall *wall) {
-    if(wall) ham_release(&wall->pet);
+    if(wall){ham_release(&wall->pet);wind_leave(&wall->wind);}
 }
 
 void wall_pointer(Wall *wall,double x,double y,int left,int right) {
@@ -135,6 +139,10 @@ void wall_pointer(Wall *wall,double x,double y,int left,int right) {
     struct hamster *p=&wall->pet;
     scene=wall->model;
     double time=now();
+    if(is_nature(scene.shape)){
+        wind_pointer(&wall->wind,wall->w,wall->h,x*wall->w,y*wall->h,time);
+        return;
+    }
     if((p->left && !left) || (p->right && !right)) ham_release(p);
     ham_pointer(p,x*wall->w,y*wall->h,time);
     if((left && !p->left) || (right && !p->right)) ham_button(p,right,1,time);
@@ -160,6 +168,8 @@ static int configure(Wall *wall,WallSettings s) {
         scene.snow_offset=wall->model.snow_offset+wall->elapsed*(wall->model.speed-scene.speed)*.01;
     }
     if(!wall_interactive(&s)) wall_leave(wall);
+    if(!wall_interactive(&s) || wall->model.shape!=scene.shape || wall->model.size!=scene.size)
+        wall->wind=(struct nature_wind){0};
     wall->cache.valid=0;
     wall->cache.hamster.w=0;
     wall->cache.patches.count=wall->cache.patches.used=0;
@@ -180,8 +190,10 @@ static int step(Wall *wall,const WallSettings *settings,double time) {
     if(changed && !configure(wall,*settings)) return 0;
     scene=wall->model;
     runner=&wall->pet;
+    wind_input=wall_nature(settings) && wall_interactive(settings) ? &wall->wind : NULL;
     draw(wall->pixels,wall->w,wall->h,wall->elapsed,&wall->cache);
     int fps=is_pet(scene.shape) ? pet_fps(runner) : frame_rate();
+    wind_input=NULL;
     runner=&local_hamster;
     // Keep the cadence even when timer and render frequencies differ.
     if(changed || time-wall->next>.1) wall->next=time;

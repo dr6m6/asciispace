@@ -144,13 +144,14 @@ int main(int argc,char **argv) {
     check(!ui.isFullScreen(),"return from full screen");
     ui.resize(936,635);
     int count=0;
-    for (const auto &group: {"Space","Ocean","Animals","Classics"}) {
+    for (const auto &group: {"Space","Ocean","Animals","Nature","Classics"}) {
         click(QString("group")+group);
         for (auto *b : ui.findChildren<QPushButton*>(QRegularExpression("^scene-"))) {
             if (!b->isVisible()) continue;
             const auto before=preview->frame.cacheKey();
             b->click();
             waitFor([&]{return preview->frame.cacheKey()!=before;},b->objectName());
+            if (b->objectName()=="scene-willow") capture("willow");
             if (b->objectName()=="scene-lionfish") capture("lionfish");
             if (b->objectName()=="scene-hamster") capture("hamster");
             if (b->objectName()=="scene-jupiter") {
@@ -164,7 +165,7 @@ int main(int argc,char **argv) {
             ++count;
         }
     }
-    check(count==38,"scene count "+QString::number(count));
+    check(count==43,"scene count "+QString::number(count));
     const auto previous=preview->frame.cacheKey();
     click("scene-moth");
     waitFor([&]{return preview->frame.cacheKey()!=previous;},"restore moth preview");
@@ -271,6 +272,36 @@ int main(int argc,char **argv) {
             hint|=label->text().contains("original image again");
         check(hint,"legacy picture reimport hint");
     }
+    click("groupNature");
+    click("scene-willow");
+    auto *wind=ui.findChild<QSlider*>("wind");
+    auto *flies=ui.findChild<QSlider*>("fireflies");
+    check(wind && flies && flies->value()==120 && flies->maximum()==600,"nature controls");
+    wind->setValue(91);
+    flies->setValue(218);
+#ifdef ASCIISPACE_PORTABLE
+    click("interact");
+#endif
+    click("gust");
+    waitFor([&]{return saved()["wind"]==91 && saved()["fireflies"]==218;},"persist nature");
+    auto frame=preview->frame;
+    waitFor([&]{return preview->frame!=frame;},"gust preview");
+    click("pause");
+    QTimer::singleShot(30,[&]{
+        QWidget *dialog=app.activeModalWidget();
+        check(dialog,"load template");
+        dialog->findChild<QListWidget*>("templateList")->setCurrentRow(0);
+        dialog->findChild<QPushButton*>("loadTemplate")->click();
+    });
+    click("templates");
+    waitFor([&]{return ui.isEnabled() && saved()["id"]=="moth";},"leave nature via template");
+    click("groupNature");
+    click("scene-wheat");
+    waitFor([&]{return saved()["id"]=="wheat";},"return to nature");
+    check(saved()["wind"]==91 && saved()["fireflies"]==218,"shared wind and fireflies");
+#ifdef ASCIISPACE_PORTABLE
+    check(saved()["interact"]==false,"remember disabled mouse");
+#endif
     click("groupClassics");
     click("scene-moth");
     auto *number=ui.findChild<QSpinBox*>("sizeValue");
@@ -311,5 +342,5 @@ int main(int argc,char **argv) {
     QTimer::singleShot(10000,&app,[]{QCoreApplication::exit(1);});
     check(app.exec()==0 && QImage(last).size()==QSize(3840,2160),"quit after saving 4K");
 #endif
-    puts("ok: 38 native scenes, editing, autostart, wallpaper, templates, palettes, export and close");
+    puts("ok: 43 native scenes, editing, autostart, wallpaper, templates, palettes, export and close");
 }

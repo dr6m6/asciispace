@@ -235,7 +235,7 @@ private:
     void parameter(const QJsonObject &spec) {
         const QString key=spec.value("key").toString();
         slider(spec.value("label").toString(),key,spec.value("min").toInt(),spec.value("max").toInt(),
-               key!="planets" && key!="shoal" && key!="plankton" && key!="motes");
+               key!="planets" && key!="shoal" && key!="plankton" && key!="motes" && key!="fireflies");
     }
 
     void choices(const QString &label,const QString &key,const QStringList &items,int selected,
@@ -449,7 +449,13 @@ private:
             }
         } else {
             for (int i=3;i<controls.size();i++) parameter(controls.at(i).toObject());
-            color(id()=="koi"?"Mote color":"Water life","starColor");
+            if (category()=="Nature") {
+                color("Firefly color","starColor");
+                if (output=="wayland" || output=="macos" || output=="windows") {
+                    toggle("Mouse interaction","interact");
+                    note("Sweep sideways over the desktop to stir the wind.");
+                } else note("Mouse interaction is available with direct Wayland output.");
+            } else color(id()=="koi"?"Mote color":"Water life","starColor");
         }
     }
     void framing() {

@@ -32,9 +32,9 @@ async function isolated(t) {
 test('standalone catalogue covers the renderer IDs with stable settings and validated ranges',()=>{
   const models = scenes.filter(s=>s.id!=='image')
   assert.deepEqual(run('list').trim().split('\n'),models.map(s=>s.id))
-  assert.equal(new Set(models.map(s=>s.id)).size,38)
+  assert.equal(new Set(models.map(s=>s.id)).size,43)
   assert.deepEqual(scenes.map(s=>s.shape).sort((a,b)=>a-b),
-    Array.from({length:44},(_,i)=>i).filter(i=>![11,14,17,18,19].includes(i)))
+    Array.from({length:49},(_,i)=>i).filter(i=>![11,14,17,18,19].includes(i)))
   for (const {id,shape,controls} of scenes) {
     const scene = defaults(id)
     assert.equal(+encode(scene).split(' ')[0],shape)
@@ -50,6 +50,8 @@ test('standalone catalogue covers the renderer IDs with stable settings and vali
   assert.match(encode({id:'moth',season:2,snow:24}),/ 2 0 24 .* FFAACA /)
   assert.match(encode({id:'cat',interact:false,tracks:true,accent:'#111111'}),/ 0 1118481 1$/)
   assert.match(encode({id:'koi',motes:12}),/ 1 1 12 FF8151 94D1FA 100 100 100$/)
+  assert.match(encode({id:'willow',wind:100,interact:false,branchLength:125}),/ 0 100 120 B9D8BD FFED87 125 100$/)
+  assert.match(encode({id:'wheat',fireflies:0,awns:20}),/ 1 32 0 C68A3A FFED87 100 20$/)
   assert.match(encode({id:'manta',wingStroke:135}),/ 24 100 135 9DFCF8 276578 135 100 100$/)
   assert.match(encode({id:'nursery',stars:false}),/ 7 1 0 CFEEFF BCD3FF 4 100 100 100$/)
   assert.match(encode({id:'image',framing:2,alignX:17}),/ 2 17 50 0$/)

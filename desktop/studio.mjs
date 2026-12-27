@@ -10,7 +10,7 @@ import {png} from '../png.mjs'
 const run = promisify(execFile)
 const fields = {
   init:[],state:[],update:['edit'],import:['path'],
-  preview:['scene','time','crop','utc'],export:['scene','time','width','utc'],
+  preview:['scene','time','crop','utc','gust'],export:['scene','time','width','utc','gust'],
 }
 let current
 
@@ -41,13 +41,18 @@ function orbitTime(scene,orbit) {
 }
 
 // Qt keeps both clocks for pausing and exporting the displayed Jupiter pose.
-async function render({op,scene,time,crop=false,width=800,utc}) {
+async function render({op,scene,time,crop=false,width=800,utc,gust}) {
   if (op==='export' && width!==1920 && width!==3840) throw new Error('Choose 1920 or 3840.')
   if (typeof crop!=='boolean' || !Number.isFinite(time) || time<0 || time>1e8)
     throw new Error('Invalid crop or frame time.')
   current ??= await status()
   const orbit = current.orbit ?? {at:Number(process.hrtime.bigint())/1e9,utc:Date.now()/1000}
-  const settings = encode(scene,orbit)
+  let settings = encode(scene,orbit)
+  if (gust!==undefined) {
+    if (!Object.hasOwn(defaults(scene.id),'wind') || !Number.isFinite(gust) || gust<0 || gust>2e8)
+      throw new Error('Invalid gust time.')
+    settings+=' '+gust.toFixed(9)
+  }
   const args = ['--frame',dir,settings,String(width),crop?'1':'0',String(time)]
   if (scene.id==='jupiter' && utc===undefined) utc = orbitTime(scene,orbit)
   if (utc!==undefined) {

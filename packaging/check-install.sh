@@ -12,7 +12,7 @@ test -s share/licenses/asciispace/wayland-license.txt
 test -r share/gnome-shell/extensions/asciispace@dr6m6/metadata.json
 test -r share/plasma/wallpapers/io.github.dr6m6.asciispace/contents/ui/main.qml
 bin/asciispace --help >/dev/null
-test "$(bin/asciispace list | wc -l)" -eq 38
+test "$(bin/asciispace list | wc -l)" -eq 43
 if [[ ${2:-} == /nix/store/* ]]; then
     # The archive targets a system loader that NixOS normally lacks. Run
     # the renderer and check linkage of the stripped studio with nix's loader.

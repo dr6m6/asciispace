@@ -14,7 +14,7 @@ void smokeTest(Studio &ui,PortableSession &profile,const QString &dir) {
         check(done(),label);
     };
     wait([&]{return ui.isVisible() && !ui.preview->frame.isNull();},"No studio preview.");
-    check(ui.choices.size()==39 && ui.scene["id"]=="hamster" && studio_enabled(),"Initial studio state.");
+    check(ui.choices.size()==44 && ui.scene["id"]=="hamster" && studio_enabled(),"Initial studio state.");
     ui.pause->click();
     ui.crop->click();
     wait([&]{return ui.preview->oneToOne;},"Preview crop.");

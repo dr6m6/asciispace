@@ -87,6 +87,14 @@ for (const [shape,name,colors] of [
   [37,'Dog','07080C FFF6DF E7A151 45989B'],[38,'Fox','07080C FFF6DF E26428 391F22'],
   [39,'Penguin','030A11 F2FFFF 597AA1 FFAD54'],
 ]) add(shape,name,'Animals',colors,{detail:4,fps:30,tracks:true,interact:true})
+for (const [shape,name,colors,a,b] of [
+  [44,'Willow','03090B 69E5B7 AFF699 B9D8BD',['branchLength','Branch length'],['crownDensity','Crown density']],
+  [45,'Dandelion','040914 DAF6FF 649DED 73B5C6',['fluff','Fluff'],['seedFlight','Seed flight']],
+  [46,'Poppies','0F040A FF614F C3193F 62AD8A',['bloom','Bloom'],['folds','Petal folds']],
+  [47,'Spruce forest','070714 A8ADFF E3D3FF 8D69EF',['density','Forest density'],['mist','Mist']],
+  [48,'Wheat','0F0903 FFDA8B FB9738 C68A3A',['ears','Ears'],['awns','Awn length']],
+]) add(shape,name,'Nature',colors,{starColor:'#FFED87',interact:true},[
+  control('wind','Wind',0,100,32),control(...a,25,150),control(...b,20,165),control('fireflies','Fireflies',0,600,120)])
 add(6,'Image','Image',silver,{motion:false,framing:1,alignX:50,alignY:50,invert:false,sourceColors:false})
 
 function definition(id) {
@@ -125,6 +133,8 @@ export function encode(scene,orbit) {
     s.bg.slice(1),s.detail,s.ink.slice(1),s.glow.slice(1),tint.slice(1),s.glowLevel,+!!s.invert,+s.motion,s.motionSpeed]
   if (s.id==='image') fields.push(s.framing,s.alignX,s.alignY,+s.sourceColors)
   if (group==='Animals') fields.push(+s.interact,parseInt(s.accent.slice(1),16),+s.tracks)
+  if (group==='Nature') fields.push(+s.interact,s.wind,s.fireflies,s.accent.slice(1),s.starColor.slice(1),
+    ...controls.slice(1,3).map(c=>s[c.key]))
   if (group==='Ocean') {
     if (s.id==='koi') fields.push(1,1,s.motes)
     else fields.push(s.shoal,s.route,s.plankton)
