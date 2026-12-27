@@ -1,5 +1,5 @@
 // Feed the same scene snapshots as the Mac and Windows studio to the renderer.
-// The demo clock samples a whole loop, independent of the recording machine.
+// Use a repeatable scene clock, independent of the recording machine.
 #include "../desktop/portable/input.h"
 
 enum { W=1280, H=720 };
@@ -20,7 +20,7 @@ int main(int argc,char **argv) {
     int count=atoi(argv[2]);
     double period=atof(argv[3]);
     if(count<=0 || period<=0) return 1;
-    int guide=scene.shape==HAMSTER;
+    int guide=is_pet(scene.shape);
     if(guide){
         draw_at(pixels,W,H,0,NULL,0);
         ham_button(runner,1,1,now()-1);
@@ -30,7 +30,10 @@ int main(int argc,char **argv) {
         double phase=2*M_PI*i/count;
         int x=W/2+270*sin(phase),y=H/2-145*cos(phase);
         if(guide) ham_pointer(runner,x,y,now());
-        draw_at(pixels,W,H,i*period/count,NULL,0);
+        // Show Jupiter's moons travelling over six hours around the
+        // January 2015 transit, even when the gallery is rebuilt years later.
+        time_t utc=scene.shape==JUPITER ? 1422083400-10800+21600LL*i/count : 0;
+        draw_at(pixels,W,H,i*period/count,NULL,utc);
         if(guide && i<3*count) continue;
         if(guide) cursor(x,y);
         if(fwrite(pixels,sizeof pixels,1,stdout)!=1) return 1;

@@ -14,28 +14,21 @@ turn your desktop into moving ascii art. pick a scene or use a photo, tune the c
 
 ## gallery
 
-| [classics](#classics) · jelly | [space](#space) · helix |
+<!-- scenes:start -->
+**[watch all 43 scenes in motion](docs/gallery.md)**
+
+[classics · 18](docs/gallery.md#classics) · [space · 9](docs/gallery.md#space) · [ocean · 6](docs/gallery.md#ocean) · [animals · 5](docs/gallery.md#animals) · [nature · 5](docs/gallery.md#nature)
+<!-- scenes:end -->
+
+| [classics](docs/gallery.md#classics) · jelly | [space](docs/gallery.md#space) · helix |
 |:---:|:---:|
 | ![a blue jellyfish pulses, trailing its tentacles](docs/demos/jelly.gif) | ![waves of blue and rose light cross the helix nebula](docs/demos/helix.gif) |
-| **[ocean](#ocean) · koi** | **[animals](#animals) · hamster** |
+| **[ocean](docs/gallery.md#ocean) · koi** | **[animals](docs/gallery.md#animals) · hamster** |
 | ![two orange and turquoise koi circle through ripples](docs/demos/koi.gif) | ![a golden hamster follows the pointer, leaving little paw prints](docs/demos/hamster.gif) |
+| **[nature](docs/gallery.md#nature) · willow** | **[nature](docs/gallery.md#nature) · poppies** |
+| ![willow branches sway above their reflection as fireflies drift past](docs/demos/willow.gif) | ![red poppies bend in a gust above rippling water](docs/demos/poppies.gif) |
 
 on macos and windows, the hamster is the first wallpaper you’ll see. hold **option** on macos or **ctrl** on windows and move the pointer over the desktop to [lead it around](docs/portable.md#play-with-the-pets).
-
-<!-- scenes:start -->
-<details>
-<summary>browse all 43 animated scenes</summary>
-
-| collection | scenes |
-| --- | --- |
-| [classics](#classics) · 18 | rift, moth, star, quill, moon, thorn, luna, saturn, jelly, bloom, tide, abyss, eclipse, galaxy, aurora, sakura, eye, peaks |
-| [space](#space) · 9 | jupiter, whirlpool, nursery, comet, binary, helix, sombrero, pulsar, sun |
-| [ocean](#ocean) · 6 | manta, koi, whale shark, clownfish, blue tang, lionfish |
-| [animals](#animals) · 5 | hamster, cat, dog, fox, penguin |
-| [nature](#nature) · 5 | willow, dandelion, poppies, spruce forest, wheat |
-
-</details>
-<!-- scenes:end -->
 
 ## installation
 
@@ -206,7 +199,7 @@ you can try a scene with the desktop wallpaper switched off. **fit** shows the w
 
 ### classics
 
-select **classics** below the preview for shapes, planets and nature scenes. try **luna** for a cratered globe that turns once every 24 seconds at 100% speed. the rocking crescent is still under **classics → moon**.
+select **classics** below the preview for shapes, planets and landscapes. try **luna** for a cratered globe that turns once every 24 seconds at 100% speed. the rocking crescent is still under **classics → moon**.
 
 **saturn** has a moon that passes behind the planet. **jelly** pulses and trails its tentacles. **bloom** opens in layers and **tide** moves the reflection of a sunset on water.
 
@@ -230,7 +223,7 @@ gestures work on the desktop only. while interaction is active the plugin uses d
 
 ### nature
 
-choose **nature** and press **gust** above the preview to send a single wave of wind through the scene. **scene → wind** starts at 32%. raise it to see the willow branches bend or the wheat bow. the water reflects the moving plants.
+[watch all five nature scenes](docs/gallery.md#nature) or choose **nature** below the studio preview. press **gust** to send a single wave of wind through the scene. **scene → wind** starts at 32%. raise it to see the willow branches bend or the wheat bow. the water reflects the moving plants.
 
 | scene | controls |
 | --- | --- |

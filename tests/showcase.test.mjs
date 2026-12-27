@@ -1,31 +1,52 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {updateCatalogue} from '../scripts/catalogue.mjs'
+import {scenes} from '../desktop/scenes.mjs'
+import {demoFile,gallery,updateCatalogue} from '../scripts/catalogue.mjs'
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url))
 const readme=read('README.md').toString()
+const page=read('docs/gallery.md').toString()
+const builtins=scenes.filter(s=>s.id!=='image')
 
-test('README follows the desktop catalogue',()=>{
+test('README and animated gallery follow the desktop catalogue',()=>{
   assert.equal(updateCatalogue(readme),readme,'Run node scripts/catalogue.mjs')
+  assert.equal(gallery(),page,'Run node scripts/catalogue.mjs')
+  assert.equal(new Set(builtins.map(demoFile)).size,builtins.length)
+  const featured=readme.split('<!-- scenes:end -->')[1].split('## installation')[0]
+  for(const [group,items] of Object.entries(Object.groupBy(builtins,s=>s.group.toLowerCase()))){
+    assert.ok(readme.includes(`[${group} · ${items.length}](docs/gallery.md#${group})`))
+    assert.ok(featured.includes(`[${group}](docs/gallery.md#${group})`))
+    assert.ok(items.some(s=>featured.includes('docs/demos/'+demoFile(s))),group)
+    assert.ok(readme.includes('\n### '+group+'\n'))
+    const section=page.split('\n## '+group+'\n')[1].split('\n## ')[0]
+    for(const s of items){
+      const name=s.name.toLowerCase(),path='demos/'+demoFile(s)
+      assert.ok(section.includes(`[${name}](${path})`),name)
+      assert.ok(section.includes(`![${name} in motion](${path})`),name)
+    }
+  }
 })
 
 test('the generated block handles additions and removals, excluding imported images',()=>{
   const shell='intro\n<!-- scenes:start -->\nold\n<!-- scenes:end -->\nnotes'
-  const entries=[{name:'One',group:'Space'},{name:'Two',group:'Space'},{id:'image'}]
+  const entries=[{id:'one',name:'One',group:'Space'},{id:'two',name:'Two',group:'Space'},{id:'image'}]
   const page=updateCatalogue(shell,entries)
-  assert.match(page,/browse all 2 animated scenes/)
-  assert.match(page,/\[space\]\(#space\) · 2 \| one, two/)
+  assert.ok(page.includes('**[watch all 2 scenes in motion](docs/gallery.md)**'))
+  assert.ok(page.includes('[space · 2](docs/gallery.md#space)'))
+  assert.match(gallery(entries),/one\.gif.*two\.gif/)
+  assert.doesNotMatch(gallery(entries),/image\.gif/)
   assert.ok(page.startsWith('intro\n') && page.endsWith('\nnotes'))
   assert.equal(updateCatalogue(page,entries),page)
   const crlf=page.replaceAll('\n','\r\n')
   assert.equal(updateCatalogue(crlf,entries),crlf)
-  assert.doesNotMatch(updateCatalogue(page,entries.slice(1)),/one/)
+  assert.match(updateCatalogue(page,entries.slice(1)),/space · 1/)
+  assert.doesNotMatch(gallery(entries.slice(1)),/one\.gif/)
   for(const broken of ['',shell+shell,'<!-- scenes:end --><!-- scenes:start -->'])
     assert.throws(()=>updateCatalogue(broken,entries),/scenes block/)
 })
 
-test('platform buttons link to installation instructions and the gallery has local looping GIFs',()=>{
+test('platform buttons link to installation instructions',()=>{
   for(const platform of ['macos','windows','linux']){
     const href=platform==='linux' ? 'docs/packages.md' : 'docs/portable.md#'+platform
     const path='docs/platforms/'+platform+'.svg'
@@ -35,12 +56,15 @@ test('platform buttons link to installation instructions and the gallery has loc
     const guide=read(page).toString()
     if (section) assert.ok(guide.toLowerCase().split(/\r?\n/).includes('### '+section))
   }
-  for(const scene of ['moth','jelly','helix','koi','hamster']){
-    const path='docs/demos/'+scene+'.gif'
-    assert.ok(readme.includes(path))
-    const gif=read(path)
-    assert.equal(gif.subarray(0,6).toString(),'GIF89a')
-    assert.ok(gif.includes('NETSCAPE2.0'))
-    assert.equal(gif.at(-1),0x3b)
+})
+
+test('the cover, featured examples and full gallery have local looping GIFs',()=>{
+  for(const scene of ['moth','jelly','helix','koi','hamster','willow','poppies'])
+    assert.ok(readme.includes('docs/demos/'+scene+'.gif'),scene)
+  for(const file of ['moth.gif',...builtins.map(demoFile)]){
+    const gif=read('docs/demos/'+file)
+    assert.equal(gif.subarray(0,6).toString(),'GIF89a',file)
+    assert.ok(gif.includes('NETSCAPE2.0'),file)
+    assert.equal(gif.at(-1),0x3b,file)
   }
 })

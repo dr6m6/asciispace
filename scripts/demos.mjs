@@ -5,16 +5,27 @@ import {pipeline} from 'node:stream/promises'
 import {once} from 'node:events'
 import {random} from '../art.mjs'
 import {png} from '../png.mjs'
-import {encode,defaults} from '../desktop/scenes.mjs'
+import {encode,defaults,scenes} from '../desktop/scenes.mjs'
+import {demoFile} from './catalogue.mjs'
 
-const clips = [
-  // id, frames, fps, seconds on the scene clock, studio settings
-  ['moth',38,16,2*Math.PI/3.8/.7,{size:112,detail:2}],
-  ['jelly',48,12,4,{detail:2,glowLevel:130}],
-  ['helix',72,12,12,{detail:2}],
-  ['koi',90,15,12,{detail:2}],
-  ['hamster',72,15,4.8,{size:145,detail:3,motionSpeed:48}],
-]
+// Reuse the five recordings from the static generator guide. The cover
+// includes the wordmark, so the gallery has a separate clip of the moth.
+const recorded=new Set(['rift','star','quill','moon','thorn'])
+const periods={moth:2*Math.PI/3.8/.7,luna:24,bloom:8,tide:8,abyss:10,galaxy:16,sakura:10,eye:8}
+function clip({id,group}) {
+  // frames, fps, seconds on the scene clock, studio settings
+  if (id==='jelly') return [48,12,4,{detail:2,glowLevel:130}]
+  if (id==='helix') return [72,12,12,{detail:2}]
+  if (id==='koi') return [90,15,12,{detail:2}]
+  if (group==='Ocean') return [60,12,12,{size:125,route:75,detail:3}]
+  if (group==='Animals') return [72,15,4.8,{size:145,detail:3,motionSpeed:48}]
+  if (group==='Nature') return [60,12,5,{wind:85}]
+  if (group==='Space') return [60,12,12,{detail:2,starDrift:false}]
+  if (id==='moth') return [38,16,periods.moth,{size:112,detail:2}]
+  return [60,12,periods[id]??12,{detail:2}]
+}
+const clips=[{id:'moth',hero:true},...scenes.filter(s=>s.id!=='image' && !recorded.has(s.id))]
+const filename=s=>s.hero?'moth.gif':demoFile(s)
 
 function wordmark() {
   const bg = Buffer.from(defaults('moth').bg.slice(1),'hex')
@@ -57,22 +68,25 @@ mkdirSync('out',{recursive:true})
 const dir=mkdtempSync('out/demos-')
 try {
   writeFileSync(dir+'/title.png',wordmark())
-  for(const [id,count,fps,period,settings] of clips){
-    const hero=id==='moth'
-    const scene=encode({id,...settings})
+  for(const item of clips){
+    const {id,hero,group}=item
+    const [count,fps,period,settings]=clip(item)
+    const scene=encode({id,...settings})+(group==='Nature'?' 0.3':'')
+    // The moth sits beside the original, narrower recordings from the guide.
+    const framing=id==='moth'?'crop=890:720,scale=376:304':'crop=1152:720,scale=416:260'
     const layout=hero
       ? '[0:v]crop=1000:672,scale=500:336:flags=area,pad=1040:336:540:0,format=gbrp[art];[art][1:v]blend=all_mode=lighten,'+
         label('live ascii wallpapers',26,62,171,'e2cbff')+','+label('macos  /  windows  /  linux',20,63,222,'b192db')
-      : '[0:v]crop=1152:720,scale=416:260:flags=area'
+      : '[0:v]'+framing+':flags=area'
     const filter=layout+',split[a][b];[a]palettegen=max_colors=80[p];[b][p]paletteuse=dither=none:diff_mode=rectangle'
-    console.log('rendering',id)
+    console.log('rendering',filename(item))
     const renderer=spawn('build/readme-demos',[scene,count,period],{stdio:['ignore','pipe','inherit']})
     const gif=spawn('ffmpeg',['-v','error','-f','rawvideo','-pix_fmt','bgr0','-s:v','1280x720','-framerate',fps,
-      '-i','pipe:0',...(hero?['-i',dir+'/title.png']:[]),'-filter_complex',filter,'-loop','0',dir+'/'+id+'.gif'],
+      '-i','pipe:0',...(hero?['-i',dir+'/title.png']:[]),'-filter_complex',filter,'-loop','0',dir+'/'+filename(item)],
       {stdio:['pipe','ignore','inherit']})
     await Promise.all([check(renderer),check(gif),pipeline(renderer.stdout,gif.stdin)])
   }
-  for(const [id] of clips) copyFileSync(dir+'/'+id+'.gif','docs/demos/'+id+'.gif')
+  for(const item of clips) copyFileSync(dir+'/'+filename(item),'docs/demos/'+filename(item))
 } finally {
   rmSync(dir,{recursive:true,force:true})
 }

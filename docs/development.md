@@ -18,7 +18,7 @@ outside nix, pass `WAYLAND_PROTOCOLS="$(pkg-config --variable=pkgdatadir wayland
 
 ## keeping the github page current
 
-the [pre-commit hook](../scripts/pre-commit) builds from a temporary copy of the git index. after changing the scene catalogue it updates the names and counts in the readme, excluding imported images. changes to scenes, the renderer or the demo settings rebuild the cover and four featured gifs. the normal push publishes them with the code.
+the [pre-commit hook](../scripts/pre-commit) builds from a temporary copy of the git index. it updates the collection links and counts in the readme and builds the [animated gallery](gallery.md) from the same catalogue as the studio. imported images stay out of the gallery. changes to scenes, the renderer or the demo settings rebuild the cover and scene gifs. the normal push publishes them with the code.
 
 use `git add` followed by `git commit` without path arguments. the hook stages only changed outputs. if an output needs updating and already has edits, review it and stage the regenerated file yourself.
 
@@ -36,7 +36,7 @@ nix develop --command make demos
 node --test tests/showcase.test.mjs
 ```
 
-edit [the selected clips](../scripts/demos.mjs) and the gallery captions together to feature a different scene. the older generator examples and recordings of noctalia controls are separate.
+new scenes get a gallery entry automatically. use [the demo settings](../scripts/demos.mjs) to tune their recording speed or framing. the gallery reuses five recordings from the [generator guide](generators.md). keep the featured examples in the [readme](../README.md#gallery) in sync with the collections.
 
 ## renderer
 

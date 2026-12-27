@@ -24,7 +24,7 @@ If you move the executable, disable start at login first. The test binary has no
 
 ## Use the studio
 
-- Pick a [built-in scene](../README.md#gallery) or use **Choose image** for a local PNG, JPEG or WebP up to 32 MiB. The app keeps a scaled copy up to 1280 × 720. Find it under **Classics → Image**.
+- Pick a [built-in scene](gallery.md) or use **Choose image** for a local PNG, JPEG or WebP up to 32 MiB. The app keeps a scaled copy up to 1280 × 720. Find it under **Classics → Image**.
 - Adjust the colors, scale, motion, seasonal effects and scene controls on the right. **Templates** saves the whole scene including an imported picture. **Palettes** saves colors.
 - Press Space to pause the preview and **Save PNG** to export at 1080p or 4K. **100%** shows a crop. The export always includes the full composition. Double-click the preview for full screen. Press Esc to return.
 - The upper right switch and **Live wallpaper** in the menu control the desktop. **Pause** in the menu freezes just the desktop. **Start at login** opens the menu in the background. On macOS you may need to approve the login item in System Settings.
