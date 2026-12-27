@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Install with the command in docs/development.md. Keep other hooks in place.
+set -euo pipefail
+
+render=(desktop/scenes.mjs desktop/portable/input.h desktop/portable/wall.h
+        'engine/*.h' engine/assets.mjs art.mjs ascii.mjs glyphs.mjs silhouettes.mjs
+        png.mjs scripts/demos.c scripts/demos.mjs)
+if git diff --cached --quiet -- "${render[@]}"; then
+    git diff --cached --quiet -- README.md scripts/catalogue.mjs && exit 0
+    demos=false
+else
+    demos=true
+fi
+
+# Always render the index, including partially staged files. Do not mix local
+# edits or previously compiled binaries into the published examples.
+snapshot=$(mktemp -d)
+trap 'rm -rf -- "$snapshot"' EXIT
+git checkout-index --all --prefix="$snapshot/"
+(cd "$snapshot" && node scripts/catalogue.mjs)
+if "$demos"; then
+    if command -v make >/dev/null && command -v cc >/dev/null; then
+        make -C "$snapshot" demos
+    else
+        nix develop --command make -C "$snapshot" demos
+    fi
+fi
+
+# Check every destination before copying any file. Only stage generated deltas.
+changed=()
+for file in "$snapshot/README.md" "$snapshot"/docs/demos/*.gif; do
+    path=${file#"$snapshot/"}
+    expected=$(git hash-object --path="$path" "$file")
+    current=$(git rev-parse --verify -q ":$path" || true)
+    if [[ "$current" == "$expected" ]]; then continue; fi
+    if [[ -z "$current" ]] || ! git diff --quiet -- "$path" || ! git diff --cached --quiet -- "$path"; then
+        echo "Cannot update $path with local edits. Review the changes and stage the regenerated file." >&2
+        exit 1
+    fi
+    changed+=("$path")
+done
+if ((${#changed[@]})); then
+    # A path-limited commit uses a temporary index. Adding generated files to
+    # that index alone would leave the original index behind the new commit.
+    case "${GIT_INDEX_FILE:-}" in
+        *next-index-*.lock)
+            echo 'Use git add and commit without path arguments to update the showcase.' >&2
+            exit 1 ;;
+    esac
+    for path in "${changed[@]}"; do cp -- "$snapshot/$path" "$path"; done
+    git add -- "${changed[@]}"
+    printf 'Updated %s\n' "${changed[@]}"
+fi

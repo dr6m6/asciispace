@@ -1,34 +1,56 @@
-# asciispace
+<h1 align="center"><img src="docs/demos/moth.gif" width="100%" alt="asciispace · live ascii wallpapers for macos, windows and linux. a lilac moth opens and folds its wings."></h1>
 
-live ascii wallpapers and a desktop studio for linux, macos and windows. the [mac and windows test builds](docs/portable.md) start with a hamster. choose from 38 animated scenes or turn a picture into ascii art.
+<p align="center">
+  <a href="docs/portable.md#macos"><img src="docs/platforms/macos.svg" width="32%" alt="macos · test build"></a>
+  <a href="docs/portable.md#windows"><img src="docs/platforms/windows.svg" width="32%" alt="windows · test build"></a>
+  <a href="docs/packages.md"><img src="docs/platforms/linux.svg" width="32%" alt="linux · packages and nix"></a>
+</p>
 
-tweak the glow, switch palettes and watch the preview as you go. linux also includes a command line and a [noctalia](https://github.com/noctalia-dev/noctalia) plugin.
+turn your desktop into moving ascii art. pick a scene or use a photo, tune the colors and motion in the studio, then set it as your wallpaper or save a png.
 
-![a lilac ascii moth slowly folding and spreading its wings](docs/demos/moth.gif)
+**macos and windows** have [test builds](docs/portable.md#try-a-build). **linux** has a [release](https://github.com/dr6m6/asciispace/releases/latest), a [command line](#linux-command-line) and an optional [noctalia plugin](#noctalia-plugin).
 
-[get started](#installation) · [gallery](#gallery) · [standalone studio](#standalone-studio) · [noctalia](#noctalia-plugin) · [static exports](docs/generators.md) · [development](docs/development.md) · [license](#license)
+[get started](#installation) · [gallery](#gallery) · [studio](#standalone-studio) · [static exports](docs/generators.md) · [development](docs/development.md) · [license](#license)
 
 ## gallery
 
-| rift | moon | quill |
-|:---:|:---:|:---:|
-| ![a crimson shape splitting along a moving seam](docs/demos/rift.gif) | ![a blue crescent and a small star rocking together](docs/demos/moon.gif) | ![a silver feather bending from tip to stem](docs/demos/quill.gif) |
-| **star** | **thorn** | **orbit** |
-| ![an amber star spinning around its center](docs/demos/star.gif) | ![green thorns unfolding one after another](docs/demos/thorn.gif) | ![a violet ring gently expanding and contracting](docs/demos/orbit.gif) |
+| [classics](#classics) · jelly | [space](#space) · helix |
+|:---:|:---:|
+| ![a blue jellyfish pulses, trailing its tentacles](docs/demos/jelly.gif) | ![waves of blue and rose light cross the helix nebula](docs/demos/helix.gif) |
+| **[ocean](#ocean) · koi** | **[animals](#animals) · hamster** |
+| ![two orange and turquoise koi circle through ripples](docs/demos/koi.gif) | ![a golden hamster follows the pointer, leaving little paw prints](docs/demos/hamster.gif) |
 
-the moth and the first five shapes in this gallery come with the plugin. to try **orbit**, import the png from the [bundled generator](docs/generators.md#halftone-patterns), set scale to 60%.
+on macos and windows, the hamster is the first wallpaper you’ll see. hold **option** on macos or **ctrl** on windows and move the pointer over the desktop to [lead it around](docs/portable.md#play-with-the-pets).
+
+<!-- scenes:start -->
+<details>
+<summary>browse all 38 animated scenes</summary>
+
+| collection | scenes |
+| --- | --- |
+| [classics](#classics) · 18 | rift, moth, star, quill, moon, thorn, luna, saturn, jelly, bloom, tide, abyss, eclipse, galaxy, aurora, sakura, eye, peaks |
+| [space](#space) · 9 | jupiter, whirlpool, nursery, comet, binary, helix, sombrero, pulsar, sun |
+| [ocean](#ocean) · 6 | manta, koi, whale shark, clownfish, blue tang, lionfish |
+| [animals](#animals) · 5 | hamster, cat, dog, fox, penguin |
+
+</details>
+<!-- scenes:end -->
 
 ## installation
 
-for macos and windows, see [installation, downloads and pet controls](docs/portable.md).
+| system | get the studio |
+| --- | --- |
+| [macos 13+](docs/portable.md#macos) · apple silicon and intel | open the test build’s dmg and drag asciispace to applications. |
+| [windows 10 (1809+) or 11](docs/portable.md#windows) · x64 | extract the test zip and open `asciispace.exe` in the extracted folder. |
+| [linux](docs/packages.md) · x86-64 | download the archive and checksum, use the arch recipe or run the flake below. |
 
-on x86-64 linux with nix, run the studio directly.
+with nix on linux, run the studio directly.
 
 ```sh
 nix run github:dr6m6/asciispace
 ```
 
-see [linux packages](docs/packages.md) for the x86-64 archive, arch recipe and installation from source. to try it from this checkout on nixos, build the studio and run it directly. no npm packages are needed.
+to try it from this checkout on nixos, build the studio and run it directly. no npm packages are needed.
 
 ```sh
 nix develop --command make -j3 studio
@@ -76,7 +98,7 @@ the standalone app saves its session under `$XDG_STATE_HOME/asciispace` and temp
 
 ## noctalia plugin
 
-the optional plugin has its own studio, saved scenes, bar widget and lock screen. switch off the standalone wallpaper before starting it. the steps below install the local build with the renderer included. the [community package](integrations/noctalia/README.md) uses an external renderer and the noctalia layer.
+the optional plugin has its own studio, saved scenes, bar widget and lock screen. switch off the standalone wallpaper before starting it. the steps below install the local build with the renderer included. the [community package](integrations/noctalia/README.md) uses an external renderer and the noctalia layer. see its [catalog submission](https://github.com/noctalia-dev/community-plugins/pull/1975) for the current review status.
 
 use **noctalia 5.8.0** (plugin api 40) for the full plugin. a compatibility build is available for noctalia 5.2.1 (api 25). the renderer needs linux and a wayland compositor with layer-shell and viewporter support. all displays share one scene.
 
@@ -182,11 +204,11 @@ you can try a scene with the desktop wallpaper switched off. **fit** shows the w
 
 ### classics
 
-select **classics** below the preview for 18 scenes from the former shapes, live and nature tabs. try **luna** for a cratered globe that turns once every 24 seconds at 100% speed. the rocking crescent is still under **classics → moon**.
+select **classics** below the preview for shapes, planets and nature scenes. try **luna** for a cratered globe that turns once every 24 seconds at 100% speed. the rocking crescent is still under **classics → moon**.
 
 **saturn** has a moon that passes behind the planet. **jelly** pulses and trails its tentacles. **bloom** opens in layers and **tide** moves the reflection of a sunset on water.
 
-**abyss**, **eclipse** and **galaxy** are also under **classics**. find the nine configurable scenes under **space**.
+**abyss**, **eclipse** and **galaxy** are also under **classics**. find the configurable astronomy scenes under **space**.
 
 the collection also includes northern lights, cherry blossoms, a blinking eye and mountain peaks in drifting fog.
 
@@ -222,7 +244,7 @@ open **ocean → koi** for two fish circling a pond. under **scene**, adjust how
 
 ### space
 
-choose a scene, then adjust it in **scene**. open **image → original colors** to restore its palette without changing the model, size, detail, motion, seasonal effects or glow level. the eight compositions below are stylized animations. [jupiter](#jupiter) uses an orbital model.
+choose a scene, then adjust it in **scene**. open **image → original colors** to restore its palette without changing the model, size, detail, motion, seasonal effects or glow level. the compositions below are stylized animations. [jupiter](#jupiter) uses an orbital model.
 
 | scene | scene controls | motion slider |
 |---|---|---|
@@ -237,7 +259,7 @@ choose a scene, then adjust it in **scene**. open **image → original colors** 
 
 open **motion** to adjust the extra lighting in each scene. 100% gives the full effect and 0% restores the original lighting while the scene keeps moving. the eight sliders remember their values independently. the seven new effects default to 100%, including in existing templates. older helix templates without a color wave setting still start at 0%. load **templates → helix** for the blue and rose version at full strength.
 
-each of these eight scenes remembers its own palette, including an accent color. on leaving these scenes, the previous palette returns. all nine scenes share the star controls. use **motion → animate scene** to hold the main figure still while the stars move. the animations run at up to 24 fps. see the [renderer measurements](docs/benchmarks.md#space).
+each of these eight scenes remembers its own palette, including an accent color. on leaving these scenes, the previous palette returns. all space scenes share the star controls. use **motion → animate scene** to hold the main figure still while the stars move. the animations run at up to 24 fps. see the [renderer measurements](docs/benchmarks.md#space).
 
 ### jupiter
 
@@ -255,7 +277,7 @@ moon positions and shadows are approximate. the discs and shadows are enlarged f
 
 ### slow down the wings
 
-to match the moth above, pick **dusk** from quick templates. set scale to 94% and glow to 135%. switch off snow and shimmer. under **motion**, turn on **flap wings** and set speed to 70% with a 24 fps limit. drag it down to 1% to see the wings almost stop.
+to try the moth from the cover, pick **dusk** from quick templates. set scale to 112%, detail to classic and glow to 135%. switch off snow and shimmer. under **motion**, turn on **flap wings** and set speed to 70% with a 24 fps limit. drag it down to 1% to see the wings almost stop.
 
 ![the speed slider moves from 70% to 1% and back as the moth flaps its wings](docs/demos/motion.gif)
 

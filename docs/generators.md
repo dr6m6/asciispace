@@ -4,6 +4,14 @@ both command-line generators run with node.js 22.2 or newer and its built-in mod
 
 ## ascii shapes
 
+the generator exports still images. here are five of the same shapes in the [live studio](../README.md#standalone-studio), plus an imported orbit pattern.
+
+| rift | moon | quill |
+|:---:|:---:|:---:|
+| ![a crimson shape splitting along a moving seam](demos/rift.gif) | ![a blue crescent and a small star rocking together](demos/moon.gif) | ![a silver feather bending from tip to stem](demos/quill.gif) |
+| **star** | **thorn** | **orbit** |
+| ![an amber star spinning around its center](demos/star.gif) | ![green thorns unfolding one after another](demos/thorn.gif) | ![a violet ring gently expanding and contracting](demos/orbit.gif) |
+
 ```sh
 node draw.mjs moth lilac 3 1 3840 384 85
 node draw.mjs rift wine 6 1 3840 320 100
@@ -38,7 +46,7 @@ node make.mjs veil 34
 node make.mjs orbit 12 1 1600 4
 ```
 
-the first command writes `out/veil-12-3840-4.png`. the next two generate a sheet's worth of candidates and render seed 34 at full resolution. the last command creates the source png for the orbit example in the [gallery](../README.md#gallery).
+the first command writes `out/veil-12-3840-4.png`. the next two generate a sheet's worth of candidates and render seed 34 at full resolution. the last command creates the source png for the orbit example above. import it in the studio and set scale to 60%.
 
 | argument | default | values |
 |---|---:|---|

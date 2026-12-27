@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="270" height="66" viewBox="0 0 270 66">
+  <title>windows installation</title>
+  <rect x="1" y="1" width="268" height="64" rx="10" fill="#090f1c" stroke="#28496e" stroke-width="2"/>
+  <g transform="translate(23 16) scale(2)">
+    <path fill="#9adfff" d="M0 0h8v8H0z"/>
+    <path fill="#68c6ff" d="M9 0h8v8H9z"/>
+    <path fill="#4aabf7" d="M0 9h8v8H0z"/>
+    <path fill="#3486de" d="M9 9h8v8H9z"/>
+  </g>
+  <text x="78" y="41" font-family="monospace" font-size="25" font-weight="bold" fill="#dbf2ff">windows</text>
+  <path fill="#80cfff" d="M228 25h17v17h-3V31l-13 13-2-2 14-14h-13z"/>
+</svg>

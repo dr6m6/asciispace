@@ -26,6 +26,13 @@ build:
 build/assets.h: engine/assets.mjs ascii.mjs art.mjs glyphs.mjs silhouettes.mjs | build
 	node $< > $@.tmp && mv $@.tmp $@
 
+build/readme-demos: scripts/demos.c desktop/portable/input.h desktop/portable/wall.h $(wildcard engine/*.h) build/assets.h
+	$(CC) $(CPPFLAGS) -std=gnu11 -O3 -Wall -Wextra -Werror -Wno-unused-function -Ibuild -Iengine $< $(LDFLAGS) -lm -o $@
+
+demos: build/readme-demos
+	node scripts/demos.mjs
+.PHONY: demos
+
 build/wall-catalog.h: desktop/portable/catalog.mjs desktop/scenes.mjs | build
 	node $< > $@.tmp && mv $@.tmp $@
 

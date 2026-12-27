@@ -16,6 +16,28 @@ the last headless check locks the private sway session, checks that a stale scen
 
 outside nix, pass `WAYLAND_PROTOCOLS="$(pkg-config --variable=pkgdatadir wayland-protocols)"` to make and supply sway and grim yourself.
 
+## keeping the github page current
+
+the [pre-commit hook](../scripts/pre-commit) builds from a temporary copy of the git index. after changing the scene catalogue it updates the names and counts in the readme, excluding imported images. changes to scenes, the renderer or the demo settings rebuild the cover and four featured gifs. the normal push publishes them with the code.
+
+use `git add` followed by `git commit` without path arguments. the hook stages only changed outputs. if an output needs updating and already has edits, review it and stage the regenerated file yourself.
+
+to enable it in another checkout with the default hooks directory, run this once. the link leaves any existing hook in place and fails if the name is taken.
+
+```sh
+ln -s "$PWD/scripts/pre-commit" "$(git rev-parse --git-path hooks)/pre-commit"
+```
+
+to review the changes before committing, run the generators directly. the catalogue uses node.js alone. the gifs use the studio's c renderer and [ffmpeg palette filters](https://ffmpeg.org/ffmpeg-filters.html#palettegen), with drawtext and dejavu sans mono for the cover. the hook uses make and a c compiler if available, or the nix development shell.
+
+```sh
+node scripts/catalogue.mjs
+nix develop --command make demos
+node --test tests/showcase.test.mjs
+```
+
+edit [the selected clips](../scripts/demos.mjs) and the gallery captions together to feature a different scene. the older generator examples and recordings of noctalia controls are separate.
+
 ## renderer
 
 the [noctalia plugin](../plugin) uses luau for the studio, service, bar widget and control center shortcut. the service watches for wallpaper path changes while running. both modes leave noctalia's wallpaper underneath the scene so disabling the plugin reveals it immediately.
