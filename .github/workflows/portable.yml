@@ -49,9 +49,13 @@ jobs:
           retention-days: 7
 
   intel:
-    name: Open the packaged disk image on Intel
+    name: Open the disk image on ${{ matrix.os }}
     needs: package
-    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     permissions:
       actions: read
@@ -61,7 +65,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name asciispace-macos-universal
-      - name: Check signature and run the installed app
+      - name: Install from the disk image
         shell: bash
         run: |
           set -euo pipefail
@@ -72,5 +76,21 @@ jobs:
           test -L "$volume/Applications"
           app="$RUNNER_TEMP/asciispace.app"
           ditto "$volume/asciispace.app" "$app"
-          codesign --verify --deep --strict --all-architectures "$app"
-          "$app/Contents/MacOS/asciispace" --smoke
+      - name: Verify the installed bundle
+        run: codesign --verify --deep --strict --all-architectures "$RUNNER_TEMP/asciispace.app"
+      - name: Run the installed studio without the SDK or mounted volume
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/asciispace.app"
+          "$app/Contents/MacOS/asciispace" --smoke &
+          pid=$!
+          for _ in {1..60}; do
+              if ! kill -0 "$pid" 2>/dev/null; then wait "$pid"; exit $?; fi
+              sleep 1
+          done
+          echo '::error::Studio did not finish in one minute'
+          sample "$pid" 1 -file "$RUNNER_TEMP/studio.txt" || true
+          head -120 "$RUNNER_TEMP/studio.txt" || true
+          kill "$pid" || true
+          exit 1
