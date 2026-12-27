@@ -9,11 +9,13 @@ all: plugin/asciispace
 
 studio: all build/asciispace-studio
 
+studio_flags = -DASCIISPACE_VERSION='"$(shell cat VERSION)"' $(shell pkg-config --cflags Qt6Widgets Qt6Network)
+studio_libs = $(shell pkg-config --libs Qt6Widgets Qt6Network)
 build/studio-ui-test: studio_source = tests/studio-qt.cpp
 build/studio-ui-test: tests/studio-qt.cpp tests/slider-value.h
 build/asciispace-studio: studio_source = desktop/native/main.cpp
-build/asciispace-studio build/studio-ui-test: desktop/native/main.cpp $(wildcard desktop/native/*.h) | build
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -O2 -Wall -Wextra -fPIC -DQT_NO_DEBUG $(shell pkg-config --cflags Qt6Widgets) $(studio_source) $(LDFLAGS) $(shell pkg-config --libs Qt6Widgets) -o $@.tmp
+build/asciispace-studio build/studio-ui-test: VERSION desktop/native/main.cpp $(wildcard desktop/native/*.h) | build
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -O2 -Wall -Wextra -fPIC -DQT_NO_DEBUG $(studio_flags) $(studio_source) $(LDFLAGS) $(studio_libs) -o $@.tmp
 	mv $@.tmp $@
 
 check-studio-ui: all build/studio-ui-test
@@ -53,11 +55,11 @@ build/portable-%.o: desktop/portable/%.c desktop/portable/wall.h desktop/portabl
 	$(CC) $(CPPFLAGS) -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-function -Ibuild -Iengine -c $< -o $@
 
 portable_objects = build/portable-wall.o build/portable-frame.o
-portable_headers = $(wildcard desktop/native/*.h desktop/portable/*.h) desktop/native/main.cpp build/studio-models.h
-qt_test = $(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fPIC -DQT_NO_DEBUG -O2 -Wall -Wextra -Ibuild $(shell pkg-config --cflags Qt6Widgets)
+portable_headers = VERSION $(wildcard desktop/native/*.h desktop/portable/*.h) desktop/native/main.cpp build/studio-models.h
+qt_test = $(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fPIC -DQT_NO_DEBUG -O2 -Wall -Wextra -Ibuild $(studio_flags)
 
 build/portable-studio-test: tests/portable-studio.cpp tests/studio-qt.cpp tests/slider-value.h $(portable_headers) $(portable_objects)
-	$(qt_test) $< $(portable_objects) $(LDFLAGS) $(shell pkg-config --libs Qt6Widgets) -o $@
+	$(qt_test) $< $(portable_objects) $(LDFLAGS) $(studio_libs) -o $@
 
 build/library-test: tests/library.cpp desktop/portable/library.h | build
 	$(qt_test) $< $(LDFLAGS) $(shell pkg-config --libs Qt6Gui) -o $@

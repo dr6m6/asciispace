@@ -25,7 +25,7 @@ static int in_menu, tray_ready, testing, active;
 static HANDLE clock_timer;
 static LONG tick_pending;
 static DWORD interval;
-enum { TRAY_EVENT = WM_APP + 1, SHOW_STUDIO, FRAME, OPEN_STUDIO = 1000, TOGGLE, LOGIN, QUIT };
+enum { TRAY_EVENT = WM_APP + 1, SHOW_STUDIO, FRAME, OPEN_STUDIO = 1000, TOGGLE, LOGIN, CHECK_UPDATES, QUIT };
 
 WallSettings host_preferences(void) {
     WallSettings settings = wall_defaults();
@@ -305,6 +305,7 @@ static HMENU build_menu(int startup) {
         AppendMenuW(menu, MF_GRAYED, 0, wall_nature(settings) ? L"Sweep sideways to stir the wind" : L"Hold Ctrl to follow or Shift to pet");
     AppendMenuW(menu, MF_SEPARATOR, 0, NULL);
     AppendMenuW(menu, startup < 0 ? MF_GRAYED : startup ? MF_CHECKED : 0, LOGIN, L"Start at login");
+    AppendMenuW(menu, MF_STRING, CHECK_UPDATES, L"Check for updates...");
     AppendMenuW(menu, MF_STRING, QUIT, L"Quit asciispace");
     return menu;
 }
@@ -321,6 +322,7 @@ static void show_menu(HWND hwnd, POINT pt) {
     if (choice == QUIT) studio_quit();
     else if (choice == OPEN_STUDIO) studio_open();
     else if (choice == TOGGLE) studio_toggle();
+    else if (choice == CHECK_UPDATES) studio_updates();
     else if (choice == LOGIN) studio_login();
     else if (choice > 0 && choice <= wall_items()) studio_select(choice - 1);
 }

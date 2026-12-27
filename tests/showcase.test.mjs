@@ -64,6 +64,16 @@ test('platform buttons link to installation instructions',()=>{
   }
 })
 
+test('install links match the stable packages offered by the studio',()=>{
+  const version=read('VERSION').toString().trim()
+  const updates=read('desktop/native/updates.h').toString()
+  for(const suffix of ['macos-universal.dmg','windows-x64.msi','linux-amd64.deb','linux-x86_64.tar.gz']){
+    const url=`https://github.com/dr6m6/asciispace/releases/download/v${version}/asciispace-${version}-${suffix}`
+    assert.ok(readme.includes(`(${url})`),suffix)
+    assert.ok(updates.includes(`"${suffix}"`),suffix)
+  }
+})
+
 test('the cover, featured examples and full gallery have local looping GIFs',()=>{
   for(const scene of ['moth','jelly','helix','koi','hamster','willow','lighthouse'])
     assert.ok(readme.includes('docs/demos/'+scene+'.gif'),scene)

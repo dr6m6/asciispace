@@ -1,5 +1,6 @@
 #pragma once
 #include "../../tests/slider-value.h"
+#include <QSslSocket>
 // Exercise the installed binary and its image plugins, in a temporary profile.
 void smokeTest(Studio &ui,PortableSession &profile,const QString &dir) {
     const auto check=[](bool ok,const char *label) {
@@ -16,6 +17,7 @@ void smokeTest(Studio &ui,PortableSession &profile,const QString &dir) {
     };
     wait([&]{return ui.isVisible() && !ui.preview->frame.isNull();},"No studio preview.");
     check(ui.choices.size()==47 && ui.scene["id"]=="hamster" && studio_enabled(),"Initial studio state.");
+    check(QSslSocket::supportsSsl(),"Missing system TLS support for updates.");
     ui.pause->click();
     ui.crop->click();
     wait([&]{return ui.preview->oneToOne;},"Preview crop.");

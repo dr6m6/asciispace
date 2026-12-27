@@ -5,6 +5,7 @@
 #endif
 #include "widgets.h"
 #include "settings.h"
+#include "updates.h"
 
 using Json = QJsonObject;
 using Array = QJsonArray;
@@ -518,6 +519,9 @@ class Studio final : public QWidget {
         enabled->setAccessibleName("Wallpaper");
         enabled->setToolTip("Wallpaper");
         for (auto *toggle : {login,enabled}) toggle->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Fixed);
+        auto *updates=button("Updates","updates",[this]{Updates::check(this);});
+        updates->setToolTip("Check for updates on GitHub");
+        header->addWidget(updates);
         header->addWidget(login);
         header->addWidget(catalog);
         header->addWidget(enabled);
@@ -760,6 +764,7 @@ public:
 
 static void configureApp(QApplication &app) {
     app.setApplicationName("asciispace");
+    app.setApplicationVersion(ASCIISPACE_VERSION);
     app.setDesktopFileName("asciispace");
     app.setStyle("Fusion");
     QPalette theme;

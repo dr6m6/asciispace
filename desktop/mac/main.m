@@ -142,6 +142,11 @@ static BOOL launchAtLogin;
     [self open:nil];
 }
 
+- (void)updates:(id)sender {
+    if (@available(macOS 14.0, *)) [NSApp activate];
+    else [NSApp activateIgnoringOtherApps:YES];
+    studio_updates();
+}
 - (void)toggle:(id)sender { studio_toggle(); }
 - (void)selectItem:(NSMenuItem *)sender { studio_select((int)sender.tag); }
 - (void)toggleLogin:(id)sender { studio_login(); }
@@ -193,6 +198,7 @@ static BOOL launchAtLogin;
         if (status == SMAppServiceStatusEnabled) login.state = NSControlStateValueOn;
         if (status == SMAppServiceStatusRequiresApproval) login.title = @"Allow login in System Settings…";
     }
+    [menu addItemWithTitle:@"Check for updates…" action:@selector(updates:) keyEquivalent:@""].target = self;
     [menu addItemWithTitle:@"Quit asciispace" action:@selector(quit:) keyEquivalent:@"q"].target = self;
 }
 

@@ -19,6 +19,7 @@ void host_finish(void);
 const WallSettings *studio_settings(void);
 int studio_enabled(void);
 void studio_open(void);
+void studio_updates(void);
 void studio_quit(void);
 void studio_select(int index);
 void studio_toggle(void);

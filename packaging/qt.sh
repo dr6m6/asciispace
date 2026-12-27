@@ -46,6 +46,7 @@ case $platform in
         cp "$mingw/bin/"{libgcc_s_seh-1,libstdc++-6,libwinpthread-1}.dll "$sdk/bin/"
         cp -R "$mingw/licenses/"{gcc,mingw-w64,winpthreads} "$licenses/"
         window=qwindows.dll
+        tls=qschannelbackend.dll
         formats=(qjpeg.dll qwebp.dll qico.dll)
         ;;
     macos)
@@ -56,6 +57,7 @@ case $platform in
         unpack "$repo.addons.qtimageformats.clang_64/${version}qtimageformats-$suffix" \
             bb0d218d2661d8c56b83ff025740b42792735771ef804c4e8490ddb6d60a9420 "$sdk"
         window=libqcocoa.dylib
+        tls=libqsecuretransportbackend.dylib
         formats=(libqjpeg.dylib libqwebp.dylib)
         ;;
     *) exit 2 ;;
@@ -65,6 +67,8 @@ esac
 # support, database drivers and other plugins. PNG is built into QtGui.
 mv "$sdk/plugins" "$work/plugins"
 mkdir -p "$sdk/plugins/platforms" "$sdk/plugins/imageformats"
+mkdir -p "$sdk/plugins/tls"
+cp "$work/plugins/tls/$tls" "$sdk/plugins/tls/"
 cp "$work/plugins/platforms/$window" "$sdk/plugins/platforms/"
 for plugin in "${formats[@]}"; do
     cp "$work/plugins/imageformats/$plugin" "$sdk/plugins/imageformats/"

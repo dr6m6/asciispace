@@ -1,16 +1,16 @@
 <h1 align="center"><img src="docs/demos/moth.gif" width="100%" alt="asciispace · live ascii wallpapers for macos, windows and linux. a lilac moth opens and folds its wings."></h1>
 
 <p align="center">
-  <a href="docs/portable.md#macos"><img src="docs/platforms/macos.svg" width="32%" alt="macos · test build"></a>
-  <a href="docs/portable.md#windows"><img src="docs/platforms/windows.svg" width="32%" alt="windows · test build"></a>
+  <a href="docs/portable.md#macos"><img src="docs/platforms/macos.svg" width="32%" alt="macos · universal dmg"></a>
+  <a href="docs/portable.md#windows"><img src="docs/platforms/windows.svg" width="32%" alt="windows · x64 msi"></a>
   <a href="docs/packages.md"><img src="docs/platforms/linux.svg" width="32%" alt="linux · packages and nix"></a>
 </p>
 
 turn your desktop into moving ascii art. pick a scene or use a photo, tune the colors and motion in the studio, then set it as your wallpaper or save a png.
 
-**macos and windows** have [test builds](docs/portable.md#try-a-build). **linux** has a [release](https://github.com/dr6m6/asciispace/releases/latest), a [command line](#linux-command-line) and an optional [noctalia plugin](#noctalia-plugin).
+[download asciispace for macos, windows or linux](#installation). linux also has a [command line](#linux-command-line) and an optional [noctalia plugin](#noctalia-plugin).
 
-[get started](#installation) · [gallery](#gallery) · [studio](#standalone-studio) · [static exports](docs/generators.md) · [development](docs/development.md) · [license](#license)
+[get started](#installation) · [updates](#updating) · [gallery](#gallery) · [studio](#standalone-studio) · [static exports](docs/generators.md) · [development](docs/development.md) · [license](#license)
 
 ## gallery
 
@@ -34,9 +34,11 @@ on macos and windows, the hamster is the first wallpaper you’ll see. hold **op
 
 | system | get the studio |
 | --- | --- |
-| [macos 13+](docs/portable.md#macos) · apple silicon and intel | open the test build’s dmg and drag asciispace to applications. |
-| [windows 10 (1809+) or 11](docs/portable.md#windows) · x64 | extract the test zip and open `asciispace.exe` in the extracted folder. |
-| [linux](docs/packages.md) · x86-64 | download the archive and checksum, use the arch recipe or run the flake below. |
+| [macos 13+](docs/portable.md#macos) · apple silicon and intel | open the [universal dmg](https://github.com/dr6m6/asciispace/releases/download/v0.16.0/asciispace-0.16.0-macos-universal.dmg) and drag asciispace to applications. |
+| [windows 10 (1809+) or 11](docs/portable.md#windows) · x64 | run the [windows installer](https://github.com/dr6m6/asciispace/releases/download/v0.16.0/asciispace-0.16.0-windows-x64.msi) and open asciispace from start. |
+| [linux](docs/packages.md) · x86-64 | install the [.deb](https://github.com/dr6m6/asciispace/releases/download/v0.16.0/asciispace-0.16.0-linux-amd64.deb) on ubuntu 24.04, download the [archive](https://github.com/dr6m6/asciispace/releases/download/v0.16.0/asciispace-0.16.0-linux-x86_64.tar.gz) or use [arch or nix](docs/packages.md). |
+
+macos and windows may show a security warning. see [signing details and first launch](docs/portable.md#install) and [checksums](https://github.com/dr6m6/asciispace/releases/latest).
 
 with nix on linux, run the studio directly.
 
@@ -112,7 +114,7 @@ with nix on x86-64 linux, use the included development shell.
 nix develop --command make -j3
 ```
 
-on other linux setups, install a c compiler with gnu c11 support, gnu make, pkg-config, wayland client and cursor development files, wayland-scanner and wayland-protocols. then build the renderer for the plugin and the cli. the standalone window also needs a c++17 compiler and qt 6 widgets development files. use `make -j3 studio` to build it.
+on other linux setups, install a c compiler with gnu c11 support, gnu make, pkg-config, wayland client and cursor development files, wayland-scanner and wayland-protocols. then build the renderer for the plugin and the cli. the standalone window also needs a c++17 compiler and qt 6 widgets and network development files. use `make -j3 studio` to build it.
 
 ```sh
 make -j3 WAYLAND_PROTOCOLS="$(pkg-config --variable=pkgdatadir wayland-protocols)"
@@ -345,7 +347,15 @@ under **image → detail**, choose how tightly characters sit together on any bu
 
 ## updating
 
-for a standalone installation, run `asciispace off`, close the studio and update with the original installation method. the commands below are for the local noctalia plugin.
+from 0.16.0, click **updates** in the standalone studio. on macos and windows you can also choose **check for updates** from the menu bar or tray. the studio checks github when you ask. click **download** to get the matching file in your browser and install it yourself. for older builds, start with the [downloads above](#installation).
+
+- **macos** — choose **quit asciispace**, open the dmg and replace the app in applications.
+- **windows** — moving from a zip? switch off **start at login** in the old copy first. choose **quit asciispace**, run the msi and open asciispace from start. turn login back on if you used it. future installers update the same copy.
+- **linux** — turn off the wallpaper, close the studio and [update the same package, archive or nix input](docs/packages.md#updating).
+
+your templates, palettes and images live in your profile. [profile locations and backup](docs/portable.md#updating).
+
+### update the noctalia plugin
 
 disable the plugin before changing files in a linked checkout. this prevents noctalia from reloading a module while git is still updating it. rebuild from the repository root with the same build command as for installation.
 

@@ -11,6 +11,11 @@ const WallSettings *studio_settings() {
 }
 int studio_enabled() { return session && session->enabled; }
 void studio_open() { if (editor) editor->reopen(); }
+void studio_updates() {
+    if (!editor || QApplication::activeModalWidget()) return;
+    editor->reopen();
+    Updates::check(editor);
+}
 void studio_select(int index) { if (editor) editor->menuAction(*session,index); }
 void studio_toggle() { if (editor) editor->menuSwitch("enabled",!studio_enabled()); }
 void studio_login() { if (editor) editor->menuSwitch("autostart",host_autostart(-1)==0); }

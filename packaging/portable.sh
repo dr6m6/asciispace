@@ -18,7 +18,7 @@ node desktop/portable/catalog.mjs > "$work/wall-catalog.h"
 node desktop/portable/models.mjs > "$work/studio-models.h"
 common=(-O2 -Wall -Wextra -Wno-unused-function -I"$work" -Iengine -Idesktop/portable)
 cflags=(-std=gnu11 "${common[@]}")
-cxxflags=(-std=c++17 "${common[@]}" -DASCIISPACE_PORTABLE -DQT_NO_DEBUG -DQT_WIDGETS_LIB -DQT_GUI_LIB -DQT_CORE_LIB)
+cxxflags=(-std=c++17 "${common[@]}" -DASCIISPACE_PORTABLE -DQT_NO_DEBUG -DASCIISPACE_VERSION=\"$version\" -DQT_NETWORK_LIB -DQT_WIDGETS_LIB -DQT_GUI_LIB -DQT_CORE_LIB)
 objects=("$work/wall.o" "$work/frame.o" "$work/host.o")
 cp LICENSE plugin/astronomy-license.txt docs/portable.md "$package/"
 echo "https://github.com/dr6m6/asciispace/tree/$(git rev-parse HEAD)" > "$package/source.txt"
@@ -42,20 +42,24 @@ if [[ $platform == windows ]]; then
         done
         "$cc" "${cflags[@]}" "${extra[@]}" -c desktop/windows/main.c -o "$work/host.o"
         "$cxx" "${cxxflags[@]}" "${extra[@]}" -mwindows -s -I"$qt/mkspecs/win32-g++" \
-            -I"$qt/include" -I"$qt/include/QtWidgets" -I"$qt/include/QtGui" -I"$qt/include/QtCore" \
-            desktop/native/main.cpp "${objects[@]}" "$work/app.o" -L"$qt/lib" -lQt6Widgets -lQt6Gui -lQt6Core \
+            -I"$qt/include" -I"$qt/include/QtNetwork" -I"$qt/include/QtWidgets" -I"$qt/include/QtGui" -I"$qt/include/QtCore" \
+            desktop/native/main.cpp "${objects[@]}" "$work/app.o" -L"$qt/lib" -lQt6Widgets -lQt6Gui -lQt6Network -lQt6Core \
             -lgdi32 -luser32 -lshell32 -ladvapi32 "${link[@]}" -o "$package/asciispace.exe"
         ${WINE:+"$WINE"} "$qt/bin/windeployqt.exe" --release --qtpaths "$work/sdk/bin/qtpaths.exe" \
             --compiler-runtime --no-translations --no-opengl-sw --no-system-d3d-compiler \
             --no-system-dxc-compiler "$package/asciispace.exe"
     )
-    for file in Qt6Widgets Qt6Gui Qt6Core libgcc_s_seh-1 libstdc++-6 libwinpthread-1 \
+    for file in Qt6Widgets Qt6Gui Qt6Network tls/qschannelbackend Qt6Core libgcc_s_seh-1 libstdc++-6 libwinpthread-1 \
                 platforms/qwindows imageformats/qjpeg imageformats/qwebp; do
         test -s "$package/$file.dll" || { echo "Missing $file.dll" >&2; exit 1; }
     done
     printf '[Paths]\nPrefix=.\nPlugins=.\n' > "$package/qt.conf"
     ${WINE:+"$WINE"} "$work/test.exe"
     QT_LOGGING_TO_CONSOLE=1 ${WINE:+"$WINE"} "$package/asciispace.exe" --smoke
+    if [[ ${GITHUB_ACTIONS:-} == true && ${ASCIISPACE_MSI:-} == 1 ]]; then
+        node packaging/windows-msi.mjs "$package" > "$work/studio.wxs"
+        pwsh -NoProfile -File packaging/windows-msi.ps1 -Work "$(cygpath -aw "$work")"
+    fi
 else
     app="$work/disk/asciispace.app"
     binary="$app/Contents/MacOS/asciispace"
@@ -76,7 +80,7 @@ else
         clang "${cflags[@]}" "${target[@]}" -c "desktop/portable/$source.c" -o "$work/$source.o"
     done
     clang "${cflags[@]}" "${target[@]}" -fobjc-arc -c desktop/mac/main.m -o "$work/host.o"
-    for module in QtWidgets QtGui QtCore; do
+    for module in QtWidgets QtGui QtNetwork QtCore; do
         cxxflags+=(-I"$qt/lib/$module.framework/Headers" -framework "$module")
     done
     clang++ "${cxxflags[@]}" "${target[@]}" -F"$qt/lib" -Wl,-rpath,"$qt/lib" -Wl,-headerpad_max_install_names \
@@ -85,16 +89,16 @@ else
     cp -R "$package"/* "$resources/"
     "$qt/bin/macdeployqt" "$app" -codesign=-
     lipo "$binary" -verify_arch arm64 x86_64
-    for module in QtWidgets QtGui QtCore QtDBus; do
+    for module in QtWidgets QtGui QtNetwork QtCore QtDBus; do
         lipo "$app/Contents/Frameworks/$module.framework/Versions/A/$module" -verify_arch arm64 x86_64
     done
-    for plugin in platforms/libqcocoa imageformats/libqjpeg imageformats/libqwebp; do
+    for plugin in platforms/libqcocoa tls/libqsecuretransportbackend imageformats/libqjpeg imageformats/libqwebp; do
         lipo "$app/Contents/PlugIns/$plugin.dylib" -verify_arch arm64 x86_64
     done
     codesign --verify --deep --strict --all-architectures "$app"
     "$binary" --smoke
     ln -s /Applications "$work/disk/Applications"
-    image="$package/asciispace-$version-universal.dmg"
+    image="$package/asciispace-$version-macos-universal.dmg"
     hdiutil create -quiet -volname asciispace -format UDZO -srcfolder "$work/disk" "$image"
     hdiutil verify "$image"
 fi

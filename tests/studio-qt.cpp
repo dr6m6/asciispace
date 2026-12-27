@@ -24,6 +24,29 @@ static Json readObject(const QString &path) {
     if (!f.open(QIODevice::ReadOnly)) return {};
     return QJsonDocument::fromJson(f.readAll()).object();
 }
+static void checkUpdates() {
+    check(!QCoreApplication::applicationVersion().isEmpty(),"embedded studio version");
+    for (QString suffix:{"windows-x64.msi","macos-universal.dmg","linux-x86_64.tar.gz","linux-amd64.deb"}) {
+        const auto name="asciispace-0.16.0-"+suffix;
+        const auto href=Updates::repo+"/releases/download/v0.16.0/"+name;
+        Json asset{{"name",name},{"state","uploaded"},{"size",123},{"browser_download_url",href}};
+        Json release{{"tag_name","v0.16.0"},{"draft",false},{"prerelease",false},{"assets",Array{asset}}};
+        auto available=Updates::inspect(release,"0.9.9",suffix);
+        check(available.newer && available.download.toString()==href,"platform package");
+        check(!Updates::inspect(release,"0.16.0",suffix).newer,"same version");
+        check(!Updates::inspect(release,"0.17.0",suffix).newer,"no downgrade");
+        check(Updates::inspect(release,"0.15.0","").download.isEmpty(),"managed installation");
+        check(Updates::inspect(release,"0.15.0","other").download.isEmpty(),"missing package");
+        asset["browser_download_url"]="https://example.org/"+name;
+        release["assets"]=Array{asset};
+        check(Updates::inspect(release,"0.15.0",suffix).download.isEmpty(),"unexpected URL");
+        release["prerelease"]=true;
+        check(!Updates::inspect(release,"0.15.0",suffix).newer,"ignore prereleases");
+        release["prerelease"]=false;
+        release["tag_name"]="v0.16.0-beta";
+        check(!Updates::inspect(release,"0.15.0",suffix).newer,"ignore nonstable tags");
+    }
+}
 int main(int argc,char **argv) {
     QTemporaryDir root;
     check(root.isValid(),"temporary profile");
@@ -35,6 +58,7 @@ int main(int argc,char **argv) {
     QApplication app(argc,argv);
     app.setQuitOnLastWindowClosed(false);
     configureApp(app);
+    checkUpdates();
 #ifdef ASCIISPACE_PORTABLE
     PortableSession session(root.path()+"/asciispace");
     checkModels(session.models);
