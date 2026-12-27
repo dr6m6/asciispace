@@ -36,7 +36,7 @@ nix develop --command make demos
 node --test tests/showcase.test.mjs
 ```
 
-new scenes get a gallery entry automatically. use [the demo settings](../scripts/demos.mjs) to tune their recording speed or framing. the gallery reuses five recordings from the [generator guide](generators.md). keep the featured examples in the [readme](../README.md#gallery) in sync with the collections.
+new scenes get an entry in the full gallery and their collection page under `docs/gallery/`. the short pages open directly on the selected collection while the rest of the recordings stay unloaded. use [the demo settings](../scripts/demos.mjs) to tune their recording speed or framing. the gallery reuses five recordings from the [generator guide](generators.md). keep the featured examples in the [readme](../README.md#gallery) in sync with the collections.
 
 ## renderer
 

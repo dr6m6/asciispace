@@ -15,8 +15,12 @@ test('README and animated gallery follow the desktop catalogue',()=>{
   assert.equal(new Set(builtins.map(demoFile)).size,builtins.length)
   const featured=readme.split('<!-- scenes:end -->')[1].split('## installation')[0]
   for(const [group,items] of Object.entries(Object.groupBy(builtins,s=>s.group.toLowerCase()))){
-    assert.ok(readme.includes(`[${group} · ${items.length}](docs/gallery.md#${group})`))
-    assert.ok(featured.includes(`[${group}](docs/gallery.md#${group})`))
+    const link=`gallery/${group}.md`,collection=read('docs/'+link).toString()
+    assert.equal(collection,gallery(scenes,group),'Run node scripts/catalogue.mjs')
+    assert.equal(collection.match(/!\[/g).length,items.length)
+    assert.ok(page.includes(`[${group}](${link})`))
+    assert.ok(readme.includes(`[${group} · ${items.length}](docs/${link})`))
+    assert.ok(featured.includes(`[${group}](docs/${link})`))
     assert.ok(items.some(s=>featured.includes('docs/demos/'+demoFile(s))),group)
     assert.ok(readme.includes('\n### '+group+'\n'))
     const section=page.split('\n## '+group+'\n')[1].split('\n## ')[0]
@@ -24,6 +28,7 @@ test('README and animated gallery follow the desktop catalogue',()=>{
       const name=s.name.toLowerCase(),path='demos/'+demoFile(s)
       assert.ok(section.includes(`[${name}](${path})`),name)
       assert.ok(section.includes(`![${name} in motion](${path})`),name)
+      assert.ok(collection.includes(`![${name} in motion](../${path})`),name)
     }
   }
 })
@@ -33,7 +38,7 @@ test('the generated block handles additions and removals, excluding imported ima
   const entries=[{id:'one',name:'One',group:'Space'},{id:'two',name:'Two',group:'Space'},{id:'image'}]
   const page=updateCatalogue(shell,entries)
   assert.ok(page.includes('**[watch all 2 scenes in motion](docs/gallery.md)**'))
-  assert.ok(page.includes('[space · 2](docs/gallery.md#space)'))
+  assert.ok(page.includes('[space · 2](docs/gallery/space.md)'))
   assert.match(gallery(entries),/one\.gif.*two\.gif/)
   assert.doesNotMatch(gallery(entries),/image\.gif/)
   assert.ok(page.startsWith('intro\n') && page.endsWith('\nnotes'))

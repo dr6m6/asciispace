@@ -1,6 +1,6 @@
 # animated gallery
 
-[classics](#classics) · [space](#space) · [ocean](#ocean) · [animals](#animals) · [nature](#nature)
+[classics](gallery/classics.md) · [space](gallery/space.md) · [ocean](gallery/ocean.md) · [animals](gallery/animals.md) · [nature](gallery/nature.md)
 
 all 43 scenes run in the [studio](../README.md#standalone-studio). select a name to open the animation on its own.
 some recordings speed up slow movements, including the orbits of jupiter’s moons.
