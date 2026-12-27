@@ -251,6 +251,20 @@ static void check_architecture(void) {
     }
 }
 
+// Compare glyph intensities in the affected region before rounding to characters.
+static void check_willow_step(double time,int left,int top,int right,int bottom){
+    static float previous[CELLS];
+    memcpy(previous,plant,sizeof previous);
+    draw(first,W,H,time,NULL);
+    double change=0,light=0;
+    for(int y=top;y<bottom;y++) for(int x=left;x<right;x++){
+        int p=y*NC+x;
+        change+=fabs(plant[p]-previous[p]);
+        light+=previous[p];
+    }
+    assert(change>0 && change<.1*light);
+}
+
 static void check_nature(void){
     const char *willow="44 0 100 0 0 0 100 60 000000 3 69E5B7 AFF699 FEFEFE 100 0 1 100";
     const char *bad[]={"2 32 120 B9D8BD FFED87 100 100","1 101 120 B9D8BD FFED87 100 100",
@@ -263,22 +277,20 @@ static void check_nature(void){
     }
     snprintf(buf,sizeof buf,"%s 0 100 0 B9D8BD FFED87 100 100",willow);
     // At a fixed instant, one length step should stretch the same shoots.
-    // Compare glyph intensities before they are rounded to characters.
     assert(parse(buf));
     scene.controls[1]=.25;
     draw(first,W,H,1.5,NULL);
     for(int length=26;length<=150;length++){
-        static float previous[CELLS];
-        memcpy(previous,plant,sizeof previous);
         scene.controls[1]=length*.01;
-        draw(first,W,H,1.5,NULL);
-        double change=0,light=0;
-        for(int p=0;p<CELLS;p++){
-            change+=fabs(plant[p]-previous[p]);
-            light+=previous[p];
-        }
-        assert(change>0 && change<.1*light);
+        check_willow_step(1.5,0,0,NC,NR);
     }
+    // At 64% wind the middle tip crosses its root twice between 2 and 3 s.
+    // The hanging shoots should sway through both crossings without flipping.
+    scene.controls[0]=.64;
+    scene.controls[1]=1;
+    draw(first,W,H,2,NULL);
+    for(int frame=1;frame<=30;frame++)
+        check_willow_step(2+frame/30.,160,16,208,48);
     for(int id=WILLOW;id<=WHEAT;id++){
         assert(parse(buf) && !scene.interact && !scene.stars && frame_rate()==24);
         scene.shape=id;

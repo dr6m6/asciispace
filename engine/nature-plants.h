@@ -6,11 +6,13 @@ struct willow_arm {
 static double trunk(double load, double y) {
     return 7 * load * sq(fade((344 - y) / 190));
 }
-static void curtains(const struct willow_arm *arms, int lo, int hi, double density, double length) {
+static void curtains(const struct willow_arm *forks, const struct willow_arm *arms, int lo, int hi,
+                     double density, double length) {
     for(int id = lo; id < hi; id++) {
         struct willow_arm a = arms[id];
         double x0 = a.x0, y0 = a.y0, cx = a.cx, cy = a.cy, ex = a.ex, ey = a.ey, l = a.len, k = a.k;
-        double dir = copysign(1, ex - x0);
+        // The middle tip can swing past its root. Keep the bend on its resting side.
+        double dir = copysign(1, forks[id].ex - forks[id].x0);
         plant_seed = 18773 + 719 * id;
         for(int j = 0; j < 10 + 13 * density; j++) {
             double f = j == 0 ? 1 : .53 + .54 * sprout(), g = 1 - f;
@@ -89,7 +91,7 @@ static void willow(double length, double density) {
                                        a.len,
                                        a.k};
     }
-    curtains(arms, 0, 5, density, length);
+    curtains(forks, arms, 0, 5, density, length);
     // Exposed roots and asymmetric ropes of bark.
     plant_seed = 7334;
     for(int i = 0; i < 34; i++) {
@@ -117,7 +119,7 @@ static void willow(double length, double density) {
             curve(x0, y0, cx, tip_y, end_x, end_y, 3.4, k * t, 2, .12, 12);
         }
     }
-    curtains(arms, 5, count, density, length);
+    curtains(forks, arms, 5, count, density, length);
     plant_seed = 292;
     for(int i = 0; i < 125; i++) {
         double dx = sprout() * 2 - 1, w = (1 - dx * dx), x = 467 + dx * 191, y = water - 10 * w * sprout();
