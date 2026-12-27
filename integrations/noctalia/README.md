@@ -1,6 +1,6 @@
 # asciispace
 
-Pick a live ASCII wallpaper from [43 animated scenes](https://github.com/dr6m6/asciispace/blob/main/docs/gallery.md), or turn a photo into text art. Try different colors, movement and seasonal effects in a live preview before switching on the wallpaper.
+Pick a live ASCII wallpaper from [46 animated scenes](https://github.com/dr6m6/asciispace/blob/main/docs/gallery.md), or turn a photo into text art. Try different colors, movement and seasonal effects in a live preview before switching on the wallpaper.
 
 ## Plugin
 

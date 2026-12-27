@@ -25,6 +25,21 @@
 #include <QVBoxLayout>
 #include <functional>
 
+// Store the scene clock in minutes but edit it as 24-hour time.
+class SceneClock : public QSpinBox {
+    QString textFromValue(int n) const override {
+        return QTime(n/60,n%60).toString("HH:mm");
+    }
+    int valueFromText(const QString &text) const override {
+        const auto time=QTime::fromString(text,"HH:mm");
+        return time.isValid()?time.hour()*60+time.minute():value();
+    }
+    QValidator::State validate(QString &text,int &) const override {
+        if (QTime::fromString(text,"HH:mm").isValid()) return QValidator::Acceptable;
+        return text.size()<=5?QValidator::Intermediate:QValidator::Invalid;
+    }
+};
+
 class Settings : public QWidget {
 public:
     std::function<void(QJsonObject)> edited;
@@ -214,7 +229,7 @@ private:
         track->setRange(lo,hi);
         track->setValue(scene.value(key).toInt());
         wheelFocus(track);
-        auto *number=new QSpinBox;
+        QSpinBox *number=key=="timeOfDay" ? new SceneClock : new QSpinBox;
         number->setAccessibleName(label+" value");
         number->setObjectName(key+"Value");
         number->setButtonSymbols(QAbstractSpinBox::NoButtons);
@@ -232,12 +247,19 @@ private:
         line->addWidget(number);
         connect(number,&QSpinBox::valueChanged,track,&QSlider::setValue);
         connect(track,&QSlider::valueChanged,number,&QSpinBox::setValue);
-        connect(track,&QSlider::valueChanged,this,[this,key](int value) {edit({{key,value}});});
+        connect(track,&QSlider::valueChanged,this,[this,key](int value) {
+            if (key=="timeOfDay" && scene.value("dayCycle").toBool()) {
+                auto *cycle=scroll->widget()->findChild<QCheckBox *>("dayCycle");
+                QSignalBlocker block(cycle);
+                cycle->setChecked(false);
+                edit({{key,value},{"dayCycle",false}});
+            } else edit({{key,value}});
+        });
     }
     void parameter(const QJsonObject &spec) {
         const QString key=spec.value("key").toString();
         slider(spec.value("label").toString(),key,spec.value("min").toInt(),spec.value("max").toInt(),
-               key!="planets" && key!="shoal" && key!="plankton" && key!="motes" && key!="fireflies");
+               key!="birds" && key!="timeOfDay" && key!="planets" && key!="shoal" && key!="plankton" && key!="motes" && key!="fireflies");
     }
 
     void choices(const QString &label,const QString &key,const QStringList &items,int selected,
@@ -435,6 +457,14 @@ private:
     void sceneControls() {
         if (category()=="Animals") return pet();
         const auto controls=model.value("controls").toArray();
+        if (category()=="Architecture") {
+            toggle("Day cycle","dayCycle");
+            for (const auto &spec:controls) parameter(spec.toObject());
+            color("Accent","accent");
+            color("Lights","starColor");
+            note("Move the clock to hold a time. A full cycle takes 90 seconds at normal speed.");
+            return;
+        }
         if (id()=="jupiter") {
             toggle("Moons and shadows","moons",true);
             if (scene.value("moons").toBool()) color("Moon color","moonColor");

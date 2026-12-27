@@ -224,6 +224,33 @@ static void check_turns(void){
     }
 }
 
+static void check_architecture(void) {
+    const char *clock="49 0 100 0 0 0 100 30 03080F 3 92DCFF 3274AF FFED87 100 0 1 100";
+    char line[180];
+    const char *invalid[]={"2 1215 18","0 1440 18","1 0 37","1 -1 0"};
+    for (unsigned i=0;i<sizeof invalid/sizeof *invalid;i++) {
+        snprintf(line,sizeof line,"%s %s FF513E FFDF93 100 100",clock,invalid[i]);
+        assert(!parse(line));
+    }
+    snprintf(line,sizeof line,"%s 0 1215 0 FF513E FFDF93 100 100",clock);
+    for (int id=LIGHTHOUSE;id<=CITY;id++) {
+        assert(parse(line) && scene.minutes==1215 && !scene.birds && !scene.day_cycle);
+        scene.shape=id;
+        draw(first,W,H,1.3,NULL);
+        scene.birds=18;
+        draw(second,W,H,1.3,NULL);
+        assert(memcmp(first,second,sizeof first));
+        scene.birds=0;
+        scene.minutes=720;
+        draw(second,W,H,1.3,NULL);
+        assert(memcmp(first,second,sizeof first));
+        scene.minutes=1215;
+        scene.day_cycle=1;
+        draw(second,W,H,1.3,NULL);
+        assert(memcmp(first,second,sizeof first));
+    }
+}
+
 static void check_nature(void){
     const char *willow="44 0 100 0 0 0 100 60 000000 3 69E5B7 AFF699 FEFEFE 100 0 1 100";
     const char *bad[]={"2 32 120 B9D8BD FFED87 100 100","1 101 120 B9D8BD FFED87 100 100",
@@ -461,6 +488,7 @@ int main(void){
     check_turns();
     check_reef();
     check_nature();
+    check_architecture();
     check_space_edges();
     // Retired zoom flag is accepted but cannot animate a saved still scene.
     assert(parse("1 1 100 1 0 0 75 15 000000 3 ffffff 777777 ffffff 0") && !animated());
@@ -529,7 +557,7 @@ int main(void){
         }
         scene.detail=3;
     }
-    assert(count==43);
+    assert(count==46);
     assert(parse("7 3 200 0 0 0 100 24 000000"));
     draw(first,W,H,0,NULL);
     assert(span(first)>100);
@@ -592,5 +620,5 @@ int main(void){
     for(int i=0;i<W*H;i++) if(i%W<W/4 || i%W>3*W/4) assert(first[i]==second[i]);
     assert(!set_slide(.70,345,0) && !scene.lift && !scene.radius);
     assert(!set_slide(.25,0,0) && !scene.radius);
-    puts("ok: 43 moving scenes, wing span, independent speed, idle frames");
+    puts("ok: 46 moving scenes, wing span, independent speed, idle frames");
 }

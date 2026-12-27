@@ -1,6 +1,6 @@
 # animals
 
-[all 43 scenes](../gallery.md) · [classics](classics.md) · [space](space.md) · [ocean](ocean.md) · **animals** · [nature](nature.md)
+[all 46 scenes](../gallery.md) · [classics](classics.md) · [space](space.md) · [ocean](ocean.md) · **animals** · [nature](nature.md) · [architecture](architecture.md)
 
 | [hamster](../demos/hamster.gif) | [cat](../demos/cat.gif) |
 | :---: | :---: |

@@ -1,6 +1,6 @@
 # ocean
 
-[all 43 scenes](../gallery.md) · [classics](classics.md) · [space](space.md) · **ocean** · [animals](animals.md) · [nature](nature.md)
+[all 46 scenes](../gallery.md) · [classics](classics.md) · [space](space.md) · **ocean** · [animals](animals.md) · [nature](nature.md) · [architecture](architecture.md)
 
 | [manta](../demos/manta.gif) | [koi](../demos/koi.gif) |
 | :---: | :---: |

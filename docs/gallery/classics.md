@@ -1,6 +1,6 @@
 # classics
 
-[all 43 scenes](../gallery.md) · **classics** · [space](space.md) · [ocean](ocean.md) · [animals](animals.md) · [nature](nature.md)
+[all 46 scenes](../gallery.md) · **classics** · [space](space.md) · [ocean](ocean.md) · [animals](animals.md) · [nature](nature.md) · [architecture](architecture.md)
 
 | [rift](../demos/rift.gif) | [moth](../demos/moth-loop.gif) |
 | :---: | :---: |

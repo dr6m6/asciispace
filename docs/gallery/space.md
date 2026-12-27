@@ -1,6 +1,6 @@
 # space
 
-[all 43 scenes](../gallery.md) · [classics](classics.md) · **space** · [ocean](ocean.md) · [animals](animals.md) · [nature](nature.md)
+[all 46 scenes](../gallery.md) · [classics](classics.md) · **space** · [ocean](ocean.md) · [animals](animals.md) · [nature](nature.md) · [architecture](architecture.md)
 
 | [jupiter](../demos/jupiter.gif) | [whirlpool](../demos/whirlpool.gif) |
 | :---: | :---: |

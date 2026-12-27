@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {scenes} from '../desktop/scenes.mjs'
-import {demoFile,gallery,updateCatalogue} from '../scripts/catalogue.mjs'
+import {demoFile,gallery,galleryButton,updateCatalogue} from '../scripts/catalogue.mjs'
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url))
 const readme=read('README.md').toString()
@@ -11,6 +11,7 @@ const builtins=scenes.filter(s=>s.id!=='image')
 
 test('README and animated gallery follow the desktop catalogue',()=>{
   assert.equal(updateCatalogue(readme),readme,'Run node scripts/catalogue.mjs')
+  assert.equal(read('docs/gallery.svg').toString(),galleryButton())
   assert.equal(gallery(),page,'Run node scripts/catalogue.mjs')
   assert.equal(new Set(builtins.map(demoFile)).size,builtins.length)
   const featured=readme.split('<!-- scenes:end -->')[1].split('## installation')[0]
@@ -37,7 +38,7 @@ test('the generated block handles additions and removals, excluding imported ima
   const shell='intro\n<!-- scenes:start -->\nold\n<!-- scenes:end -->\nnotes'
   const entries=[{id:'one',name:'One',group:'Space'},{id:'two',name:'Two',group:'Space'},{id:'image'}]
   const page=updateCatalogue(shell,entries)
-  assert.ok(page.includes('**[watch all 2 scenes in motion](docs/gallery.md)**'))
+  assert.ok(page.includes('<a href="docs/gallery.md"><img src="docs/gallery.svg" width="100%" alt="watch all 2 scenes in motion">'))
   assert.ok(page.includes('[space · 2](docs/gallery/space.md)'))
   assert.match(gallery(entries),/one\.gif.*two\.gif/)
   assert.doesNotMatch(gallery(entries),/image\.gif/)
@@ -64,7 +65,7 @@ test('platform buttons link to installation instructions',()=>{
 })
 
 test('the cover, featured examples and full gallery have local looping GIFs',()=>{
-  for(const scene of ['moth','jelly','helix','koi','hamster','willow','poppies'])
+  for(const scene of ['moth','jelly','helix','koi','hamster','willow','lighthouse'])
     assert.ok(readme.includes('docs/demos/'+scene+'.gif'),scene)
   for(const file of ['moth.gif',...builtins.map(demoFile)]){
     const gif=read('docs/demos/'+file)

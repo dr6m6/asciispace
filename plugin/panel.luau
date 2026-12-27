@@ -10,13 +10,14 @@ local preview=require("./preview.luau")
 local palettes=require("./palettes.luau")
 local tab=if scenes.hasSettings(s.shape) then "Scene" else "Image"
 local editing
-local collections={"Classics","Space","Ocean","Animals","Nature"}
+local collections={"Classics","Space","Ocean","Animals","Nature","Architecture"}
 local members={
     {1,2,3,4,5,6,8,9,10,11,13,14,16,17,21,22,24,25},
     {scenes.jupiter,27,28,29,30,31,32,33,34},
     {scenes.manta,scenes.koi,scenes.shark,scenes.clown,scenes.tang,scenes.lion},
     {scenes.hamster,scenes.cat,scenes.dog,scenes.fox,scenes.penguin},
     {scenes.willow,scenes.dandelion,scenes.poppies,scenes.forest,scenes.wheat},
+    {scenes.lighthouse,scenes.pagoda,scenes.city},
 }
 local function collection(shape)
     for i,ids in ipairs(members) do
@@ -375,6 +376,23 @@ local function sceneSettings()
     if scenes.isPet(s.shape) then return petSettings() end
     local model=scenes.models[s.shape]
     local body={}
+    if scenes.isArchitecture(s.shape) then
+        local minutes=s.timeOfDay or 1215
+        table.insert(body,toggle("Day cycle",s.dayCycle~=false,function(v) edit("dayCycle",v) end))
+        table.insert(body,slider("Time of day",minutes,0,1439,1,"",function(v)
+            s.dayCycle=false
+            edit("timeOfDay",v)
+        end,string.format("%02d:%02d",math.floor(minutes/60),minutes%60)))
+        for i,c in ipairs(model.controls) do
+            local range,key=scenes.archRanges[i],c[2]
+            table.insert(body,slider(c[1],s[key] or 100,range[1],range[2],1,"%",function(v) edit(key,v) end))
+        end
+        table.insert(body,slider("Birds",s.birds or 18,0,36,1,"",function(v) edit("birds",v) end))
+        table.insert(body,color("Accent","accent"))
+        table.insert(body,color("Lights","starColor"))
+        table.insert(body,label("Move the clock to hold a time. A day takes 90 seconds at normal speed."))
+        return ui.column({key="architecture"..s.shape,gap=10},body)
+    end
     if scenes.isNature(s.shape) then
         table.insert(body,slider("Wind",s.wind or 32,0,100,1,"%",function(v) edit("wind",v) end))
         for i,c in ipairs(model.controls) do
@@ -489,6 +507,8 @@ local function settings()
             add(toggle("Run",scenes.moving(s),function(v) edit("run",v) end))
         elseif s.shape==scenes.koi or scenes.isReef(s.shape) then
             add(toggle("Swim",scenes.moving(s),function(v) edit("swim",v) end))
+        elseif scenes.isArchitecture(s.shape) then
+            add(toggle("Animate scene",scenes.moving(s),function(v) edit("archMotion",v) end))
         elseif scenes.isNature(s.shape) then
             add(toggle("Animate scene",scenes.moving(s),function(v) edit("natureMotion",v) end))
         elseif scenes.models[s.shape] then
@@ -512,6 +532,7 @@ local function settings()
         add(adjust("FPS limit","fps",5,120,1,""))
         add(label(if s.shape==scenes.jupiter then "FX speed controls effects on the planet and stars."
             elseif scenes.isPet(s.shape) then "Up to 60 fps in turns, 30 fps while running."
+            elseif scenes.isArchitecture(s.shape) then "Birds, lights and reflections move at up to 24 fps."
             elseif scenes.isNature(s.shape) then "Plants, water and fireflies move at up to 24 fps."
             elseif scenes.isReef(s.shape) then "Swimming and currents run at up to 24 fps."
             elseif s.shape==scenes.koi then "Fish and ripples move together at up to 24 fps."
@@ -549,8 +570,13 @@ local function source()
     local shapes={{},{},{},{}}
     local columns=if group==1 then 5 else 3
     local tabs={}
+    local widths={62,48,51,61,55,98}
     for i,name in ipairs(collections) do
-        table.insert(tabs,button(name,function() group=i;render() end,group==i))
+        table.insert(tabs,ui.row({width=widths[i],height=28,align="center",justify="center",radius=5,
+            fill=if group==i then "primary" else "surface",border="on_surface/0.22",borderWidth=1,
+            onClick=function() group=i;render() end},{
+            ui.label({text=name,fontSize=12,color=if group==i then "on_primary" else "on_surface"}),
+        }))
     end
     for index,i in ipairs(members[group]) do
         local name=scenes.names[i]

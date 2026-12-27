@@ -1,5 +1,5 @@
 local scenes = {jupiter=26,helix=31,koi=35,hamster=36,cat=37,dog=38,fox=39,penguin=40,manta=23,shark=41,clown=42,tang=43,lion=44,
-    willow=45,dandelion=46,poppies=47,forest=48,wheat=49}
+    willow=45,dandelion=46,poppies=47,forest=48,wheat=49,lighthouse=50,pagoda=51,city=52}
 -- Stable one-based IDs, including the image slot at 7. Removed shapes
 -- leave gaps so existing templates always select the same drawing.
 scenes.names = {"Rift", "Moth", "Star", "Quill", "Moon", "Thorn", "Image",
@@ -59,6 +59,12 @@ scenes.models={
         controls={{"Forest density","density"},{"Mist","mist"}}},
     [scenes.wheat]={name="Wheat",nature=true,colors={"#0F0903","#FFDA8B","#FB9738","#C68A3A"},
         controls={{"Ears","ears"},{"Awn length","awns"}}},
+    [scenes.lighthouse]={name="Lighthouse",lights="#FFDF93",colors={"#03080F","#92DCFF","#3274AF","#FF513E"},
+        controls={{"Beam width","beamSpan"},{"Surf","surf"}}},
+    [scenes.pagoda]={name="Pagoda",lights="#FFC876",colors={"#0D030D","#FFC1D5","#956EE5","#F04250"},
+        controls={{"Roof curve","eaves"},{"Lanterns","lanterns"}}},
+    [scenes.city]={name="City",lights="#FFD39B",colors={"#040312","#7AF5FF","#6078CE","#F144AE"},
+        controls={{"Tower height","towers"},{"Traffic speed","traffic"}}},
     [scenes.hamster]={name="Hamster",colors=scenes.coats[1].colors,controls={}},
 }
 for id,model in pairs(scenes.models) do scenes.names[id]=model.name end
@@ -66,13 +72,16 @@ function scenes.hasSettings(id) return id==scenes.jupiter or scenes.models[id]~=
 function scenes.isPet(id) return id>=scenes.hamster and id<=scenes.penguin end
 function scenes.isReef(id) return scenes.models[id]~=nil and scenes.models[id].reef==true end
 function scenes.isNature(id) return scenes.models[id]~=nil and scenes.models[id].nature==true end
+function scenes.isArchitecture(id) return scenes.models[id]~=nil and scenes.models[id].lights~=nil end
 function scenes.isSpace(id) return scenes.hasSettings(id) and id>=scenes.jupiter and id<scenes.koi end
 function scenes.interactive(s)
     if scenes.isNature(s.shape) then return s.natureInteract~=false end
     return scenes.isPet(s.shape) and s.interact~=false
 end
+scenes.archRanges={{40,125},{20,165}}
 scenes.plantRanges={{25,150},{20,165}}
 function scenes.moving(s)
+    if scenes.isArchitecture(s.shape) then return s.archMotion~=false end
     if scenes.isNature(s.shape) then return s.natureMotion~=false end
     if scenes.isPet(s.shape) then return s.run~=false end
     if s.shape==scenes.koi or scenes.isReef(s.shape) then return s.swim~=false end
@@ -136,7 +145,7 @@ function scenes.originalColors(s)
         local jupiter=scenes.presets[4]
         s.bg,s.ink,s.glow,s.moonColor=jupiter.bg,jupiter.ink,jupiter.glow,nil
     end
-    s.starColor=if scenes.isReef(s.shape) then "#276578" elseif scenes.isNature(s.shape) then "#FFED87" else nil
+    s.starColor=if scenes.isArchitecture(s.shape) then model.lights elseif scenes.isReef(s.shape) then "#276578" elseif scenes.isNature(s.shape) then "#FFED87" else nil
 end
 local function modelPreset(p)
     p.color,p.detail,p.fps=3,3,24
@@ -201,7 +210,10 @@ function scenes.encode(s)
         -- The low bit formerly indicated wide framing.
         local koi=s.shape==scenes.koi
         local sky=if koi then 1 else 1+(if s.starTwinkle~=false then 2 else 0)+(if s.starDrift~=false then 4 else 0)
-        if scenes.isNature(s.shape) then
+        if scenes.isArchitecture(s.shape) then
+            line..=string.format(" %d %d %d %s %s",if s.dayCycle==false then 0 else 1,s.timeOfDay or 1215,s.birds or 18,
+                scenes.accent(s):sub(2),scenes.starColor(s):sub(2))
+        elseif scenes.isNature(s.shape) then
             line..=string.format(" %d %d %d %s %s",if scenes.interactive(s) then 1 else 0,s.wind or 32,s.fireflies or 120,
                 scenes.accent(s):sub(2),scenes.starColor(s):sub(2))
         elseif scenes.isReef(s.shape) then
@@ -234,8 +246,8 @@ function scenes.valid(s)
         if amount~=nil and not between(amount,0,100) then return false end
         for i,c in ipairs(model.controls) do
             local v=s[c[2]]
-            if model.nature then
-                local range=scenes.plantRanges[i]
+            if model.nature or model.lights then
+                local range=if model.lights then scenes.archRanges[i] else scenes.plantRanges[i]
                 if v~=nil and not between(v,range[1],range[2]) then return false end
             elseif v~=nil and not between(v,if c[3] then 1 else 0,c[3] or 200) then return false end
         end
@@ -244,6 +256,10 @@ function scenes.valid(s)
         and (s.run==nil or type(s.run)=="boolean")
         and (s.tracks==nil or type(s.tracks)=="boolean")
         and (s.interact==nil or type(s.interact)=="boolean")
+        and (s.archMotion==nil or type(s.archMotion)=="boolean")
+        and (s.dayCycle==nil or type(s.dayCycle)=="boolean")
+        and (s.birds==nil or between(s.birds,0,36))
+        and (s.timeOfDay==nil or between(s.timeOfDay,0,1439))
         and (s.natureMotion==nil or type(s.natureMotion)=="boolean")
         and (s.natureInteract==nil or type(s.natureInteract)=="boolean")
         and (s.wind==nil or between(s.wind,0,100))

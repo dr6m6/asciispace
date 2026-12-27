@@ -32,9 +32,9 @@ async function isolated(t) {
 test('standalone catalogue covers the renderer IDs with stable settings and validated ranges',()=>{
   const models = scenes.filter(s=>s.id!=='image')
   assert.deepEqual(run('list').trim().split('\n'),models.map(s=>s.id))
-  assert.equal(new Set(models.map(s=>s.id)).size,43)
+  assert.equal(new Set(models.map(s=>s.id)).size,46)
   assert.deepEqual(scenes.map(s=>s.shape).sort((a,b)=>a-b),
-    Array.from({length:49},(_,i)=>i).filter(i=>![11,14,17,18,19].includes(i)))
+    Array.from({length:52},(_,i)=>i).filter(i=>![11,14,17,18,19].includes(i)))
   for (const {id,shape,controls} of scenes) {
     const scene = defaults(id)
     assert.equal(+encode(scene).split(' ')[0],shape)

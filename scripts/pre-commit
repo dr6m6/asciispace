@@ -6,7 +6,7 @@ render=(desktop/scenes.mjs desktop/portable/input.h desktop/portable/wall.h
         'engine/*.h' engine/assets.mjs art.mjs ascii.mjs glyphs.mjs silhouettes.mjs
         png.mjs scripts/demos.c scripts/demos.mjs scripts/catalogue.mjs)
 if git diff --cached --quiet -- "${render[@]}"; then
-    git diff --cached --quiet -- README.md docs/gallery.md docs/gallery && exit 0
+    git diff --cached --quiet -- README.md docs/gallery.md docs/gallery.svg docs/gallery && exit 0
     demos=false
 else
     demos=true
@@ -28,7 +28,7 @@ fi
 
 # Check every destination before copying any file. Only stage generated deltas.
 changed=()
-for file in "$snapshot/README.md" "$snapshot/docs/gallery.md" "$snapshot"/docs/gallery/*.md "$snapshot"/docs/demos/*.gif; do
+for file in "$snapshot/README.md" "$snapshot/docs/gallery.md" "$snapshot/docs/gallery.svg" "$snapshot"/docs/gallery/*.md "$snapshot"/docs/demos/*.gif; do
     path=${file#"$snapshot/"}
     expected=$(git hash-object --path="$path" "$file")
     current=$(git rev-parse --verify -q ":$path" || true)

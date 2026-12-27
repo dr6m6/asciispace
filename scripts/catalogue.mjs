@@ -11,6 +11,18 @@ function catalogue(entries) {
   return {count:builtins.length,groups:Object.entries(groups)}
 }
 
+export function galleryButton(entries=scenes) {
+  const {count}=catalogue(entries)
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="760" height="82" viewBox="0 0 760 82">
+  <title>watch all ${count} scenes in motion</title>
+  <rect x="1" y="1" width="758" height="80" rx="12" fill="#d2adff" stroke="#996ae2" stroke-width="2"/>
+  <rect x="22" y="17" width="48" height="48" rx="8" fill="#231437"/>
+  <path fill="#f3e7ff" d="M40 29h4v3h5v3h5v4h5v4h-5v4h-5v3h-5v3h-4z"/>
+  <text x="96" y="51" fill="#1e112f" font-family="monospace" font-size="31" font-weight="bold">watch all ${count} scenes in motion</text>
+  <path fill="#231437" d="M687 38h32l-11-11 5-5 19 19-19 19-5-5 11-11h-32z"/>
+</svg>\n`
+}
+
 export function updateCatalogue(readme, entries=scenes) {
   const before=readme.split(start)
   const after=readme.split(end)
@@ -19,7 +31,7 @@ export function updateCatalogue(readme, entries=scenes) {
   const {count,groups}=catalogue(entries)
   const links=groups.map(([group,items])=>`[${group} · ${items.length}](docs/gallery/${group}.md)`)
   const block=[
-    start,`**[watch all ${count} scenes in motion](docs/gallery.md)**`,'',links.join(' · '),end,
+    start,`<a href="docs/gallery.md"><img src="docs/gallery.svg" width="100%" alt="watch all ${count} scenes in motion"></a>`,'',links.join(' · '),end,
   ]
   return before[0]+block.join(readme.includes('\r\n')?'\r\n':'\n')+after[1]
 }
@@ -59,6 +71,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const readme=readFileSync('README.md','utf8')
   const updated=updateCatalogue(readme)
   if (updated!==readme) writeFileSync('README.md',updated)
+  writeFileSync('docs/gallery.svg',galleryButton())
   writeFileSync('docs/gallery.md',gallery())
   mkdirSync('docs/gallery',{recursive:true})
   for(const [group] of catalogue(scenes).groups)

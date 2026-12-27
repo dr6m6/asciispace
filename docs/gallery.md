@@ -1,8 +1,8 @@
 # animated gallery
 
-[classics](gallery/classics.md) · [space](gallery/space.md) · [ocean](gallery/ocean.md) · [animals](gallery/animals.md) · [nature](gallery/nature.md)
+[classics](gallery/classics.md) · [space](gallery/space.md) · [ocean](gallery/ocean.md) · [animals](gallery/animals.md) · [nature](gallery/nature.md) · [architecture](gallery/architecture.md)
 
-all 43 scenes run in the [studio](../README.md#standalone-studio). select a name to open the animation on its own.
+all 46 scenes run in the [studio](../README.md#standalone-studio). select a name to open the animation on its own.
 some recordings speed up slow movements, including the orbits of jupiter’s moons.
 
 ## classics
@@ -104,3 +104,11 @@ some recordings speed up slow movements, including the orbits of jupiter’s moo
 | [poppies](demos/poppies.gif) | [spruce forest](demos/spruce-forest.gif) | [wheat](demos/wheat.gif) |
 | :---: | :---: | :---: |
 | ![poppies in motion](demos/poppies.gif) | ![spruce forest in motion](demos/spruce-forest.gif) | ![wheat in motion](demos/wheat.gif) |
+
+## architecture
+
+[scene settings](../README.md#architecture) · [back to top](#animated-gallery)
+
+| [lighthouse](demos/lighthouse.gif) | [pagoda](demos/pagoda.gif) | [city](demos/city.gif) |
+| :---: | :---: | :---: |
+| ![lighthouse in motion](demos/lighthouse.gif) | ![pagoda in motion](demos/pagoda.gif) | ![city in motion](demos/city.gif) |

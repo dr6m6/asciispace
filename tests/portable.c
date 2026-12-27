@@ -31,7 +31,7 @@ static void catalog(void) {
         assert(step(w,&s,i+1.2));
         count++;
     }
-    assert(count==43);
+    assert(count==46);
     assert(!wall_item(&s,-1).enabled && !wall_item(&s,wall_items()).enabled);
     wall_select(&s,index_of("Winter"));
     assert(s.coat==0);
@@ -122,5 +122,5 @@ int main(void) {
     catalog();
     hamster();
     nature();
-    puts("ok: 43 native menu scenes, coats, tracks, gestures, pause, independent displays");
+    puts("ok: 46 native menu scenes, coats, tracks, gestures, pause, independent displays");
 }

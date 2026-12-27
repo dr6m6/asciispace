@@ -15,9 +15,9 @@ turn your desktop into moving ascii art. pick a scene or use a photo, tune the c
 ## gallery
 
 <!-- scenes:start -->
-**[watch all 43 scenes in motion](docs/gallery.md)**
+<a href="docs/gallery.md"><img src="docs/gallery.svg" width="100%" alt="watch all 46 scenes in motion"></a>
 
-[classics · 18](docs/gallery/classics.md) · [space · 9](docs/gallery/space.md) · [ocean · 6](docs/gallery/ocean.md) · [animals · 5](docs/gallery/animals.md) · [nature · 5](docs/gallery/nature.md)
+[classics · 18](docs/gallery/classics.md) · [space · 9](docs/gallery/space.md) · [ocean · 6](docs/gallery/ocean.md) · [animals · 5](docs/gallery/animals.md) · [nature · 5](docs/gallery/nature.md) · [architecture · 3](docs/gallery/architecture.md)
 <!-- scenes:end -->
 
 | [classics](docs/gallery/classics.md) · jelly | [space](docs/gallery/space.md) · helix |
@@ -25,8 +25,8 @@ turn your desktop into moving ascii art. pick a scene or use a photo, tune the c
 | ![a blue jellyfish pulses, trailing its tentacles](docs/demos/jelly.gif) | ![waves of blue and rose light cross the helix nebula](docs/demos/helix.gif) |
 | **[ocean](docs/gallery/ocean.md) · koi** | **[animals](docs/gallery/animals.md) · hamster** |
 | ![two orange and turquoise koi circle through ripples](docs/demos/koi.gif) | ![a golden hamster follows the pointer, leaving little paw prints](docs/demos/hamster.gif) |
-| **[nature](docs/gallery/nature.md) · willow** | **[nature](docs/gallery/nature.md) · poppies** |
-| ![willow branches sway above their reflection as fireflies drift past](docs/demos/willow.gif) | ![red poppies bend in a gust above rippling water](docs/demos/poppies.gif) |
+| **[nature](docs/gallery/nature.md) · willow** | **[architecture](docs/gallery/architecture.md) · lighthouse** |
+| ![willow branches sway above their reflection as fireflies drift past](docs/demos/willow.gif) | ![a lighthouse sweeps the water above a passing sailboat](docs/demos/lighthouse.gif) |
 
 on macos and windows, the hamster is the first wallpaper you’ll see. hold **option** on macos or **ctrl** on windows and move the pointer over the desktop to [lead it around](docs/portable.md#play-with-the-pets).
 
@@ -236,6 +236,16 @@ gestures work on the desktop only. while interaction is active the plugin uses d
 **fireflies** starts at 120 and goes from 0 to 600. the lights spread across the whole screen even when you shrink the plants. choose **firefly color** to change their glow.
 
 sweep the pointer sideways on an uncovered part of the desktop to stir the wind. this works on direct wayland output, macos and windows. the bundled noctalia plugin switches to direct output while the gesture is active. turn off **scene → mouse interaction** to keep the breeze, ripples and fireflies moving on their own. **motion → animate scene** pauses them together.
+
+### architecture
+
+open **architecture** (marked **arch.** in the standalone studio) to choose a [lighthouse, pagoda or city](docs/gallery/architecture.md). move **time of day** to hold the light at a specific hour. birds keep flying and the water keeps moving. turn on **day cycle** to run through a full day in 90 seconds at normal speed. the clock, cycle switch and bird count carry over between these three scenes.
+
+| scene | controls |
+| --- | --- |
+| lighthouse | change the beam width and the surf around the rocks. |
+| pagoda | curve the eaves and resize the lanterns. |
+| city | adjust tower height and the speed of traffic on the bridge. |
 
 ### ocean
 

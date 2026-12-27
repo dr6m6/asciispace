@@ -1,11 +1,11 @@
 id = "dr6m6/asciispace"
 name = "asciispace"
-version = "0.15.0"
+version = "0.16.0"
 license = "GPL-3.0-only"
 author = "dr6m6"
 plugin_api = 40
 icon = "sparkles"
-description = "Animate 43 ASCII wallpapers, turn photos into text art and tune colors and motion in a live studio."
+description = "Animate 46 ASCII wallpapers, turn photos into text art and tune colors and motion in a live studio."
 tags = ["bar", "desktop", "panel", "service", "shortcut", "animation", "wallpaper"]
 dependencies = ["node", "ffmpeg", "sh", "sleep"]
 

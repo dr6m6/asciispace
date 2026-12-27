@@ -148,7 +148,7 @@ int main(int argc,char **argv) {
     check(!ui.isFullScreen(),"return from full screen");
     ui.resize(936,635);
     int count=0;
-    for (const auto &group: {"Space","Ocean","Animals","Nature","Classics"}) {
+    for (const auto &group: {"Space","Ocean","Animals","Nature","Architecture","Classics"}) {
         click(QString("group")+group);
         for (auto *b : ui.findChildren<QPushButton*>(QRegularExpression("^scene-"))) {
             if (!b->isVisible()) continue;
@@ -169,7 +169,7 @@ int main(int argc,char **argv) {
             ++count;
         }
     }
-    check(count==43,"scene count "+QString::number(count));
+    check(count==46,"scene count "+QString::number(count));
     const auto previous=preview->frame.cacheKey();
     click("scene-moth");
     waitFor([&]{return preview->frame.cacheKey()!=previous;},"restore moth preview");
@@ -306,6 +306,21 @@ int main(int argc,char **argv) {
 #ifdef ASCIISPACE_PORTABLE
     check(saved()["interact"]==false,"remember disabled mouse");
 #endif
+    click("groupArchitecture");
+    const auto beforeArchitecture=preview->frame.cacheKey();
+    click("scene-lighthouse");
+    waitFor([&]{return preview->frame.cacheKey()!=beforeArchitecture;},"lighthouse preview");
+    capture("architecture");
+    auto *minutes=ui.findChild<QSlider*>("timeOfDay");
+    check(minutes && minutes->value()==1215,"initial clock");
+    minutes->setValue(355);
+    ui.findChild<QSlider*>("birds")->setValue(7);
+    check(ui.findChild<QSpinBox*>("timeOfDayValue")->text()=="05:55","clock format");
+    waitFor([&]{return saved()["timeOfDay"]==355 && saved()["dayCycle"]==false;},"hold time");
+    click("scene-pagoda");
+    waitFor([&]{return saved()["id"]=="pagoda" && saved()["birds"]==7 && saved()["timeOfDay"]==355;},"shared clock and birds");
+    click("dayCycle");
+    waitFor([&]{return saved()["dayCycle"]==true;},"resume daylight");
     click("groupClassics");
     click("scene-moth");
     auto *number=ui.findChild<QSpinBox*>("sizeValue");
@@ -346,5 +361,5 @@ int main(int argc,char **argv) {
     QTimer::singleShot(10000,&app,[]{QCoreApplication::exit(1);});
     check(app.exec()==0 && QImage(last).size()==QSize(3840,2160),"quit after saving 4K");
 #endif
-    puts("ok: 43 native scenes, editing, autostart, wallpaper, templates, palettes, export and close");
+    puts("ok: 46 native scenes, editing, autostart, wallpaper, templates, palettes, export and close");
 }

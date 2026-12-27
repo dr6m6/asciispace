@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="82" viewBox="0 0 760 82">
+  <title>watch all 46 scenes in motion</title>
+  <rect x="1" y="1" width="758" height="80" rx="12" fill="#d2adff" stroke="#996ae2" stroke-width="2"/>
+  <rect x="22" y="17" width="48" height="48" rx="8" fill="#231437"/>
+  <path fill="#f3e7ff" d="M40 29h4v3h5v3h5v4h5v4h-5v4h-5v3h-5v3h-4z"/>
+  <text x="96" y="51" fill="#1e112f" font-family="monospace" font-size="31" font-weight="bold">watch all 46 scenes in motion</text>
+  <path fill="#231437" d="M687 38h32l-11-11 5-5 19 19-19 19-5-5 11-11h-32z"/>
+</svg>

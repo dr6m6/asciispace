@@ -19,6 +19,7 @@ function clip({id,group}) {
   if (id==='koi') return [90,15,12,{detail:2}]
   if (group==='Ocean') return [60,12,12,{size:125,route:75,detail:3}]
   if (group==='Animals') return [72,15,4.8,{size:145,detail:3,motionSpeed:48}]
+  if (group==='Architecture') return [72,12,6,{detail:3,timeOfDay:1190}]
   if (group==='Nature') return [60,12,5,{wind:85}]
   if (group==='Space') return [60,12,12,{detail:2,starDrift:false}]
   if (id==='moth') return [38,16,periods.moth,{size:112,detail:2}]

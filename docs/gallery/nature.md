@@ -1,6 +1,6 @@
 # nature
 
-[all 43 scenes](../gallery.md) · [classics](classics.md) · [space](space.md) · [ocean](ocean.md) · [animals](animals.md) · **nature**
+[all 46 scenes](../gallery.md) · [classics](classics.md) · [space](space.md) · [ocean](ocean.md) · [animals](animals.md) · **nature** · [architecture](architecture.md)
 
 | [willow](../demos/willow.gif) | [dandelion](../demos/dandelion.gif) |
 | :---: | :---: |

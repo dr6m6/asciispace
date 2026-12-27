@@ -95,6 +95,12 @@ for (const [shape,name,colors,a,b] of [
   [48,'Wheat','0F0903 FFDA8B FB9738 C68A3A',['ears','Ears'],['awns','Awn length']],
 ]) add(shape,name,'Nature',colors,{starColor:'#FFED87',interact:true},[
   control('wind','Wind',0,100,32),control(...a,25,150),control(...b,20,165),control('fireflies','Fireflies',0,600,120)])
+for (const [shape,name,colors,lights,a,b] of [
+  [49,'Lighthouse','03080F 92DCFF 3274AF FF513E','#FFDF93',['beamSpan','Beam width'],['surf','Surf']],
+  [50,'Pagoda','0D030D FFC1D5 956EE5 F04250','#FFC876',['eaves','Roof curve'],['lanterns','Lanterns']],
+  [51,'City','040312 7AF5FF 6078CE F144AE','#FFD39B',['towers','Tower height'],['traffic','Traffic speed']],
+]) add(shape,name,'Architecture',colors,{starColor:lights,dayCycle:true},[
+  control('timeOfDay','Time of day',0,1439,1215),control(...a,40,125),control(...b,20,165),control('birds','Birds',0,36,18)])
 add(6,'Image','Image',silver,{motion:false,framing:1,alignX:50,alignY:50,invert:false,sourceColors:false})
 
 function definition(id) {
@@ -133,6 +139,8 @@ export function encode(scene,orbit) {
     s.bg.slice(1),s.detail,s.ink.slice(1),s.glow.slice(1),tint.slice(1),s.glowLevel,+!!s.invert,+s.motion,s.motionSpeed]
   if (s.id==='image') fields.push(s.framing,s.alignX,s.alignY,+s.sourceColors)
   if (group==='Animals') fields.push(+s.interact,parseInt(s.accent.slice(1),16),+s.tracks)
+  if (group==='Architecture') fields.push(+s.dayCycle,s.timeOfDay,s.birds,s.accent.slice(1),s.starColor.slice(1),
+    ...controls.slice(1,3).map(c=>s[c.key]))
   if (group==='Nature') fields.push(+s.interact,s.wind,s.fireflies,s.accent.slice(1),s.starColor.slice(1),
     ...controls.slice(1,3).map(c=>s[c.key]))
   if (group==='Ocean') {

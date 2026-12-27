@@ -194,7 +194,7 @@ click 710 734
 grep -q '"shape":16' "$session"
 click 790 734
 grep -q '"shape":17' "$session"
-click 636 626
+click 615 626
 # Jupiter uses the current palette and wall time even with shape motion off.
 click 575 665
 grep -q '"shape":26' "$session"
@@ -233,19 +233,19 @@ assert int(scene[19])==s["starCount"] and scene[20]==s["moonColor"][1:] and scen
 assert "orbitDate" not in s and "hold" not in s
 PYTEST
 # Applying a palette to Koi must preserve Jupiter's custom moon color.
-click 712 630
+click 680 630
 click 710 685
 click 1350 318
 click 1324 450
-click 636 637
+click 615 637
 click 575 665
 grep -q '"moonColor":"#' "$session"
 # Start the water controls check with the original colors.
-click 712 630
+click 680 630
 click 710 685
 click 990 318
 click 1180 715
-click 636 637
+click 615 637
 click 575 665
 # Rate edits share one continuous timeline with the preview, independent of FX.
 click 1110 318
@@ -302,7 +302,7 @@ for shape in {27..34}; do
     grim "$HOME/space-$shape.png"
 done
 # Koi has its own motion and water controls, independent of the sky.
-click 712 630
+click 680 630
 for id in 23 41 42 43 44; do
     case "$id" in
         23) click 575 685 ;;
@@ -321,7 +321,7 @@ click 710 685
 grep -q '"shape":35' "$session"
 grim "$HOME/koi.png"
 # Nature uses its own two controls and a shared, independent breeze.
-click 877 645
+click 800 645
 for id in 45 46 47 48 49; do
     case "$id" in
         45) click 575 685 ;;
@@ -347,7 +347,14 @@ if [[ -x "${PLUGIN_DIR:-$root/plugin}/asciispace" ]]; then
     fi
     test "$(head -1 "$dir/scene" | wc -w)" -eq 24
 fi
-click 795 645
+click 885 645
+for id in 50 51 52; do
+    click $((575+(id-50)*132)) 685
+    grep -q "\"shape\":$id" "$session"
+    grep -q "^$((id-1)) .* 1 1215 18 .* 100 100$" "$dir/scene"
+    grim "$HOME/architecture-$id.png"
+done
+click 730 645
 for pet in 37 38 39 40; do
     case "$pet" in
         37) click 710 685 ;;
@@ -374,7 +381,7 @@ else
     click 1385 516
     grep -q '"tracks":false' "$session"
 fi
-click 712 645
+click 680 645
 click 710 685
 click 1210 372
 click 1190 425
@@ -389,7 +396,7 @@ PYTEST
 click 1110 318
 click 1385 369
 grep -q '"swim":false' "$session"
-click 636 637
+click 615 637
 click 710 665
 test "$(head -1 "$dir/scene" | cut -d' ' -f16)" -eq 1
 click 1290 372

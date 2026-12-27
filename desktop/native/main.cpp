@@ -30,7 +30,7 @@ class Studio final : public QWidget {
     Bridge bridge;
     Json state, scene;
     QHash<QString,Json> models, memory;
-    Json nature;
+    Json nature, architecture;
     QPushButton *gust=nullptr;
     double gustAt=-10;
     QMap<QString,QPushButton *> tabs, choices;
@@ -170,16 +170,20 @@ class Studio final : public QWidget {
         return model["id"]=="image" ? "Classics" : model["group"].toString();
     }
 
-    void rememberNature() {
+    void rememberCollection() {
         if (scene.contains("wind"))
             for (auto key: {"wind","fireflies","interact"}) nature[key]=scene[key];
+        if (scene.contains("timeOfDay"))
+            for (auto key: {"timeOfDay","dayCycle","birds"}) architecture[key]=scene[key];
     }
     Json recall(const Json &defaults) {
-        rememberNature();
+        rememberCollection();
         memory[scene["id"].toString()]=scene;
         auto next=memory.value(defaults["id"].toString(),defaults);
         if (next.contains("wind"))
             for (auto it=nature.constBegin();it!=nature.constEnd();++it) next[it.key()]=it.value();
+        if (next.contains("timeOfDay"))
+            for (auto it=architecture.constBegin();it!=architecture.constEnd();++it) next[it.key()]=it.value();
         return next;
     }
 
@@ -207,10 +211,12 @@ class Studio final : public QWidget {
             const auto id=model["id"].toString(), name=collection(model);
             models[id]=model;
             if (!tabs.contains(name)) {
-                auto *tab=button(name,"group"+name,[=]{ selectGroup(name); });
+                auto *tab=button(name=="Architecture"?"Arch.":name,"group"+name,[=]{ selectGroup(name); });
+                tab->setToolTip(name);
+                tab->setAccessibleName(name);
                 tab->setProperty("tab",true);
                 tab->setCheckable(true);
-                bar->addWidget(tab,1);
+                bar->addWidget(tab);
                 tabs[name]=tab;
                 auto *page=new QWidget;
                 auto *rows=new QVBoxLayout(page);
@@ -273,7 +279,7 @@ class Studio final : public QWidget {
         const bool imported=next["hasImage"]!=state["hasImage"] || next["hasSourceColors"]!=state["hasSourceColors"]
                             || next["imageKey"]!=state.value("imageKey");
         if (imported) memory.remove("image");
-        if (changed) rememberNature();
+        if (changed) rememberCollection();
         state=next;
         scene=next["scene"].toObject();
         switches();

@@ -125,6 +125,8 @@ static void reflect_plants(double level, double amount) {
     }
 }
 
+#include "architecture.h"
+
 struct firefly {
     double x, y, p, f, z;
 };
@@ -218,17 +220,25 @@ static double halo(int x, int y, int c, int radius) {
     int a = y < radius ? 0 : y - radius, b = y + radius < NR ? y + radius + 1 : NR;
     return (lamps[b][r][c] - lamps[b][l][c] - lamps[a][r][c] + lamps[a][l][c]) / sq(2 * radius + 1);
 }
-static void typeset_plants(uint32_t *dst, int w, int h, double scale, double time) {
+static void typeset_grid(uint32_t *dst, int w, int h, double scale, double time, double hour) {
     static const char *ramp[] = {".,'", "::-,", "-:;+", "+/x*", "xo<V>", "YXVZK", "0AHNM", "WB8%#", "@#&$"};
     static const unsigned char detail[][3] = {
         {141, 251, 217}, {255, 215, 133}, {255, 192, 136}, {110, 144, 234}, {166, 123, 81}};
     static const unsigned char veins[] = {172, 230, 149};
     const unsigned char *colors[] = {scene.colors[0], scene.colors[1], scene.moon_color,
-                                     detail[scene.shape - WILLOW], veins};
+                                     hour >= 0 ? scene.star_color : detail[scene.shape - WILLOW], veins};
     if(!scene.custom_sky)
         for(int i = 1; i < 5; i++)
             colors[i] = scene.colors[0];
     int base[] = {scene.background >> 16, (scene.background >> 8) & 255, scene.background & 255};
+    // Radial light behind the skyline follows the same sun as the windows.
+    double sky[3] = {0};
+    if(hour >= 0) {
+        double sun = sin((hour - 6) * pi / 12), day = smooth((sun + .37) * 1.59), dusk = exp(-sq(sun * 3.1));
+        sky[0] = 15 + 25 * day + 76 * dusk - base[0];
+        sky[1] = 21 + 56 * day + 14 * dusk - base[1];
+        sky[2] = 51 + 69 * day + 11 * dusk - base[2];
+    }
     int light = base[0] * 3 + base[1] * 6 + base[2] > 1440;
     for(int i = 0; i < w * h; i++)
         dst[i] = scene.background;
@@ -274,13 +284,14 @@ static void typeset_plants(uint32_t *dst, int w, int h, double scale, double tim
                 }
             double value = .54 * plant[peak] + .46 * sum / ((i1 - i0) * (j1 - j0));
             int bg[3], fg[3];
+            double haze = hour < 0 || light || !scene.custom_sky ? 0 : fmin(1,scene.glow_level * .01) * fade(1 - sqrt(sq(u / NX - 480) + sq(v / NY - 319)) / 384);
             for(int c = 0; c < 3; c++) {
                 double g =
                     scene.glow_level
                         ? scene.glow_level * .01 *
                               (.42 * halo(i, j, c, 12) + .47 * halo(i, j, c, 2) + .28 * halo(i, j, c, 0))
                         : 0;
-                bg[c] = byte(base[c] + g);
+                bg[c] = byte(base[c] + haze * sky[c] + g);
                 double ink = fmin(255, 19 + value * 187) / 166;
                 fg[c] = light ? mix(bg[c], colors[pigment[peak]][c], fade(ink))
                               : bg[c] + colors[pigment[peak]][c] * ink;
@@ -308,7 +319,7 @@ static void typeset_plants(uint32_t *dst, int w, int h, double scale, double tim
         }
     }
 }
-static void nature_draw(uint32_t *dst, int w, int h, double time) {
+static void landscape_draw(uint32_t *dst, int w, int h, double time) {
     static int initialized;
     if(!initialized) {
         plant_seed = 38;
@@ -326,10 +337,21 @@ static void nature_draw(uint32_t *dst, int w, int h, double time) {
         initialized = 1;
     }
     plant_time = scene.motion ? time : 0;
-    breeze = scene.controls[0];
-    update_wind();
     memset(plant, 0, sizeof plant);
     memset(pigment, 0, sizeof pigment);
+    double scale = fmin(w / 960., h / 540.) * scene.size * .01;
+    if(is_architecture(scene.shape)) {
+        double hour = scene.minutes / 60. + (scene.day_cycle ? fmod(plant_time, 90.) * 24 / 90 : 0);
+        plant_seed = 256;
+        plant_zoom = 1;
+        memset(air, 0, sizeof air);
+        architecture(scene.shape - LIGHTHOUSE, plant_time, hour, scene.birds, scene.controls[1], scene.controls[2]);
+        typeset_grid(dst, w, h, scale, time, hour);
+        if(scene.radius) blur_figure(dst, w, h, 0, 0, w, h);
+        return;
+    }
+    breeze = scene.controls[0];
+    update_wind();
     plant_seed = 52276;
     plant_zoom = scene.shape == WILLOW || scene.shape == SPRUCE_FOREST ? 1 : .86;
     double a = scene.controls[1], b = scene.controls[2], shore;
@@ -357,8 +379,7 @@ static void nature_draw(uint32_t *dst, int w, int h, double time) {
     }
     plant_zoom = 1;
     reflect_plants(shore, scene.shape == SPRUCE_FOREST ? 1.08 : .94);
-    double scale = fmin(w / 960., h / 540.) * scene.size * .01;
-    typeset_plants(dst, w, h, scale, time);
+    typeset_grid(dst, w, h, scale, time, -1);
     fireflies(dst, w, h, scale, shore);
     if(scene.radius)
         blur_figure(dst, w, h, 0, 0, w, h);
