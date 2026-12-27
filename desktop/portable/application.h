@@ -25,8 +25,30 @@ void studio_quit() {
 
 #include "smoke.h"
 
+#ifdef Q_OS_MACOS
+// This LSUIElement has a fixed bundle icon and no Dock tile. Qt 6.11.3's
+// Cocoa integration still probes the generic app icon on first focus.
+// On macOS 26 that synchronous IconServices request can stall the GUI.
+// The integration owns the platform keyboard. Disconnect only its icon
+// update, leaving Qt's other focus listeners and the system service alone.
+static void keepBundleIcon(QApplication &app) {
+    if (QOperatingSystemVersion::current().majorVersion()<26) return;
+    for (auto *device: QInputDevice::devices()) {
+        auto *owner=device->parent();
+        if (device->type()==QInputDevice::DeviceType::Keyboard &&
+            owner && owner->inherits("QCocoaIntegration")) {
+            QObject::disconnect(&app,&QGuiApplication::focusWindowChanged,owner,nullptr);
+            return;
+        }
+    }
+}
+#endif
+
 int main(int argc,char **argv) {
     QApplication app(argc,argv);
+#ifdef Q_OS_MACOS
+    keepBundleIcon(app);
+#endif
     std::setlocale(LC_NUMERIC,"C");
     configureApp(app);
     app.setQuitOnLastWindowClosed(false);
