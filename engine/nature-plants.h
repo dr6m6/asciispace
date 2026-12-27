@@ -17,7 +17,8 @@ static void curtains(const struct willow_arm *arms, int lo, int hi, double densi
             double base = g * g * x0 + 2 * f * g * cx + f * f * ex + (sprout() - .45) * 32,
                    bow = dir * (14 + 26 * sprout());
             double y = g * g * y0 + 2 * f * g * cy + f * f * ey + (sprout() - .64) * 19;
-            double len = (.43 + .58 * sprout()) * l * (.6 + .47 * f) * (.47 + length * .53);
+            double rest_len = (.43 + .58 * sprout()) * l * (.6 + .47 * f);
+            double len = rest_len * (.47 + length * .53);
             double light = k * (.41 + .6 * sprout());
             double q = sprout() * tau;
             int c = sprout() > .77;
@@ -29,7 +30,8 @@ static void curtains(const struct willow_arm *arms, int lo, int hi, double densi
             double lower = air_at(base + bow, plant_time - delay);
             double softness = .31 + .054 * sin(q * 3.1);
             double x = base, yy = y, drift = 0, shortening = 0;
-            for(int i = 1, n = ceil(len / 5); i <= n; i++) {
+            // Keep leaf positions and the random sequence for later shoots stable as length changes.
+            for(int i = 1, n = ceil(rest_len / 5); i <= n; i++) {
                 double t = (double)i / n, g = 1 - t;
                 double sway = g * g * upper + 2 * g * t * middle + t * t * lower;
                 double flutter = .063 * sqrt(breeze) * sin(q + plant_time * 2.15 - t * 3.4);

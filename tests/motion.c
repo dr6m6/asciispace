@@ -262,6 +262,23 @@ static void check_nature(void){
         assert(!parse(buf));
     }
     snprintf(buf,sizeof buf,"%s 0 100 0 B9D8BD FFED87 100 100",willow);
+    // At a fixed instant, one length step should stretch the same shoots.
+    // Compare glyph intensities before they are rounded to characters.
+    assert(parse(buf));
+    scene.controls[1]=.25;
+    draw(first,W,H,1.5,NULL);
+    for(int length=26;length<=150;length++){
+        static float previous[CELLS];
+        memcpy(previous,plant,sizeof previous);
+        scene.controls[1]=length*.01;
+        draw(first,W,H,1.5,NULL);
+        double change=0,light=0;
+        for(int p=0;p<CELLS;p++){
+            change+=fabs(plant[p]-previous[p]);
+            light+=previous[p];
+        }
+        assert(change>0 && change<.1*light);
+    }
     for(int id=WILLOW;id<=WHEAT;id++){
         assert(parse(buf) && !scene.interact && !scene.stars && frame_rate()==24);
         scene.shape=id;
