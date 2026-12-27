@@ -218,12 +218,14 @@ private:
         number->setAccessibleName(label+" value");
         number->setObjectName(key+"Value");
         number->setButtonSymbols(QAbstractSpinBox::NoButtons);
-        number->setAlignment(Qt::AlignRight);
+        number->setAlignment(Qt::AlignCenter);
         number->setKeyboardTracking(false);
         number->setRange(lo,hi);
         if (percent) number->setSuffix("%");
         number->setValue(track->value());
-        number->setFixedWidth(50);
+        // Include the suffix and the platform's editor margins at the chosen font size.
+        number->ensurePolished();
+        number->setFixedWidth(qMax(62,number->sizeHint().width()));
         wheelFocus(number);
         line->addWidget(caption);
         line->addWidget(track,1);

@@ -1,6 +1,7 @@
 // Integration check for the real widgets and controller, with no display server.
 #define ASCIISPACE_STUDIO_TEST
 #include "../desktop/native/main.cpp"
+#include "slider-value.h"
 
 static void check(bool result, const QString &reason) {
     if (!result) {
@@ -107,6 +108,9 @@ int main(int argc,char **argv) {
     const auto saved=[&]{return readObject(data+"session.json")["scene"].toObject();};
     auto *scale=ui.findChild<QSlider*>("size");
     check(scale,"scale");
+    scale->setValue(200);
+    app.processEvents();
+    check(readableSliderValue(ui),"slider text visible at 200%");
     scale->setValue(117);
     waitFor([&]{return saved()["size"].toInt()==117;},"persist slider");
 #ifdef ASCIISPACE_PORTABLE

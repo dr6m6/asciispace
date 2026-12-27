@@ -1,4 +1,5 @@
 #pragma once
+#include "../../tests/slider-value.h"
 // Exercise the installed binary and its image plugins, in a temporary profile.
 void smokeTest(Studio &ui,PortableSession &profile,const QString &dir) {
     const auto check=[](bool ok,const char *label) {
@@ -21,6 +22,9 @@ void smokeTest(Studio &ui,PortableSession &profile,const QString &dir) {
     ui.findChild<QPushButton *>("tabImage")->click();
     auto *scale=ui.findChild<QSlider *>("size");
     check(scale,"Size slider.");
+    scale->setValue(200);
+    QCoreApplication::processEvents();
+    check(readableSliderValue(ui),"Slider value is clipped or unreadable.");
     scale->setValue(117);
     studio_toggle();
     check(!studio_enabled() && studio_settings()->scale==117,"Wallpaper toggle and slider commit.");

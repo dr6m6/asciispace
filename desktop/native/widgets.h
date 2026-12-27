@@ -19,10 +19,14 @@ inline QString studioStyle(const QFont &font) {
     QPushButton[large="true"] { min-height: 34px; }
     QPushButton[tab="true"], QPushButton[scene="true"] { padding: 0 2px; }
     QLineEdit, QPushButton[secondary="true"] { background: #1b1c1c; }
-    QLineEdit[hex="true"], QAbstractSpinBox { background: transparent; padding: 0; }
-    QAbstractSpinBox QLineEdit { background: transparent; border: 0; min-height: 0; padding: 0; }
-    QPushButton:hover, QToolButton:hover, QComboBox:hover, QLineEdit[hex="true"]:hover,
-    QAbstractSpinBox:hover { background: #303030; }
+    QLineEdit[hex="true"] { background: transparent; padding: 0; }
+    QSpinBox { background: #1b1c1c; color: white; border: 1px solid #393939; padding: 0 4px; }
+    QSpinBox QLineEdit {
+        background: #1b1c1c; color: white; selection-color: black; selection-background-color: white;
+        border: 0; min-height: 0; padding: 0;
+    }
+    QPushButton:hover, QToolButton:hover, QComboBox:hover, QLineEdit[hex="true"]:hover { background: #303030; }
+    QSpinBox:hover { border-color: #666; }
     QPushButton:checked, QToolButton:checked, QPushButton[primary="true"] {
         background: white; color: black;
     }

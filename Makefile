@@ -10,7 +10,7 @@ all: plugin/asciispace
 studio: all build/asciispace-studio
 
 build/studio-ui-test: studio_source = tests/studio-qt.cpp
-build/studio-ui-test: tests/studio-qt.cpp
+build/studio-ui-test: tests/studio-qt.cpp tests/slider-value.h
 build/asciispace-studio: studio_source = desktop/native/main.cpp
 build/asciispace-studio build/studio-ui-test: desktop/native/main.cpp $(wildcard desktop/native/*.h) | build
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -O2 -Wall -Wextra -fPIC -DQT_NO_DEBUG $(shell pkg-config --cflags Qt6Widgets) $(studio_source) $(LDFLAGS) $(shell pkg-config --libs Qt6Widgets) -o $@.tmp
@@ -56,7 +56,7 @@ portable_objects = build/portable-wall.o build/portable-frame.o
 portable_headers = $(wildcard desktop/native/*.h desktop/portable/*.h) desktop/native/main.cpp build/studio-models.h
 qt_test = $(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -fPIC -DQT_NO_DEBUG -O2 -Wall -Wextra -Ibuild $(shell pkg-config --cflags Qt6Widgets)
 
-build/portable-studio-test: tests/portable-studio.cpp tests/studio-qt.cpp $(portable_headers) $(portable_objects)
+build/portable-studio-test: tests/portable-studio.cpp tests/studio-qt.cpp tests/slider-value.h $(portable_headers) $(portable_objects)
 	$(qt_test) $< $(portable_objects) $(LDFLAGS) $(shell pkg-config --libs Qt6Widgets) -o $@
 
 build/library-test: tests/library.cpp desktop/portable/library.h | build
